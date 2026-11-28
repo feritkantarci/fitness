@@ -3908,9 +3908,23 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
             const key = `celik_kodu_weekly_schedule_${uid}`;
             try {
                 const raw = localStorage.getItem(key);
-                if (raw) return JSON.parse(raw);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                        const targetMondayYMD = (typeof getMondayYMDForDate === 'function') ? getMondayYMDForDate(new Date()) : '';
+                        if (typeof sanitizeWeeklyScheduleMapForWeek === 'function' && targetMondayYMD) {
+                            const res = sanitizeWeeklyScheduleMapForWeek(parsed, targetMondayYMD, uid);
+                            if (res.changed) {
+                                try { localStorage.setItem(key, JSON.stringify(res.schedule)); } catch(e) {}
+                            }
+                            return res.schedule;
+                        }
+                        return parsed;
+                    }
+                }
             } catch(e) {}
             const def = getDefaultWeeklySchedule();
+            if (typeof getMondayYMDForDate === 'function') def._weekMondayYMD = getMondayYMDForDate(new Date());
             try { localStorage.setItem(key, JSON.stringify(def)); } catch(e) {}
             return def;
         }
@@ -3931,6 +3945,10 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                     if (rawPrev) prevSchedule = JSON.parse(rawPrev);
                 } catch (_) {}
                 const nowTs = Date.now();
+                const isNextKey = key.includes('_next_weekly_schedule_');
+                const refDt = new Date();
+                if (isNextKey) refDt.setDate(refDt.getDate() + 7);
+                const targetMondayYMD = (typeof getMondayYMDForDate === 'function') ? getMondayYMDForDate(refDt) : '';
                 if (schedule && typeof schedule === 'object') {
                     [0, 1, 2, 3, 4, 5, 6].forEach(d => {
                         if (typeof normalizeScheduleSlotSingleCopy === 'function' && schedule[d]) {
@@ -3938,6 +3956,41 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                         }
                         const slot = schedule[d];
                         if (!slot || typeof slot !== 'object') return;
+                        const expectedDateYMD = (targetMondayYMD && typeof getExpectedDateYMDForWeekSlot === 'function')
+                            ? getExpectedDateYMDForWeekSlot(d, targetMondayYMD)
+                            : '';
+                        if (expectedDateYMD && !slot.rest && typeof resolvePlanAssignedDateYMD === 'function' && typeof getMondayYMDForDate === 'function') {
+                            const currentMondayYMD = getMondayYMDForDate(new Date());
+                            const explicitAssigned = resolvePlanAssignedDateYMD(slot, d, { explicitOnly: true });
+                            const inferredAssigned = explicitAssigned || resolvePlanAssignedDateYMD(slot, d);
+                            const assignedMonday = inferredAssigned ? getMondayYMDForDate(inferredAssigned) : '';
+                            const isExplicitWrongWeek = Boolean(explicitAssigned && assignedMonday !== targetMondayYMD);
+                            const isStalePastWeekLeak = Boolean(!explicitAssigned && assignedMonday && assignedMonday < currentMondayYMD);
+                            if (isExplicitWrongWeek || isStalePastWeekLeak) {
+                                const isSameDayUpdated = prevSchedule && prevSchedule[d] && prevSchedule[d].id === slot.id && Number(slot.updatedAt || 0) > Number(prevSchedule[d].updatedAt || 0);
+                                if (!isSameDayUpdated) {
+                                    if (typeof archiveScheduleSlotToDateOverride === 'function') {
+                                        archiveScheduleSlotToDateOverride(inferredAssigned, slot, uid);
+                                    }
+                                    schedule[d] = {
+                                        id: 'rest',
+                                        title: 'Dinlenme',
+                                        type: 'rest',
+                                        desc: 'Dinlenme & Toparlanma',
+                                        rest: true,
+                                        date: expectedDateYMD,
+                                        updatedAt: nowTs
+                                    };
+                                    return;
+                                }
+                            }
+                        }
+                        if (expectedDateYMD) {
+                            slot.date = expectedDateYMD;
+                            if (slot.customWorkout && typeof slot.customWorkout === 'object') {
+                                slot.customWorkout.date = expectedDateYMD;
+                            }
+                        }
                         const prevSlot = prevSchedule && prevSchedule[d];
                         if (slot._explicitCardioUpdate) {
                             delete slot._explicitCardioUpdate;
@@ -3955,12 +4008,8 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                         }
                     });
                 }
-                if (key.includes('_next_weekly_schedule_')) {
-                    const nextDt = new Date();
-                    nextDt.setDate(nextDt.getDate() + 7);
-                    schedule._weekMondayYMD = (typeof getMondayYMDForDate === 'function') ? getMondayYMDForDate(nextDt) : '';
-                } else if (key.includes('_weekly_schedule_')) {
-                    schedule._weekMondayYMD = (typeof getMondayYMDForDate === 'function') ? getMondayYMDForDate(new Date()) : '';
+                if (targetMondayYMD && (isNextKey || key.includes('_weekly_schedule_'))) {
+                    schedule._weekMondayYMD = targetMondayYMD;
                 }
                 localStorage.setItem(key, JSON.stringify(schedule));
                 if (typeof window.scheduleUserStateCloudSync === 'function') window.scheduleUserStateCloudSync(uid);
@@ -3995,9 +4044,24 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
             const user = getActiveUser();
             const uid = targetUid || (user ? user.id : 'default');
             const key = `celik_kodu_next_weekly_schedule_${uid}`;
+            const nextDt = new Date();
+            nextDt.setDate(nextDt.getDate() + 7);
+            const targetMondayYMD = (typeof getMondayYMDForDate === 'function') ? getMondayYMDForDate(nextDt) : '';
             try {
                 const raw = localStorage.getItem(key);
-                if (raw) return JSON.parse(raw);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                        if (typeof sanitizeWeeklyScheduleMapForWeek === 'function' && targetMondayYMD) {
+                            const res = sanitizeWeeklyScheduleMapForWeek(parsed, targetMondayYMD, uid);
+                            if (res.changed) {
+                                try { localStorage.setItem(key, JSON.stringify(res.schedule)); } catch(e) {}
+                            }
+                            return res.schedule;
+                        }
+                        return parsed;
+                    }
+                }
             } catch(e) {}
             const restTpl = { id: 'rest', title: 'Dinlenme & Toparlanma', type: 'rest', rest: true };
             const def = {
@@ -4009,9 +4073,7 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                 5: Object.assign({}, restTpl),
                 6: Object.assign({}, restTpl)
             };
-            const nextDt = new Date();
-            nextDt.setDate(nextDt.getDate() + 7);
-            if (typeof getMondayYMDForDate === 'function') def._weekMondayYMD = getMondayYMDForDate(nextDt);
+            if (targetMondayYMD) def._weekMondayYMD = targetMondayYMD;
             return def;
         }
 
@@ -5814,6 +5876,7 @@ KURALLAR:
                 id: movedWorkoutId,
                 title: srcCleanTitle,
                 exercises: srcExercises,
+                date: tgtDateYMD || undefined,
                 updatedAt: nowTs,
                 isCustom: true
             });
@@ -5824,6 +5887,7 @@ KURALLAR:
                 type: 'custom_saved',
                 desc: `${srcExercises.length} Hareket • ${movedWorkoutObj.duration || Math.round(srcExercises.length * 7) || 45} Dk`,
                 rest: false,
+                date: tgtDateYMD || undefined,
                 time: sourcePlan.time || '18:30',
                 duration: movedWorkoutObj.duration || sourcePlan.duration || 45,
                 customWorkout: movedWorkoutObj,
@@ -5837,6 +5901,7 @@ KURALLAR:
                     type: 'rest',
                     desc: `${DAY_NAMES_TR[targetDayIdx]} gününe taşındı • İstirahat`,
                     rest: true,
+                    date: srcDateYMD || undefined,
                     updatedAt: nowTs
                 };
                 if (!isCrossWeekMove) {
@@ -5856,6 +5921,7 @@ KURALLAR:
                     id: targetPlan.id || ('custom_day_' + sourceDayIdx + '_' + nowTs),
                     title: tgtCleanTitle,
                     exercises: tgtExercises,
+                    date: srcDateYMD || undefined,
                     updatedAt: nowTs,
                     isCustom: true
                 });
@@ -5865,6 +5931,7 @@ KURALLAR:
                     type: 'custom_saved',
                     desc: `${tgtExercises.length} Hareket • ${swappedWorkoutObj.duration || 45} Dk`,
                     rest: false,
+                    date: srcDateYMD || undefined,
                     time: targetPlan.time || '18:30',
                     duration: swappedWorkoutObj.duration || targetPlan.duration || 45,
                     customWorkout: swappedWorkoutObj,
@@ -7044,6 +7111,12 @@ KURALLAR:
 
             const clonedPlan = JSON.parse(JSON.stringify(sourcePlan));
             clonedPlan.rest = false;
+            if (todayYMD) {
+                clonedPlan.date = todayYMD;
+                if (clonedPlan.customWorkout && typeof clonedPlan.customWorkout === 'object') {
+                    clonedPlan.customWorkout.date = todayYMD;
+                }
+            }
             schedule[todayIdx] = clonedPlan;
 
             if (clearSourceDate) {
@@ -8508,6 +8581,134 @@ KURALLAR:
             return getMondayYMDForDate(dateInput) === getMondayYMDForDate(nextDt);
         }
 
+        function getExpectedDateYMDForWeekSlot(dayIdx, weekMondayYMD) {
+            const monStr = (typeof weekMondayYMD === 'string' && /^\d{4}-\d{2}-\d{2}/.test(weekMondayYMD.trim()))
+                ? weekMondayYMD.trim().slice(0, 10)
+                : getMondayYMDForDate(new Date());
+            const p = monStr.split('-').map(Number);
+            const dIdx = Number(dayIdx);
+            const offset = (dIdx === 0) ? 6 : (dIdx - 1);
+            const dt = new Date(p[0], p[1] - 1, p[2] + offset, 12, 0, 0);
+            return formatDateYMD(dt);
+        }
+
+        function resolvePlanAssignedDateYMD(planObj, dayIdx = null, options = {}) {
+            if (!planObj || typeof planObj !== 'object') return null;
+            const isValidYmd = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim());
+            const cw = (planObj.customWorkout && typeof planObj.customWorkout === 'object') ? planObj.customWorkout : null;
+            const explicitCandidates = [
+                planObj.date,
+                planObj.targetDateYMD,
+                cw && cw.date,
+                cw && cw.targetDateYMD
+            ];
+            for (const c of explicitCandidates) {
+                if (isValidYmd(c)) return c.trim();
+            }
+            const idCandidates = [planObj.id, cw && cw.id];
+            for (const idVal of idCandidates) {
+                const m = String(idVal || '').match(/(?:^|_)(20\d{2}-\d{2}-\d{2})(?:$|_)/);
+                if (m && m[1]) return m[1];
+            }
+            if (options && options.explicitOnly) return null;
+
+            const dNum = (dayIdx !== null && dayIdx !== undefined && !isNaN(Number(dayIdx))) ? Number(dayIdx) : null;
+            if (dNum === null) return null;
+            let tsMs = Number(planObj.createdAt || (cw && cw.createdAt) || 0);
+            if (!(Number.isFinite(tsMs) && tsMs > 1000000000000)) {
+                for (const idVal of idCandidates) {
+                    const mTs = String(idVal || '').match(/(?:^|_)(\d{13})(?:$|_)/);
+                    if (mTs && mTs[1]) {
+                        tsMs = Number(mTs[1]);
+                        break;
+                    }
+                }
+            }
+            if (!(Number.isFinite(tsMs) && tsMs > 1000000000000)) {
+                tsMs = Number(planObj.updatedAt || (cw && cw.updatedAt) || 0);
+            }
+            if (Number.isFinite(tsMs) && tsMs > 1000000000000) {
+                const tsMonday = getMondayYMDForDate(new Date(tsMs));
+                return getExpectedDateYMDForWeekSlot(dNum, tsMonday);
+            }
+            return null;
+        }
+
+        function archiveScheduleSlotToDateOverride(dateStr, planObj, uid) {
+            if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !planObj || planObj.rest) return;
+            const targetUid = uid || (typeof getActiveUserId === 'function' ? getActiveUserId() : 'default');
+            try {
+                const raw = localStorage.getItem(`celik_kodu_date_schedule_${targetUid}`);
+                const overrides = raw ? (JSON.parse(raw) || {}) : {};
+                if (overrides[dateStr]) return;
+                const copy = Object.assign({}, planObj, { date: dateStr });
+                if (copy.customWorkout && typeof copy.customWorkout === 'object') {
+                    copy.customWorkout = Object.assign({}, copy.customWorkout, { date: dateStr });
+                }
+                const normalized = (typeof slimStaleCalendarDayEntry === 'function')
+                    ? slimStaleCalendarDayEntry(dateStr, copy)
+                    : copy;
+                overrides[dateStr] = normalized;
+                localStorage.setItem(`celik_kodu_date_schedule_${targetUid}`, JSON.stringify(overrides));
+            } catch(e) {}
+        }
+
+        function sanitizeWeeklyScheduleMapForWeek(schedule, targetMondayYMD, uid) {
+            if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule)) {
+                return { schedule, changed: false };
+            }
+            const monStr = targetMondayYMD || getMondayYMDForDate(new Date());
+            const rawWeekMon = (typeof schedule._weekMondayYMD === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(schedule._weekMondayYMD))
+                ? schedule._weekMondayYMD
+                : '';
+            let changed = false;
+            const overrides = getDateScheduleOverrides(uid);
+
+            [0, 1, 2, 3, 4, 5, 6].forEach(d => {
+                const slot = schedule[d];
+                if (!slot || typeof slot !== 'object') return;
+                const expectedDateYMD = getExpectedDateYMDForWeekSlot(d, monStr);
+                if (!slot.rest) {
+                    let assignedDate = resolvePlanAssignedDateYMD(slot, d);
+                    if (!assignedDate && rawWeekMon && rawWeekMon !== monStr) {
+                        assignedDate = getExpectedDateYMDForWeekSlot(d, rawWeekMon);
+                    }
+                    if (assignedDate && assignedDate !== expectedDateYMD) {
+                        archiveScheduleSlotToDateOverride(assignedDate, slot, uid);
+                        const ovForExpected = overrides && overrides[expectedDateYMD];
+                        if (ovForExpected && !ovForExpected.rest) {
+                            schedule[d] = ovForExpected;
+                        } else {
+                            schedule[d] = {
+                                id: 'rest',
+                                title: 'Dinlenme',
+                                type: 'rest',
+                                desc: 'Dinlenme & Toparlanma',
+                                rest: true,
+                                date: expectedDateYMD,
+                                updatedAt: Date.now()
+                            };
+                        }
+                        changed = true;
+                        return;
+                    }
+                    if (!slot.date) {
+                        slot.date = expectedDateYMD;
+                        if (slot.customWorkout && typeof slot.customWorkout === 'object' && !slot.customWorkout.date) {
+                            slot.customWorkout.date = expectedDateYMD;
+                        }
+                        changed = true;
+                    }
+                }
+            });
+
+            if (rawWeekMon !== monStr) {
+                schedule._weekMondayYMD = monStr;
+                changed = true;
+            }
+            return { schedule, changed };
+        }
+
         function resolveScheduleDateStr(dayIdx, targetDateStr = null, weekOffset = 0) {
             if (targetDateStr && /^\d{4}-\d{2}-\d{2}/.test(String(targetDateStr).trim())) {
                 return String(targetDateStr).trim().slice(0, 10);
@@ -8523,6 +8724,12 @@ KURALLAR:
             const targetUid = uid || (typeof getActiveUserId === 'function' ? getActiveUserId() : 'default');
             const weekOff = forceNextWeek ? 1 : 0;
             const effDateStr = resolveScheduleDateStr(dayIdx, targetDateStr, weekOff);
+            if (effDateStr && planObj && typeof planObj === 'object') {
+                planObj.date = effDateStr;
+                if (planObj.customWorkout && typeof planObj.customWorkout === 'object') {
+                    planObj.customWorkout.date = effDateStr;
+                }
+            }
             const inCurrentWk = effDateStr ? isDateInCurrentWeek(effDateStr) : !forceNextWeek;
             const inNextWk = effDateStr ? isDateInNextWeek(effDateStr) : Boolean(forceNextWeek);
             if (inCurrentWk && typeof getWeeklySchedule === 'function' && typeof saveWeeklySchedule === 'function') {
@@ -8542,6 +8749,9 @@ KURALLAR:
         }
 
         window.getMondayYMDForDate = getMondayYMDForDate;
+        window.getExpectedDateYMDForWeekSlot = getExpectedDateYMDForWeekSlot;
+        window.resolvePlanAssignedDateYMD = resolvePlanAssignedDateYMD;
+        window.sanitizeWeeklyScheduleMapForWeek = sanitizeWeeklyScheduleMapForWeek;
         window.isDateInCurrentWeek = isDateInCurrentWeek;
         window.isDateInNextWeek = isDateInNextWeek;
         window.resolveScheduleDateStr = resolveScheduleDateStr;
@@ -8564,7 +8774,10 @@ KURALLAR:
             if (!plan || plan.id === 'default') {
                 delete overrides[dateStr];
             } else {
-                const cloned = Object.assign({}, plan);
+                const cloned = Object.assign({}, plan, { date: dateStr });
+                if (cloned.customWorkout && typeof cloned.customWorkout === 'object') {
+                    cloned.customWorkout = Object.assign({}, cloned.customWorkout, { date: dateStr });
+                }
                 if (cloned._explicitCardioUpdate) {
                     delete cloned._explicitCardioUpdate;
                 } else if (!cloned.rest) {
@@ -8625,6 +8838,10 @@ KURALLAR:
             const overrides = getDateScheduleOverrides();
             if (overrides && overrides[dStr]) {
                 const ovPlan = overrides[dStr];
+                const ovAssigned = resolvePlanAssignedDateYMD(ovPlan, dayIdx, { explicitOnly: true });
+                if (ovAssigned && ovAssigned !== dStr) {
+                    return Object.assign({}, restDefault);
+                }
                 // Eski hatadan dolayı haftalık şablonun birebir kopyası diğer haftalara sızdıysa otomatik temizle
                 if (!isCurrentWk && schedule[dayIdx] && ovPlan.id && ovPlan.id === schedule[dayIdx].id
                     && Number(ovPlan.updatedAt || 0) === Number(schedule[dayIdx].updatedAt || 0)) {
@@ -8634,7 +8851,21 @@ KURALLAR:
                 return ovPlan;
             }
             if (isCurrentWk && (!schedule._weekMondayYMD || schedule._weekMondayYMD === currentMondayYMD)) {
+                const baseAssigned = resolvePlanAssignedDateYMD(basePlan, dayIdx);
+                if (baseAssigned && baseAssigned !== dStr) {
+                    return Object.assign({}, restDefault);
+                }
                 return basePlan;
+            }
+            if (isDateInNextWeek(dStr) && typeof getNextWeeklySchedule === 'function') {
+                const nextSched = getNextWeeklySchedule();
+                const nextPlan = nextSched && nextSched[dayIdx];
+                if (nextPlan && !nextPlan.rest) {
+                    const nextAssigned = resolvePlanAssignedDateYMD(nextPlan, dayIdx);
+                    if (!nextAssigned || nextAssigned === dStr) {
+                        return nextPlan;
+                    }
+                }
             }
             return Object.assign({}, restDefault);
         }

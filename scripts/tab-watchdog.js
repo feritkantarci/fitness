@@ -2169,6 +2169,15 @@ function runAcademicMathSuite(moduleSources, dbText) {
         const hasThemeCss = cssText.includes('.stitch-calendar-shell')
           && cssText.includes('#studioSectionInWorkout > .generator-card')
           && cssText.includes('#181530');
+        const wkWrapBlockMatch = cssText.match(/\.wk-carousel-wrap\s*\{[^}]*\}/);
+        const wkActionsBlockMatch = cssText.match(/#generatorTab\s+\.wk-card-actions-row\s*\{[^}]*\}/);
+        const noCarouselDeadSpace = Boolean(
+          wkWrapBlockMatch &&
+          !wkWrapBlockMatch[0].includes('min-height: 480px') &&
+          wkWrapBlockMatch[0].includes('height: auto;') &&
+          wkActionsBlockMatch &&
+          !wkActionsBlockMatch[0].includes('margin-top: auto')
+        );
 
         const res = vm.runInContext(`(() => {
           const sampleExs = [
@@ -2208,8 +2217,8 @@ function runAcademicMathSuite(moduleSources, dbText) {
           };
         })()`, ctx);
 
-        const ok = Boolean(hasThemeCss && res.genUnified && res.calUnified && res.liveUnified);
-        return { ok, actual: JSON.stringify({ hasThemeCss, ...res }) };
+        const ok = Boolean(hasThemeCss && noCarouselDeadSpace && res.genUnified && res.calUnified && res.liveUnified);
+        return { ok, actual: JSON.stringify({ hasThemeCss, noCarouselDeadSpace, ...res }) };
       }
     },
     {
@@ -2254,6 +2263,24 @@ function runAcademicMathSuite(moduleSources, dbText) {
           const pNextAfter = getPlanForDate(nextWed);
           const pTwoWkAfter = getPlanForDate(twoWkWed);
 
+          // Eski haftadan weeklySchedule yuvasına sızmış (ör. 10 gün önceki Pazar/Cumartesi) plan yeni haftaya ASLA taşınmaz
+          const oldSun = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() === 0 ? 7 : today.getDay()));
+          const oldSunYMD = formatDateYMD(oldSun);
+          const oldSunTs = new Date(oldSun.getFullYear(), oldSun.getMonth(), oldSun.getDate(), 15, 12, 50).getTime();
+          const curSun = new Date(curWed.getFullYear(), curWed.getMonth(), curWed.getDate() + 4);
+          const curSunYMD = formatDateYMD(curSun);
+          const curMonYMD = getMondayYMDForDate(today);
+          localStorage.removeItem('celik_kodu_date_schedule_' + uid);
+          localStorage.setItem('celik_kodu_weekly_schedule_' + uid, JSON.stringify({
+            _weekMondayYMD: curMonYMD,
+            0: { id: 'custom_' + oldSunTs, title: 'Yürüyüş Gamze ile', type: 'custom_saved', rest: false, createdAt: oldSunTs, updatedAt: oldSunTs + 2000, customWorkout: { id: 'custom_' + oldSunTs, title: 'Yürüyüş Gamze ile', createdAt: oldSunTs, exercises: [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', targetSets: 1, targetReps: '20 dk' }] } }
+          }));
+          const leakedSunPlan = getPlanForDate(curSun);
+          const cleanedWeeklySun = getWeeklySchedule(uid)[0];
+          const archivedOldSun = (JSON.parse(localStorage.getItem('celik_kodu_date_schedule_' + uid) || '{}'))[oldSunYMD];
+          const curWedAssigned = resolvePlanAssignedDateYMD(pCurAfterNextAdd, 3);
+          const nextWedAssigned = resolvePlanAssignedDateYMD(pNextAfter, 3);
+
           return {
             addCurOk,
             addNextOk,
@@ -2263,7 +2290,10 @@ function runAcademicMathSuite(moduleSources, dbText) {
             twoWkBeforeIsRest: Boolean(pTwoWkBefore && pTwoWkBefore.rest && !hasEx(pTwoWkBefore, 'db_lateral_raise')),
             nextHasFacePullOnly: hasEx(pNextAfter, 'mach_face_pull') && !hasEx(pNextAfter, 'db_lateral_raise'),
             curUnaffectedByNext: hasEx(pCurAfterNextAdd, 'db_lateral_raise') && !hasEx(pCurAfterNextAdd, 'mach_face_pull'),
-            twoWkStillRest: Boolean(pTwoWkAfter && pTwoWkAfter.rest)
+            twoWkStillRest: Boolean(pTwoWkAfter && pTwoWkAfter.rest),
+            oldLeakBlockedOnCurSun: Boolean(leakedSunPlan && leakedSunPlan.rest && cleanedWeeklySun && cleanedWeeklySun.rest),
+            oldSunArchivedToRealDate: Boolean(archivedOldSun && archivedOldSun.date === oldSunYMD && archivedOldSun.title === 'Yürüyüş Gamze ile'),
+            strictDateStamped: curWedAssigned === curWedYMD && nextWedAssigned === nextWedYMD && curSunYMD !== oldSunYMD
           };
         })()`, ctx);
         const ok = Object.values(res).every(Boolean);

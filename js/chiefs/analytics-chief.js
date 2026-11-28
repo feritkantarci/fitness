@@ -3520,7 +3520,7 @@
                 const dayDate = new Date(bounds.monday);
                 dayDate.setDate(bounds.monday.getDate() + offsetFromMon);
 
-                const plan = ((weekOffset !== 0 || sourceMode !== 'schedule_full') && typeof getPlanForDate === 'function')
+                const plan = (typeof getPlanForDate === 'function')
                     ? getPlanForDate(dayDate)
                     : schedule[dKey];
                 if (!plan || plan.rest) return;
@@ -6183,7 +6183,7 @@
                 const dayDate = new Date(bounds.monday);
                 dayDate.setDate(bounds.monday.getDate() + offsetFromMon);
 
-                const plan = ((weekOffset !== 0 || sourceMode !== 'schedule_full') && typeof getPlanForDate === 'function')
+                const plan = (typeof getPlanForDate === 'function')
                     ? getPlanForDate(dayDate)
                     : schedule[dKey];
                 if (!plan || plan.rest) return;

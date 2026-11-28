@@ -13335,10 +13335,9 @@ div[style*="linear-gradient"][style*="F43F5E"] div {
     display: flex;
     flex-direction: column;
     width: 100%;
-    /* Full mobile viewport between top bar (~126px) and bottom nav bar (~64px) with safe margin */
-    height: calc(100dvh - 200px);
-    min-height: 480px;
-    max-height: 650px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
     margin-bottom: 24px;
     background: #0E0B1F;
     border-radius: 20px;
@@ -13486,7 +13485,7 @@ div[style*="linear-gradient"][style*="F43F5E"] div {
     flex: 0 0 100%;
     min-width: 100%;
     max-width: 100%;
-    height: 100%;
+    height: auto;
     scroll-snap-align: start;
     scroll-snap-stop: always;
     box-sizing: border-box;
@@ -15606,7 +15605,7 @@ html, body {
 #generatorTab .wk-card-actions-row {
     border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
     padding-top: 10px !important;
-    margin-top: auto !important;
+    margin-top: 4px !important;
     gap: 8px !important;
 }
 

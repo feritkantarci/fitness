@@ -2961,10 +2961,17 @@
       const dNum = dObj.getDay() === 0 ? 7 : dObj.getDay();
 
       const isNextWeek = (currentDayIso + offset) > 7;
-      const targetWeeklyTable = (isNextWeek && Object.keys(nextWeekSched).length > 0) ? nextWeekSched : weekSched;
+      const targetWeeklyTable = isNextWeek ? nextWeekSched : weekSched;
 
       const ovEntry = dateSched[dStr] || null;
-      const wkEntry = targetWeeklyTable[dayKey] || null;
+      const rawWkEntry = targetWeeklyTable[dayKey] || null;
+      let wkEntry = rawWkEntry;
+      if (wkEntry && !wkEntry.rest && typeof window.resolvePlanAssignedDateYMD === 'function') {
+        const assignedDate = window.resolvePlanAssignedDateYMD(wkEntry, Number(dayKey));
+        if (assignedDate && assignedDate !== dStr) {
+          wkEntry = null;
+        }
+      }
 
       const ovEx = ovEntry ? extractExercisesFromPlanEntry(ovEntry) : [];
       const wkEx = wkEntry ? extractExercisesFromPlanEntry(wkEntry) : [];

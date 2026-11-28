@@ -3461,6 +3461,15 @@
                     merged[d] = lSlot;
                 }
             });
+            if (typeof window.sanitizeWeeklyScheduleMapForWeek === 'function' && typeof window.getMondayYMDForDate === 'function') {
+                const isNextKey = String(storageKey || '').includes('_next_weekly_schedule_');
+                const refDt = new Date();
+                if (isNextKey) refDt.setDate(refDt.getDate() + 7);
+                const targetMondayYMD = window.getMondayYMDForDate(refDt);
+                const uidMatch = String(storageKey || '').match(/weekly_schedule_(.+)$/);
+                const uidVal = uidMatch ? uidMatch[1] : null;
+                window.sanitizeWeeklyScheduleMapForWeek(merged, targetMondayYMD, uidVal);
+            }
             localStorage.setItem(storageKey, JSON.stringify(merged));
         }
 
