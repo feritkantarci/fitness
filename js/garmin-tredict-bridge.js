@@ -1602,7 +1602,7 @@
           const entries = Object.entries(parsedM).filter(([k, v]) => {
             if (!v || typeof v !== 'object') return false;
             if (k === '__lastSent') return true;
-            const dateMatch = String(k).match(/^date_(\d{4}-\d{2}-\d{2})$/);
+            const dateMatch = String(k).match(/^(?:(?:cardio|walk)_)?date_(\d{4}-\d{2}-\d{2})/);
             const dMs = parseIsoDayMidMs(dateMatch ? dateMatch[1] : v.sentAt);
             if (Number.isFinite(dMs) && (refMs - dMs) > 10 * 86400000) return false;
             return true;
@@ -3189,6 +3189,149 @@
     return 'indoor_rowing';
   }
 
+  function purgeDeletedScheduleFromWatch(dateStr, cardioExId = null) {
+    const uid = getActiveUidSafe();
+    if (!uid) return false;
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim())
+      ? String(dateStr).trim()
+      : '';
+    let changed = false;
+
+    const manifestKeys = [
+      getScopedGarminKey(SENT_MANIFESTS_KEY, uid),
+      `celik_kodu_garmin_sent_manifests_v1__${uid}`
+    ];
+
+    manifestKeys.forEach(mKey => {
+      try {
+        const raw = localStorage.getItem(mKey);
+        if (!raw) return;
+        const manifests = JSON.parse(raw);
+        if (!manifests || typeof manifests !== 'object' || Array.isArray(manifests)) return;
+
+        let localChanged = false;
+        const removedKeys = new Set();
+        if (cleanDate) {
+          if (cardioExId) {
+            const cKey = `cardio_date_${cleanDate}_${cardioExId}`;
+            if (cKey in manifests) {
+              removedKeys.add(cKey);
+              delete manifests[cKey];
+              localChanged = true;
+            }
+            if (cardioExId === 'cond_walking') {
+              const wKey = `walk_date_${cleanDate}`;
+              if (wKey in manifests) {
+                removedKeys.add(wKey);
+                delete manifests[wKey];
+                localChanged = true;
+              }
+            }
+          } else {
+            const exactDateKey = `date_${cleanDate}`;
+            const walkKey = `walk_date_${cleanDate}`;
+            const cardioPrefix = `cardio_date_${cleanDate}_`;
+            Object.keys(manifests).forEach(k => {
+              if (k === exactDateKey || k === walkKey || k.startsWith(cardioPrefix)) {
+                removedKeys.add(k);
+                delete manifests[k];
+                localChanged = true;
+              }
+            });
+          }
+        }
+
+        if (manifests.__lastSent && typeof manifests.__lastSent === 'object') {
+          const lastActId = String(manifests.__lastSent.activityId || '');
+          const shouldClearLast =
+            removedKeys.has(lastActId) ||
+            (cleanDate && cardioExId && (lastActId === `cardio_date_${cleanDate}_${cardioExId}` || (cardioExId === 'cond_walking' && lastActId === `walk_date_${cleanDate}`))) ||
+            (cleanDate && !cardioExId && (lastActId === `date_${cleanDate}` || lastActId === `walk_date_${cleanDate}` || lastActId.startsWith(`cardio_date_${cleanDate}_`)));
+          if (shouldClearLast) {
+            delete manifests.__lastSent;
+            localChanged = true;
+          }
+        }
+
+        if (localChanged) {
+          localStorage.setItem(mKey, JSON.stringify(manifests));
+          changed = true;
+        }
+      } catch {}
+    });
+
+    try {
+      const sigKey = getScopedGarminKey(LAST_PUSHED_SIG_KEY, uid);
+      if (localStorage.getItem(sigKey) !== null) {
+        localStorage.removeItem(sigKey);
+        changed = true;
+      }
+      inFlightPushSig = '';
+    } catch {}
+
+    if (cleanDate) {
+      try {
+        const outboxKey = getScopedGarminKey(OUTBOX_PLANS_KEY, uid);
+        const rawOutbox = localStorage.getItem(outboxKey);
+        if (rawOutbox) {
+          const outbox = JSON.parse(rawOutbox);
+          if (Array.isArray(outbox) && outbox.length > 0) {
+            const subSport = cardioExId ? mapCardioIdToSubSport(cardioExId) : '';
+            const nextOutbox = outbox.map(entry => {
+              if (!entry || typeof entry !== 'object') return entry;
+              const nextEntry = { ...entry };
+              if (nextEntry.planPayload && Array.isArray(nextEntry.planPayload.planTrainings)) {
+                nextEntry.planPayload = {
+                  ...nextEntry.planPayload,
+                  planTrainings: nextEntry.planPayload.planTrainings.filter(pt => {
+                    if (!pt || pt.calendarDate !== cleanDate) return true;
+                    if (!cardioExId) return false;
+                    const sw = pt.structuredWorkout || {};
+                    const noteMatch = String(sw.notes || '').includes(`[id:${cardioExId}]`);
+                    const subMatch = subSport && String(sw.subSportType || '').toLowerCase() === subSport;
+                    return !(noteMatch || subMatch);
+                  })
+                };
+              }
+              if (Array.isArray(nextEntry.intervalsEvents)) {
+                nextEntry.intervalsEvents = nextEntry.intervalsEvents.filter(ev => {
+                  if (!ev || !String(ev.start_date_local || '').startsWith(cleanDate)) return true;
+                  if (!cardioExId) return false;
+                  const evType = String(ev.type || '').toLowerCase();
+                  if (subSport === 'walking' && evType === 'walk') return false;
+                  if (subSport === 'treadmill' && evType === 'run') return false;
+                  if (subSport === 'indoor_rowing' && evType === 'rowing') return false;
+                  return true;
+                });
+              }
+              const hasTrainings = Boolean(nextEntry.planPayload && Array.isArray(nextEntry.planPayload.planTrainings) && nextEntry.planPayload.planTrainings.length > 0);
+              const hasIntervals = Boolean(Array.isArray(nextEntry.intervalsEvents) && nextEntry.intervalsEvents.length > 0);
+              return (hasTrainings || hasIntervals) ? nextEntry : null;
+            }).filter(Boolean);
+            if (JSON.stringify(nextOutbox) !== rawOutbox) {
+              if (nextOutbox.length > 0) localStorage.setItem(outboxKey, JSON.stringify(nextOutbox));
+              else localStorage.removeItem(outboxKey);
+              changed = true;
+            }
+          }
+        }
+      } catch {}
+
+      if (isGarminEnabledForCurrentUser(uid) && hasGarminCredentialsConfigured(uid)) {
+        const subSports = cardioExId ? [mapCardioIdToSubSport(cardioExId)] : [];
+        deleteDatesFromGarminSilent([cleanDate], false, subSports);
+      }
+    }
+
+    if (changed && typeof window !== 'undefined' && typeof window.scheduleUserStateCloudSync === 'function') {
+      try { window.scheduleUserStateCloudSync(uid); } catch {}
+    }
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    window.purgeDeletedScheduleFromWatch = purgeDeletedScheduleFromWatch;
+  }
+
   // ─── KANONİK TAKVİM ÇÖZÜMLEME (TEK DOĞRULUK KAYNAĞI / SIFIR MÜKERRERLİK) ───
   function resolveUnifiedScheduleForNextDays(daysAhead = 7) {
     const uid = getActiveUidSafe();
@@ -4515,6 +4658,7 @@
     syncGarminWellnessStepsSilent,
     syncGarminActivitiesSilent,
     refreshFromCentralVault,
+    purgeDeletedScheduleFromWatch,
     buildTredictPlanPayload,
     buildStandaloneCardioStructuredWorkout,
     buildWatchHealthSummary,

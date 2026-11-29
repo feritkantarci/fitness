@@ -3865,28 +3865,73 @@
             const activeOffset = (typeof currentWeeklyMuscleOffset === 'number') ? currentWeeklyMuscleOffset : 0;
             const effDateStr = targetDateStr || (typeof resolveScheduleDateStr === 'function' ? resolveScheduleDateStr(dayIdx, null, activeOffset) : null);
             const inCurWk = !effDateStr || typeof isDateInCurrentWeek !== 'function' || isDateInCurrentWeek(effDateStr);
-            if (inCurWk) {
+            const inNextWk = Boolean(effDateStr && typeof isDateInNextWeek === 'function' && isDateInNextWeek(effDateStr));
+
+            if (inCurWk && typeof getWeeklySchedule === 'function' && typeof saveWeeklySchedule === 'function') {
                 const schedule = getWeeklySchedule();
-                const plan = schedule[dayIdx];
+                const plan = schedule && schedule[dayIdx];
                 if (plan && Array.isArray(plan.extraCardioSessions)) {
                     plan.extraCardioSessions = plan.extraCardioSessions.filter(c => c && c.id !== exId);
+                    if (plan.extraCardioSessions.length === 0 && (plan.rest === true || plan.type === 'rest')) {
+                        delete plan.extraCardioSessions;
+                    }
                     plan.updatedAt = Date.now();
                     plan._explicitCardioUpdate = true;
                     schedule[dayIdx] = plan;
                     saveWeeklySchedule(schedule);
                 }
             }
-            if (effDateStr && typeof getDateScheduleOverrides === 'function' && typeof saveDateScheduleOverride === 'function') {
-                const ov = getDateScheduleOverrides();
-                if (ov && ov[effDateStr] && Array.isArray(ov[effDateStr].extraCardioSessions)) {
-                    ov[effDateStr].extraCardioSessions = ov[effDateStr].extraCardioSessions.filter(c => c && c.id !== exId);
-                    ov[effDateStr].updatedAt = Date.now();
-                    ov[effDateStr]._explicitCardioUpdate = true;
-                    saveDateScheduleOverride(effDateStr, ov[effDateStr]);
+
+            if (inNextWk && typeof getNextWeeklySchedule === 'function' && typeof saveNextWeeklySchedule === 'function') {
+                const nextSchedule = getNextWeeklySchedule();
+                const nextPlan = nextSchedule && nextSchedule[dayIdx];
+                if (nextPlan && Array.isArray(nextPlan.extraCardioSessions)) {
+                    nextPlan.extraCardioSessions = nextPlan.extraCardioSessions.filter(c => c && c.id !== exId);
+                    if (nextPlan.extraCardioSessions.length === 0 && (nextPlan.rest === true || nextPlan.type === 'rest')) {
+                        delete nextPlan.extraCardioSessions;
+                    }
+                    nextPlan.updatedAt = Date.now();
+                    nextPlan._explicitCardioUpdate = true;
+                    nextSchedule[dayIdx] = nextPlan;
+                    saveNextWeeklySchedule(nextSchedule);
                 }
             }
+
+            if (effDateStr && typeof getDateScheduleOverrides === 'function' && typeof saveDateScheduleOverride === 'function') {
+                const ov = getDateScheduleOverrides();
+                if (ov && ov[effDateStr]) {
+                    const ovEntry = ov[effDateStr];
+                    if (Array.isArray(ovEntry.extraCardioSessions)) {
+                        ovEntry.extraCardioSessions = ovEntry.extraCardioSessions.filter(c => c && c.id !== exId);
+                        if (ovEntry.extraCardioSessions.length === 0) {
+                            delete ovEntry.extraCardioSessions;
+                        }
+                    }
+                    const hasStrength = Boolean(
+                        !ovEntry.rest &&
+                        ovEntry.type !== 'rest' &&
+                        ((ovEntry.customWorkout && Array.isArray(ovEntry.customWorkout.exercises) && ovEntry.customWorkout.exercises.length > 0) ||
+                            (Array.isArray(ovEntry.exercises) && ovEntry.exercises.length > 0) ||
+                            (ovEntry.id && ovEntry.id !== 'rest'))
+                    );
+                    const hasRemainingCardio = Array.isArray(ovEntry.extraCardioSessions) && ovEntry.extraCardioSessions.length > 0;
+                    if (!hasStrength && !hasRemainingCardio) {
+                        saveDateScheduleOverride(effDateStr, null);
+                    } else {
+                        ovEntry.updatedAt = Date.now();
+                        ovEntry._explicitCardioUpdate = true;
+                        saveDateScheduleOverride(effDateStr, ovEntry);
+                    }
+                }
+            }
+
+            if (window.GarminTredictChief && typeof window.GarminTredictChief.purgeDeletedScheduleFromWatch === 'function') {
+                window.GarminTredictChief.purgeDeletedScheduleFromWatch(effDateStr, exId);
+            }
+
             if (typeof renderCalendarScreen === 'function') renderCalendarScreen();
             if (typeof renderActiveWorkout === 'function') renderActiveWorkout();
+            if (typeof renderAnalytics === 'function') renderAnalytics();
             if (typeof activeSchedulingDayIdx !== 'undefined' && activeSchedulingDayIdx !== null && typeof openScheduleDayModal === 'function') {
                 openScheduleDayModal(dayIdx, targetDateStr);
             }

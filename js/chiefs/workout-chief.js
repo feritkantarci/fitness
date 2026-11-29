@@ -5409,11 +5409,7 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
 
             return `
                 <div id="schedModalMoveDayBox" style="display:none; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:8px; margin:8px 0;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px;">
-                        <div style="display:inline-flex; background:#E2E8F0; padding:2px; border-radius:8px; gap:2px;">
-                            <button type="button" onclick="switchSchedMoveWeekOffset(0)" style="border:none; border-radius:6px; padding:4px 9px; font-size:10.5px; font-weight:800; cursor:pointer; background:${effOffset === 0 ? '#0F172A' : 'transparent'}; color:${effOffset === 0 ? '#FFFFFF' : '#334155'};">Bu Hafta</button>
-                            <button type="button" onclick="switchSchedMoveWeekOffset(1)" style="border:none; border-radius:6px; padding:4px 9px; font-size:10.5px; font-weight:800; cursor:pointer; background:${effOffset === 1 ? '#0F172A' : 'transparent'}; color:${effOffset === 1 ? '#FFFFFF' : '#334155'};">Gelecek Hafta</button>
-                        </div>
+                    <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; margin-bottom:7px;">
                         <span style="font-size:10px; font-weight:800; color:#475569; white-space:nowrap; display:inline-flex; align-items:center; gap:5px;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#F59E0B;"></span>Takas • <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#94A3B8;"></span>Taşı</span>
                     </div>
                     <div class="stitch-day-strip" style="margin:0; padding:0; border:none; background:transparent;">
@@ -6810,6 +6806,10 @@ KURALLAR:
                 _explicitCardioUpdate: true
             };
             syncDayPlanToDateAndWeek(effDayIdx, effDateStr, restPlan, uid, isNext);
+            const resolvedDateStr = effDateStr || (typeof resolveScheduleDateStr === 'function' ? resolveScheduleDateStr(effDayIdx, null, isNext ? 1 : 0) : null);
+            if (resolvedDateStr && window.GarminTredictChief && typeof window.GarminTredictChief.purgeDeletedScheduleFromWatch === 'function') {
+                window.GarminTredictChief.purgeDeletedScheduleFromWatch(resolvedDateStr, null);
+            }
 
             closeScheduleDayModal();
             renderActiveWorkout();
@@ -8784,7 +8784,22 @@ KURALLAR:
             if (!dateStr) return;
             const targetUid = uid || (typeof getActiveUserId === 'function' ? getActiveUserId() : 'default');
             const overrides = getDateScheduleOverrides(targetUid);
-            if (!plan || plan.id === 'default') {
+            const isEmptyRestPlan = Boolean(
+                plan &&
+                (plan.rest === true || plan.type === 'rest' || plan.id === 'rest') &&
+                (!Array.isArray(plan.extraCardioSessions) || plan.extraCardioSessions.length === 0)
+            );
+            let wkHasStrength = false;
+            if (isEmptyRestPlan && /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) {
+                try {
+                    const dIdx = new Date(String(dateStr) + 'T00:00:00').getDay();
+                    const wkSlot = isDateInCurrentWeek(dateStr)
+                        ? (typeof getWeeklySchedule === 'function' ? getWeeklySchedule(targetUid)[dIdx] : null)
+                        : (isDateInNextWeek(dateStr) && typeof getNextWeeklySchedule === 'function' ? getNextWeeklySchedule(targetUid)[dIdx] : null);
+                    wkHasStrength = Boolean(wkSlot && !wkSlot.rest && wkSlot.type !== 'rest');
+                } catch (_) {}
+            }
+            if (!plan || plan.id === 'default' || (isEmptyRestPlan && !wkHasStrength)) {
                 delete overrides[dateStr];
             } else {
                 const cloned = Object.assign({}, plan, { date: dateStr });

@@ -5031,6 +5031,46 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           const cardHtml = String(document.getElementById('workoutDetailsActiveCard')?.innerHTML || '');
           closeWorkoutDetailsModal();
 
+          // 3. Kardiyo X ile silindiğinde 0 artık garantisi (bu hafta, gelecek hafta şablonu, boş dinlenme zarfı, saat manifestosu & imza)
+          localStorage.setItem('celik_garmin_last_pushed_sig_v281_' + uid, 'sig_cardio_test');
+          gt.buildStandaloneCardioStructuredWorkout({ id: 'cond_indoor_row', name: 'Akşam Kürek Seansı', openDuration: true }, todayYMD);
+          removeExtraCardioSessionFromDay(todayIdx, 'cond_indoor_row', todayYMD);
+          const todayAfterDelete = (typeof getPlanForDate === 'function') ? getPlanForDate(nowDt) : getWeeklySchedule()[todayIdx];
+          const deletePreservedStrengthOnly = Boolean(
+            todayAfterDelete &&
+            !todayAfterDelete.rest &&
+            todayAfterDelete.customWorkout?.exercises?.some(e => e.id === 'db_bench_press') &&
+            (!Array.isArray(todayAfterDelete.extraCardioSessions) || todayAfterDelete.extraCardioSessions.length === 0)
+          );
+          const manifestsAfterTodayDel = JSON.parse(localStorage.getItem('celik_garmin_sent_manifests_v1_' + uid) || '{}');
+          const sigClearedOnDelete = localStorage.getItem('celik_garmin_last_pushed_sig_v281_' + uid) === null;
+
+          const nextWkDt = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate() + 7, 12, 0, 0);
+          const nextWkIdx = nextWkDt.getDay();
+          const nextWkYMD = toLocalYmdString(nextWkDt);
+          const nextSchedSeed = getNextWeeklySchedule();
+          nextSchedSeed[nextWkIdx] = { id: 'rest', title: 'Dinlenme', type: 'rest', rest: true };
+          saveNextWeeklySchedule(nextSchedSeed);
+          addExerciseToDaySchedule(nextWkIdx, 'cond_walking', 1, 'Program (Süresiz)', { openDuration: true, customTitle: 'Gelecek Hafta Yürüyüş' }, nextWkYMD);
+          gt.buildStandaloneCardioStructuredWorkout({ id: 'cond_walking', name: 'Gelecek Hafta Yürüyüş', openDuration: true }, nextWkYMD);
+          localStorage.setItem('celik_garmin_last_pushed_sig_v281_' + uid, 'sig_next_walk');
+          removeExtraCardioSessionFromDay(nextWkIdx, 'cond_walking', nextWkYMD);
+          const nextSchedAfter = getNextWeeklySchedule();
+          const dateSchedAfter = getDateScheduleOverrides();
+          const manifestsAfterNextDel = JSON.parse(localStorage.getItem('celik_garmin_sent_manifests_v1_' + uid) || '{}');
+          const nextWeekZeroResidueOk = Boolean(
+            (!Array.isArray(nextSchedAfter?.[nextWkIdx]?.extraCardioSessions) || nextSchedAfter[nextWkIdx].extraCardioSessions.length === 0) &&
+            dateSchedAfter[nextWkYMD] === undefined &&
+            !manifestsAfterTodayDel['cardio_date_' + todayYMD + '_cond_indoor_row'] &&
+            !manifestsAfterNextDel['cardio_date_' + nextWkYMD + '_cond_walking'] &&
+            !manifestsAfterNextDel['walk_date_' + nextWkYMD] &&
+            localStorage.getItem('celik_garmin_last_pushed_sig_v281_' + uid) === null
+          );
+          const movePanelHtml = typeof buildSchedModalMoveDayPanelHtml === 'function'
+            ? buildSchedModalMoveDayPanelHtml(todayIdx, todayYMD, 0)
+            : '';
+          const movePanelNoFutureToggle = Boolean(movePanelHtml) && !movePanelHtml.includes('switchSchedMoveWeekOffset') && !movePanelHtml.includes('Gelecek Hafta');
+
           return {
             modalOpenOk,
             rowTitleValOk: rowTitleVal === 'Kürek Programı',
@@ -5043,7 +5083,11 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             durSecOk: walkLog?.durationSecs === 2210 && hs.durationSec === 2145,
             metricsOk: hs.distanceMeters === 3420 && hs.heartrateAvg === 118 && hs.heartrateMax === 142 && hs.heartrateMin === 91 && hs.calories === 248 && hs.paceSecPerKm === 627 && hs.speedKmh === 5.7 && hs.cadence === 116 && hs.steps === 4147 && hs.strideLengthMeters === 0.82 && hs.ascentMeters === 48 && hs.descentMeters === 44 && hs.powerWatts === 165 && hs.respirationRate === 24 && hs.trainingEffectAerobic === 2.8,
             telemetryMatchOk: ht.steps === 4147 && ht.distanceMeters === 3420 && ht.cadenceSpm === 116,
-            modalRenderedAll: statsHtml.includes('3.42 km') && cardHtml.includes('4.147 adım') && cardHtml.includes('10:27 /km') && cardHtml.includes('5.7 km/s') && cardHtml.includes('+48 m çıkış')
+            modalRenderedAll: statsHtml.includes('3.42 km') && cardHtml.includes('4.147 adım') && cardHtml.includes('10:27 /km') && cardHtml.includes('5.7 km/s') && cardHtml.includes('+48 m çıkış'),
+            deletePreservedStrengthOnly,
+            sigClearedOnDelete,
+            nextWeekZeroResidueOk,
+            movePanelNoFutureToggle
           };
         })()`, ctx);
         const stripInHtml = genHtml.includes('id="genQuickCardioStrip"') &&

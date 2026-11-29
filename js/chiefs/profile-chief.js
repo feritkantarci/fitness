@@ -3344,7 +3344,7 @@
                         const freshEntries = entries.filter(([k, v]) => {
                             if (!v || typeof v !== 'object') return false;
                             if (k === '__lastSent') return true;
-                            const mDate = String(k).match(/^date_(\d{4}-\d{2}-\d{2})$/);
+                            const mDate = String(k).match(/^(?:(?:cardio|walk)_)?date_(\d{4}-\d{2}-\d{2})/);
                             const iso = mDate ? mDate[1] : String(v.sentAt || '');
                             return !isWatchRecordStale7d(iso, nowMs);
                         });
@@ -4147,7 +4147,7 @@
                 .filter(([k, v]) => {
                     if (!v || typeof v !== 'object') return false;
                     if (k === '__lastSent') return true;
-                    const mDate = String(k).match(/^date_(\d{4}-\d{2}-\d{2})$/);
+                    const mDate = String(k).match(/^(?:(?:cardio|walk)_)?date_(\d{4}-\d{2}-\d{2})/);
                     const iso = mDate ? mDate[1] : String(v.sentAt || '').slice(0, 10);
                     if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
                         const dMs = Date.parse(iso + 'T12:00:00Z');
@@ -4743,7 +4743,7 @@
                         .filter(([k, v]) => {
                             if (!v || typeof v !== 'object') return false;
                             if (k === '__lastSent') return true;
-                            const mDate = String(k).match(/^date_(\d{4}-\d{2}-\d{2})$/);
+                            const mDate = String(k).match(/^(?:(?:cardio|walk)_)?date_(\d{4}-\d{2}-\d{2})/);
                             const iso = mDate ? mDate[1] : String(v.sentAt || '');
                             if (isWatchRecordStale7d(iso)) {
                                 hasUnsyncedLocalDiff = true;
