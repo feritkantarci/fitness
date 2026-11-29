@@ -1,4 +1,4 @@
-const CACHE_NAME = 'celik-kodu-cache-v369';
+const CACHE_NAME = 'celik-kodu-cache-v370';
 const ASSETS = [
   './',
   './index.html',

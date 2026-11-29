@@ -3905,13 +3905,13 @@
             if (/^cond_/.test(String(exId || ''))) {
                 const ex = EXERCISES_DB.find(e => e.id === exId);
                 if (!ex) return false;
-                const isWalkEx = ex.id === 'cond_walking';
-                const durMin = isWalkEx
+                const isOpenProgram = !cardioLimits || cardioLimits.openDuration !== false;
+                const durMin = isOpenProgram
                     ? 0
                     : (cardioLimits && cardioLimits.durationMin !== undefined
                         ? Math.max(0, Number(cardioLimits.durationMin) || 0)
                         : (parseInt(String(targetReps || '20').replace(/[^\d]/g, ''), 10) || 20));
-                const distMeters = isWalkEx
+                const distMeters = isOpenProgram
                     ? 0
                     : (cardioLimits && cardioLimits.distanceMeters !== undefined
                         ? Math.max(0, Number(cardioLimits.distanceMeters) || 0)
@@ -3919,11 +3919,12 @@
                 const minHr = cardioLimits && cardioLimits.targetHeartrate !== undefined
                     ? Math.max(0, Number(cardioLimits.targetHeartrate) || 0)
                     : 0;
+                const customTitle = cardioLimits && cardioLimits.customTitle ? String(cardioLimits.customTitle).trim() : '';
                 const summaryParts = [];
                 if (durMin > 0) summaryParts.push(`${durMin} dk`);
                 if (distMeters > 0) summaryParts.push(`${distMeters} m`);
                 if (minHr > 0) summaryParts.push(`≥${minHr} bpm`);
-                const repLabel = isWalkEx
+                const repLabel = isOpenProgram
                     ? (minHr > 0 ? `Süresiz • ≥${minHr} bpm` : 'Program (Süresiz)')
                     : (summaryParts.length > 0 ? summaryParts.join(' • ') : 'Serbest');
                 const nextExtraCardio = Array.isArray(targetPlan.extraCardioSessions) ? targetPlan.extraCardioSessions.slice() : [];
@@ -3931,16 +3932,17 @@
                 const nowTs = Date.now();
                 const sessionObj = {
                     id: ex.id,
-                    name: ex.name,
+                    name: customTitle || ex.name,
                     durationMin: durMin,
                     distanceMeters: distMeters,
                     targetHeartrate: minHr,
-                    openDuration: isWalkEx,
-                    strictGate: !isWalkEx,
+                    openDuration: isOpenProgram,
+                    strictGate: !isOpenProgram,
                     targetSets: 1,
                     targetReps: repLabel,
                     addedAt: nowTs
                 };
+                if (customTitle) sessionObj.customTitle = customTitle;
                 if (existingIdx >= 0) {
                     nextExtraCardio[existingIdx] = sessionObj;
                 } else {
@@ -4054,13 +4056,12 @@
                     });
                     const infoBox = bodyEl.querySelector('[data-quickadd-infobox]') || bodyEl.querySelector('div[style*="#121024"]') || bodyEl.querySelector('div[style*="#FFFBEB"]');
                     if (infoBox) {
-                        const isWalkEx = ex.id === 'cond_walking';
                         infoBox.style.background = '#121024';
                         infoBox.style.borderColor = 'rgba(167, 139, 250, 0.3)';
-                        infoBox.innerHTML = isWalkEx ? `
+                        infoBox.innerHTML = `
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                                 <div style="font-size:12.5px; color:#7DD3FC; font-weight:800;">
-                                    Süresiz Yürüyüş Programı
+                                    Süresiz Açık Kardiyo Programı
                                 </div>
                                 <button type="button" class="btn btn-outline" style="font-size:11px; padding:4px 9px; font-weight:800; color:#BAE6FD; border-color:#38BDF8; background:#0C4A6E;" onclick="closeQuickAddToDayModal(); startQuickWorkoutWithExercise('${ex.id}');">
                                     Canlı Sayaç
@@ -4068,41 +4069,12 @@
                             </div>
                             <div style="background:#181530; border:1px solid rgba(167, 139, 250, 0.25); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                                 <div style="font-size:11.5px; color:#E2E8F0; line-height:1.4; flex:1; min-width:170px;">
-                                    Saate süre koymadan açık program olarak gönderilir; yürüyüş bitiminde tüm saat verileri alınır.
+                                    Saate süre koymadan açık program olarak gönderilir; seans bitiminde tüm saat verileri alınır.
                                 </div>
                                 <div style="width:120px;">
                                     <label style="display:block; font-size:10.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">Hedef Nabız (bpm)</label>
                                     <input id="cardioTargetHrInput" type="number" min="0" max="210" step="1" value="0" style="width:100%; padding:6px 8px; border:1.5px solid rgba(167, 139, 250, 0.35); border-radius:6px; font-size:12.5px; font-weight:800; color:#FFFFFF; background:#0B0A14;">
                                 </div>
-                            </div>
-                        ` : `
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                                <div style="font-size:12.5px; color:#7DD3FC; font-weight:800;">
-                                    Garmin Hedef & Alt Baraj Limitlerini Sen Belirle
-                                </div>
-                                <button type="button" class="btn btn-outline" style="font-size:11px; padding:4px 9px; font-weight:800; color:#BAE6FD; border-color:#38BDF8; background:#0C4A6E;" onclick="closeQuickAddToDayModal(); startQuickWorkoutWithExercise('${ex.id}');">
-                                    Canlı Sayaç
-                                </button>
-                            </div>
-                            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#181530; border:1px solid rgba(167, 139, 250, 0.25); padding:10px; border-radius:8px;">
-                                <div>
-                                    <label style="display:block; font-size:10.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">Hedef Süre (Dk)</label>
-                                    <input id="cardioTargetMinInput" type="number" min="0" max="240" step="1" value="20" style="width:100%; padding:6px 8px; border:1.5px solid rgba(167, 139, 250, 0.35); border-radius:6px; font-size:12.5px; font-weight:800; color:#FFFFFF; background:#0B0A14;">
-                                    <span style="font-size:9.5px; color:#CBD5E1;">0 = Serbest süre</span>
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:10.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">Hedef Mesafe (m)</label>
-                                    <input id="cardioTargetDistInput" type="number" min="0" max="50000" step="100" value="0" style="width:100%; padding:6px 8px; border:1.5px solid rgba(167, 139, 250, 0.35); border-radius:6px; font-size:12.5px; font-weight:800; color:#FFFFFF; background:#0B0A14;">
-                                    <span style="font-size:9.5px; color:#CBD5E1;">0 = Mesafe hedefi yok</span>
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:10.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">Hedef Nabız (bpm)</label>
-                                    <input id="cardioTargetHrInput" type="number" min="0" max="210" step="1" value="0" style="width:100%; padding:6px 8px; border:1.5px solid rgba(167, 139, 250, 0.35); border-radius:6px; font-size:12.5px; font-weight:800; color:#FFFFFF; background:#0B0A14;">
-                                    <span style="font-size:9.5px; color:#CBD5E1;">0 = Nabız uyarısı yok</span>
-                                </div>
-                            </div>
-                            <div style="font-size:10.5px; color:#BBF7D0; margin-top:8px; line-height:1.4; background:#14532D; border:1px solid #22C55E; padding:6px 9px; border-radius:6px; font-weight:700;">
-                                <strong>Ne Yaptıysan O Kaydedilir:</strong> Hedefin altında veya üstünde bitirsen de saatte yaptığın gerçek süre, mesafe ve nabız eksiksiz kayıt altına alınır.
                             </div>
                         `;
                     }
@@ -4261,27 +4233,19 @@
             const wasRest = !plan || plan.rest;
 
             const isCardioDur = /^cond_/.test(String(exId || ''));
-            const isWalkDur = exId === 'cond_walking';
             let cardioLimits = null;
             if (isCardioDur) {
-                const minInput = document.getElementById('cardioTargetMinInput');
-                const distInput = document.getElementById('cardioTargetDistInput');
                 const hrInput = document.getElementById('cardioTargetHrInput');
                 cardioLimits = {
-                    durationMin: isWalkDur ? 0 : (minInput ? Math.max(0, parseInt(minInput.value, 10) || 0) : 20),
-                    distanceMeters: isWalkDur ? 0 : (distInput ? Math.max(0, parseInt(distInput.value, 10) || 0) : 0),
+                    durationMin: 0,
+                    distanceMeters: 0,
+                    openDuration: true,
                     targetHeartrate: hrInput ? Math.max(0, parseInt(hrInput.value, 10) || 0) : 0
                 };
             }
             const finalSets = isCardioDur ? 1 : targetSets;
             const finalReps = isCardioDur
-                ? (isWalkDur
-                    ? (cardioLimits.targetHeartrate > 0 ? `Süresiz • ≥${cardioLimits.targetHeartrate} bpm` : 'Program (Süresiz)')
-                    : ([
-                        cardioLimits.durationMin > 0 ? `${cardioLimits.durationMin} dk` : '',
-                        cardioLimits.distanceMeters > 0 ? `${cardioLimits.distanceMeters} m` : '',
-                        cardioLimits.targetHeartrate > 0 ? `≥${cardioLimits.targetHeartrate} bpm` : ''
-                    ].filter(Boolean).join(' • ') || 'Serbest'))
+                ? (cardioLimits.targetHeartrate > 0 ? `Süresiz • ≥${cardioLimits.targetHeartrate} bpm` : 'Program (Süresiz)')
                 : '8-12';
             const unitSummary = isCardioDur ? finalReps : `${targetSets} set`;
             const ok = addExerciseToDaySchedule(dayIdx, exId, finalSets, finalReps, cardioLimits, effDateStr);

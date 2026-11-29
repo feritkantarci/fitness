@@ -10946,3 +10946,265 @@ KESİN KURALLAR:
             }
         }
 
+        // ==================== ÜRET SEKMESİ HIZLI KARDİYO (YÜRÜYÜŞ / KOŞU / KÜREK) ====================
+        const GEN_QUICK_CARDIO_BRANCHES = {
+            cond_walking: { id: 'cond_walking', label: 'Yürüyüş', defaultTitle: 'Tempolu Yürüyüş' },
+            cond_running: { id: 'cond_running', label: 'Koşu', defaultTitle: 'Koşu Programı' },
+            cond_indoor_row: { id: 'cond_indoor_row', label: 'Kürek', defaultTitle: 'Kürek Programı' }
+        };
+
+        let genQuickCardioState = {
+            exId: 'cond_walking',
+            selectedDateYMD: '',
+            selectedDayIdx: new Date().getDay(),
+            titleEditedManually: false
+        };
+
+        function resolveQuickCardioUpcomingDays(count = 7) {
+            const out = [];
+            const now = new Date();
+            const shortDayNames = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+            for (let offset = 0; offset < count; offset++) {
+                const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12, 0, 0);
+                const ymd = (typeof toLocalYmdString === 'function')
+                    ? toLocalYmdString(dt)
+                    : `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                const dayIdx = dt.getDay();
+                const plan = (typeof getPlanForDate === 'function')
+                    ? getPlanForDate(dt)
+                    : ((typeof getWeeklySchedule === 'function') ? getWeeklySchedule()[dayIdx] : null);
+                const hasStrengthPlan = Boolean(plan && !plan.rest);
+                out.push({
+                    offset,
+                    dayIdx,
+                    dateYMD: ymd,
+                    label: offset === 0 ? 'Bugün' : (offset === 1 ? 'Yarın' : shortDayNames[dayIdx]),
+                    shortDate: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+                    hasStrengthPlan,
+                    planTitle: hasStrengthPlan ? String(plan.title || 'Antrenman').trim() : ''
+                });
+            }
+            return out;
+        }
+
+        function ensureGeneratorQuickCardioModalEl() {
+            let modal = document.getElementById('generatorQuickCardioModal');
+            if (modal) return modal;
+            modal = document.createElement('div');
+            modal.id = 'generatorQuickCardioModal';
+            modal.className = 'modal-overlay';
+            modal.style.cssText = 'background:rgba(6,5,12,0.82); overscroll-behavior:contain; z-index:99990;';
+            modal.onclick = function (e) {
+                if (e.target === modal) closeGeneratorQuickCardioModal();
+            };
+            modal.innerHTML = `
+                <div id="generatorQuickCardioModalBox" class="modal-box" style="background:#181530; color:#F8FAFC; border:1px solid rgba(167,139,250,0.28); border-radius:16px; max-width:420px; width:94%; padding:16px; overscroll-behavior:contain; box-shadow:0 20px 45px rgba(0,0,0,0.65);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+                        <span style="font-size:15px; font-weight:800; color:#FFFFFF; white-space:nowrap;">Hızlı Kardiyo Ekle</span>
+                        <button type="button" onclick="closeGeneratorQuickCardioModal()" aria-label="Kapat" style="background:#121024; color:#CBD5E1; border:1px solid rgba(167,139,250,0.28); border-radius:8px; width:30px; height:30px; font-size:13px; font-weight:800; cursor:pointer;">✕</button>
+                    </div>
+
+                    <div id="genQuickCardioBranchRow" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin-top:12px;"></div>
+
+                    <div style="margin-top:12px;">
+                        <label for="genQuickCardioTitleInput" style="display:block; font-size:11px; font-weight:800; color:#CBD5E1; margin-bottom:4px; letter-spacing:0.3px;">PROGRAM ADI</label>
+                        <input id="genQuickCardioTitleInput" type="text" maxlength="60" autocomplete="off" oninput="onGenQuickCardioTitleInput()" style="width:100%; box-sizing:border-box; background:#121024; color:#FFFFFF; border:1px solid rgba(167,139,250,0.3); border-radius:10px; padding:9px 11px; font-size:13px; font-weight:700;">
+                    </div>
+
+                    <div style="margin-top:12px;">
+                        <div style="font-size:11px; font-weight:800; color:#CBD5E1; margin-bottom:6px; letter-spacing:0.3px;">GÜN SEÇİMİ</div>
+                        <div id="genQuickCardioDaysGrid" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;"></div>
+                    </div>
+
+                    <div id="genQuickCardioHintLine" style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); font-size:11.5px; color:#94A3B8; line-height:1.4;"></div>
+
+                    <div style="display:flex; flex-direction:column; gap:7px; margin-top:12px;">
+                        <button type="button" id="btnGenQuickCardioAndWatch" onclick="submitGeneratorQuickCardio(true, this)" style="width:100%; background:linear-gradient(135deg,#8B5CF6 0%,#6D28D9 100%); background-color:#6D28D9; color:#FFFFFF; border:none; border-radius:11px; padding:11px 12px; font-size:13px; font-weight:800; cursor:pointer;">
+                            <span class="wk-garmin-send-action">Takvime Ekle ve Saate Gönder</span>
+                        </button>
+                        <button type="button" id="btnGenQuickCardioOnly" onclick="submitGeneratorQuickCardio(false, this)" style="width:100%; background:#121024; color:#CBD5E1; border:1px solid rgba(167,139,250,0.28); border-radius:11px; padding:9px 12px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                            Sadece Takvime Ekle
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            return modal;
+        }
+
+        function onGenQuickCardioTitleInput() {
+            genQuickCardioState.titleEditedManually = true;
+        }
+
+        function renderGeneratorQuickCardioModalBody() {
+            const branchRow = document.getElementById('genQuickCardioBranchRow');
+            const titleInput = document.getElementById('genQuickCardioTitleInput');
+            const daysGrid = document.getElementById('genQuickCardioDaysGrid');
+            const hintLine = document.getElementById('genQuickCardioHintLine');
+            const watchBtn = document.getElementById('btnGenQuickCardioAndWatch');
+            if (!branchRow || !daysGrid) return;
+
+            const days = resolveQuickCardioUpcomingDays(7);
+            if (!genQuickCardioState.selectedDateYMD || !days.some(d => d.dateYMD === genQuickCardioState.selectedDateYMD)) {
+                genQuickCardioState.selectedDateYMD = days[0].dateYMD;
+                genQuickCardioState.selectedDayIdx = days[0].dayIdx;
+            }
+
+            branchRow.innerHTML = Object.values(GEN_QUICK_CARDIO_BRANCHES).map(b => {
+                const isSel = b.id === genQuickCardioState.exId;
+                return `
+                    <button type="button" onclick="selectGeneratorQuickCardioType('${b.id}')" style="background:${isSel ? '#6D28D9' : '#121024'}; color:${isSel ? '#FFFFFF' : '#CBD5E1'}; border:1px solid ${isSel ? '#8B5CF6' : 'rgba(167,139,250,0.25)'}; border-radius:10px; padding:8px 6px; font-size:12px; font-weight:800; cursor:pointer;">
+                        ${escapeHTML(b.label)}
+                    </button>
+                `;
+            }).join('');
+
+            const activeBranch = GEN_QUICK_CARDIO_BRANCHES[genQuickCardioState.exId] || GEN_QUICK_CARDIO_BRANCHES.cond_walking;
+            if (titleInput && !genQuickCardioState.titleEditedManually) {
+                titleInput.value = activeBranch.defaultTitle;
+            }
+
+            daysGrid.innerHTML = days.map(d => {
+                const isSel = d.dateYMD === genQuickCardioState.selectedDateYMD;
+                return `
+                    <button type="button" onclick="selectGeneratorQuickCardioDay(${d.dayIdx}, '${d.dateYMD}')" style="background:${isSel ? '#2C2550' : '#121024'}; color:#FFFFFF; border:1px solid ${isSel ? '#8B5CF6' : 'rgba(167,139,250,0.22)'}; border-radius:10px; padding:6px 4px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; position:relative;">
+                        <span style="font-size:11.5px; font-weight:800; color:${isSel ? '#FFFFFF' : '#E2E8F0'};">${escapeHTML(d.label)}</span>
+                        <span style="font-size:10px; font-weight:600; color:#94A3B8;">${escapeHTML(d.shortDate)}</span>
+                        ${d.hasStrengthPlan ? '<span title="Mevcut program korunur" style="width:6px; height:6px; border-radius:50%; background:#8B5CF6; position:absolute; top:4px; right:4px;"></span>' : ''}
+                    </button>
+                `;
+            }).join('');
+
+            const selDayObj = days.find(d => d.dateYMD === genQuickCardioState.selectedDateYMD) || days[0];
+            if (hintLine) {
+                hintLine.textContent = selDayObj.hasStrengthPlan
+                    ? `${selDayObj.label} (${selDayObj.planTitle}) korunur; yanına süresiz açık ${activeBranch.label.toLowerCase()} programı eklenir.`
+                    : `${selDayObj.label} gününe süresiz açık ${activeBranch.label.toLowerCase()} programı eklenir; bitince tüm saat verileri alınır.`;
+            }
+
+            if (watchBtn) {
+                const watchActionEl = watchBtn.querySelector('.wk-garmin-send-action');
+                const garminReady = typeof window.isGarminEnabledForCurrentUser === 'function'
+                    && window.isGarminEnabledForCurrentUser()
+                    && typeof window.hasGarminCredentialsConfigured === 'function'
+                    && window.hasGarminCredentialsConfigured();
+                if (watchActionEl) {
+                    watchActionEl.textContent = garminReady ? 'Takvime Ekle ve Saate Gönder' : 'Takvime Ekle (Saati Bağla)';
+                }
+            }
+        }
+
+        function openGeneratorQuickCardioModal(exId = 'cond_walking', selectedDateYMD = '') {
+            const validId = GEN_QUICK_CARDIO_BRANCHES[exId] ? exId : 'cond_walking';
+            const days = resolveQuickCardioUpcomingDays(7);
+            const matchedDay = selectedDateYMD ? days.find(d => d.dateYMD === selectedDateYMD) : null;
+            const targetDay = matchedDay || days[0];
+            genQuickCardioState = {
+                exId: validId,
+                selectedDateYMD: targetDay.dateYMD,
+                selectedDayIdx: targetDay.dayIdx,
+                titleEditedManually: false
+            };
+            const modal = ensureGeneratorQuickCardioModalEl();
+            const titleInput = document.getElementById('genQuickCardioTitleInput');
+            if (titleInput) titleInput.value = GEN_QUICK_CARDIO_BRANCHES[validId].defaultTitle;
+            renderGeneratorQuickCardioModalBody();
+            modal.classList.add('active');
+            const box = document.getElementById('generatorQuickCardioModalBox');
+            if (box) box.scrollTop = 0;
+        }
+
+        function closeGeneratorQuickCardioModal() {
+            const modal = document.getElementById('generatorQuickCardioModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        function selectGeneratorQuickCardioType(exId) {
+            if (!GEN_QUICK_CARDIO_BRANCHES[exId]) return;
+            genQuickCardioState.exId = exId;
+            if (!genQuickCardioState.titleEditedManually) {
+                const titleInput = document.getElementById('genQuickCardioTitleInput');
+                if (titleInput) titleInput.value = GEN_QUICK_CARDIO_BRANCHES[exId].defaultTitle;
+            }
+            renderGeneratorQuickCardioModalBody();
+        }
+
+        function selectGeneratorQuickCardioDay(dayIdx, dateYMD) {
+            genQuickCardioState.selectedDayIdx = Number(dayIdx);
+            genQuickCardioState.selectedDateYMD = String(dateYMD || '');
+            renderGeneratorQuickCardioModalBody();
+        }
+
+        async function submitGeneratorQuickCardio(sendToWatch = true, btnEl = null) {
+            const exId = genQuickCardioState.exId || 'cond_walking';
+            const branch = GEN_QUICK_CARDIO_BRANCHES[exId] || GEN_QUICK_CARDIO_BRANCHES.cond_walking;
+            const titleInput = document.getElementById('genQuickCardioTitleInput');
+            const customTitle = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : branch.defaultTitle;
+            const days = resolveQuickCardioUpcomingDays(7);
+            const selDay = days.find(d => d.dateYMD === genQuickCardioState.selectedDateYMD) || days[0];
+            const dayIdx = selDay.dayIdx;
+            const dateYMD = selDay.dateYMD;
+
+            const ok = (typeof addExerciseToDaySchedule === 'function')
+                ? addExerciseToDaySchedule(dayIdx, exId, 1, 'Program (Süresiz)', {
+                    durationMin: 0,
+                    distanceMeters: 0,
+                    targetHeartrate: 0,
+                    openDuration: true,
+                    customTitle
+                }, dateYMD)
+                : false;
+
+            if (!ok) {
+                if (typeof showToast === 'function') showToast('Kardiyo programı takvime eklenemedi.');
+                return false;
+            }
+
+            if (typeof renderCalendarScreen === 'function') renderCalendarScreen();
+            if (typeof renderActiveWorkout === 'function') renderActiveWorkout();
+            if (typeof renderAnalytics === 'function') renderAnalytics();
+
+            if (!sendToWatch) {
+                closeGeneratorQuickCardioModal();
+                if (typeof showToast === 'function') {
+                    showToast(`"${customTitle}" ${selDay.label} gününe süresiz program olarak eklendi.`);
+                }
+                return true;
+            }
+
+            const garminReady = typeof window.isGarminEnabledForCurrentUser === 'function'
+                && window.isGarminEnabledForCurrentUser()
+                && typeof window.hasGarminCredentialsConfigured === 'function'
+                && window.hasGarminCredentialsConfigured();
+
+            if (!garminReady) {
+                closeGeneratorQuickCardioModal();
+                if (typeof showToast === 'function') {
+                    showToast(`"${customTitle}" takvime eklendi. Saate göndermek için saat bağlantısını açın.`);
+                }
+                if (typeof window.openGarminSetupModal === 'function') {
+                    window.openGarminSetupModal();
+                }
+                return true;
+            }
+
+            try {
+                if (typeof window.sendScheduledWorkoutToGarminWatch === 'function') {
+                    await window.sendScheduledWorkoutToGarminWatch(dateYMD, btnEl);
+                }
+            } finally {
+                closeGeneratorQuickCardioModal();
+            }
+            return true;
+        }
+
+        if (typeof window !== 'undefined') {
+            window.openGeneratorQuickCardioModal = openGeneratorQuickCardioModal;
+            window.closeGeneratorQuickCardioModal = closeGeneratorQuickCardioModal;
+            window.selectGeneratorQuickCardioType = selectGeneratorQuickCardioType;
+            window.selectGeneratorQuickCardioDay = selectGeneratorQuickCardioDay;
+            window.onGenQuickCardioTitleInput = onGenQuickCardioTitleInput;
+            window.submitGeneratorQuickCardio = submitGeneratorQuickCardio;
+        }
+
+

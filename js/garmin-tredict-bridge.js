@@ -2184,16 +2184,18 @@
   function resolveWatchWorkoutTitle(act, isCardioAct, localDatePrefix) {
     const rawTitle = String((act && act.title) || '').trim();
     const plannedTitle = String((act && act.plannedTitle) || '').trim();
-    const isGeneric = !rawTitle || /^(yürüyüş|yuruyus|walking|walk|hiking|garmin antrenmanı|koşu|kosu|güç)$/i.test(rawTitle);
+    const isGeneric = !rawTitle || /^(yürüyüş|yuruyus|walking|walk|hiking|koşu|kosu|running|run|kürek|kurek|rowing|indoor rowing|garmin antrenmanı|güç)$/i.test(rawTitle);
     if (isGeneric && plannedTitle) {
       return stripWorkoutTitleDate(plannedTitle) || plannedTitle;
     }
     if (isGeneric && isCardioAct && localDatePrefix) {
       try {
         const manifests = getSentManifestsMap();
-        const walkM = manifests['walk_date_' + localDatePrefix];
-        if (walkM && walkM.title) {
-          return stripWorkoutTitleDate(walkM.title) || walkM.title;
+        const spec = resolveStandaloneCardioSpec(act);
+        const bySpecKey = spec ? manifests[`cardio_date_${localDatePrefix}_${spec.cardioExId}`] : null;
+        const cardioM = bySpecKey || manifests['cardio_date_' + localDatePrefix] || manifests['walk_date_' + localDatePrefix];
+        if (cardioM && cardioM.title) {
+          return stripWorkoutTitleDate(cardioM.title) || cardioM.title;
         }
       } catch {}
     }
@@ -2738,60 +2740,74 @@
   function buildStandaloneCardioStructuredWorkout(cItem, calDate = '', parentTitle = '') {
     const id = String(cItem.id || cItem.exerciseId || '');
     const isWalking = isWalkingCardioItem(cItem, parentTitle);
-    const durMin = isWalking
+    const isRunning = id === 'cond_running' || (!isWalking && /run|kosu|koşu|treadmill/i.test(id + ' ' + (cItem.name || '')));
+    const isRowing = id === 'cond_indoor_row' || (!isWalking && !isRunning && /row|kurek|kürek/i.test(id + ' ' + (cItem.name || '')));
+    const isStandaloneCardioBranch = isWalking || isRunning || isRowing || /^cond_/.test(id);
+    const hasExplicitNonWalkDuration = !isWalking && cItem.openDuration !== true && Number(cItem.durationMin || 0) > 0;
+    const isOpenProgram = isStandaloneCardioBranch && (cItem.openDuration === true || isWalking || !hasExplicitNonWalkDuration);
+
+    const durMin = isOpenProgram
       ? 0
       : (cItem.durationMin !== undefined
         ? Math.max(0, Number(cItem.durationMin) || 0)
         : parseSingleRepCount(cItem.targetReps || cItem.reps || '20', 20));
-    const distMeters = isWalking ? 0 : Math.max(0, Number(cItem.distanceMeters || 0));
+    const distMeters = isOpenProgram ? 0 : Math.max(0, Number(cItem.distanceMeters || 0));
     const minHr = cItem.targetHeartrate !== undefined
       ? Math.max(0, Number(cItem.targetHeartrate) || 0)
       : 0;
 
     let sportType = 'misc';
     let subSportType = 'indoor_rowing';
-    let defaultTitle = 'Kapalı Mekanda Kürek Çekme (Saat)';
+    let defaultTitle = 'Kürek Programı';
     if (isWalking) {
       sportType = 'walking';
       subSportType = 'walking';
-      defaultTitle = 'Tempolu Yürüyüş & Doğa Yürüyüşü';
-    } else if (id === 'cond_running' || /run|kosu|koşu|treadmill/i.test(id + ' ' + (cItem.name || ''))) {
+      defaultTitle = 'Tempolu Yürüyüş';
+    } else if (isRunning) {
       sportType = 'running';
       subSportType = 'treadmill';
-      defaultTitle = 'Koşu & Koşu Bandı (Saat)';
+      defaultTitle = 'Koşu Programı';
     }
 
-    const rawItemName = String(cItem.name || '').trim();
+    const rawItemName = String(cItem.customTitle || cItem.name || '').trim();
     const rawParent = stripWorkoutTitleDate(String(parentTitle || '').trim());
-    const chosenBaseTitle = (isWalking && rawParent && !/^(çelik kodu|güç seansı|dinlenme|program)$/i.test(rawParent))
-      ? rawParent
-      : (rawItemName || defaultTitle);
+    const chosenBaseTitle = (rawItemName && !/^(kapalı mekanda|tempolu yürüyüş & doğa yürüyüşü|koşu & koşu bandı)/i.test(rawItemName))
+      ? rawItemName
+      : ((rawParent && !/^(çelik kodu|güç seansı|dinlenme|program)$/i.test(rawParent))
+        ? rawParent
+        : (rawItemName || defaultTitle));
     let cleanTitle = chosenBaseTitle.slice(0, 120);
     if (calDate) {
       cleanTitle = formatWorkoutTitleWithDate(cleanTitle, calDate);
     }
 
-    if (isWalking && calDate) {
-      saveSentWorkoutManifest(cleanTitle, [{ id: 'cond_walking', name: stripWorkoutTitleDate(cleanTitle) || rawItemName || 'Tempolu Yürüyüş', sets: 1, reps: '0' }], 'walk_date_' + calDate);
+    if (isStandaloneCardioBranch && calDate) {
+      const cardExId = id || (isWalking ? 'cond_walking' : (isRunning ? 'cond_running' : 'cond_indoor_row'));
+      const cleanPlainTitle = stripWorkoutTitleDate(cleanTitle) || rawItemName || defaultTitle;
+      const manifestItems = [{ id: cardExId, name: cleanPlainTitle, sets: 1, reps: '0' }];
+      saveSentWorkoutManifest(cleanTitle, manifestItems, `cardio_date_${calDate}_${cardExId}`);
+      if (isWalking) {
+        saveSentWorkoutManifest(cleanTitle, manifestItems, 'walk_date_' + calDate);
+      }
     }
 
     const limitParts = [];
-    if (!isWalking) {
+    if (!isOpenProgram) {
       if (durMin > 0) limitParts.push(`Min. ${durMin} Dk`);
       if (distMeters > 0) limitParts.push(`Min. ${distMeters} m`);
     }
     if (minHr > 0) limitParts.push(`Min. ${minHr} bpm`);
-    const limitText = isWalking
+    const limitText = isOpenProgram
       ? (limitParts.length > 0 ? `Açık Program • ${limitParts.join(' • ')}` : 'Açık Program (Süresiz)')
       : (limitParts.length > 0 ? limitParts.join(' • ') : 'Serbest Süre/Limit');
     const metaTag = `[id:${id || 'cond_cardio'}|minDur:${durMin}|minDist:${distMeters}|minHr:${minHr}]`;
 
     const stepObj = {
       intensityType: 'active',
-      durationType: isWalking ? 'open' : (distMeters > 0 ? 'distance' : (durMin > 0 ? 'time' : 'open')),
+      durationType: isOpenProgram ? 'open' : (distMeters > 0 ? 'distance' : (durMin > 0 ? 'time' : 'open')),
       note: `${cleanTitle} (${limitText}) ${metaTag}`.slice(0, 200)
     };
-    if (!isWalking) {
+    if (!isOpenProgram) {
       if (distMeters > 0) stepObj.distance = distMeters;
       if (durMin > 0) stepObj.duration = durMin * 60;
     }
@@ -2806,8 +2822,8 @@
       trainingType: 'planned',
       sportType,
       subSportType,
-      notes: isWalking
-        ? `Çelik Kodu Yürüyüş Programı (${limitText}) [id:${id || 'cond_walking'}] — Süresiz program; yürüyüş bitiminde tüm saat verileri otomatik alınır.`
+      notes: isOpenProgram
+        ? `Çelik Kodu Açık Kardiyo Programı (${limitText}) [id:${id || 'cond_cardio'}] — Süresiz program; bitiminde tüm saat verileri otomatik alınır.`
         : `Çelik Kodu 2. Bağımsız Kardiyo Seansı (${limitText}) [id:${id || 'cond_cardio'}] — Saatte ne kadar süre/mesafe yaparsan birebir o kayıt altına alınır.`,
       steps: [stepObj]
     };
@@ -2954,15 +2970,21 @@
     let hasStrength = false;
     let hasWalking = false;
     let hasRunning = false;
+    let hasRowing = false;
 
     allItems.forEach(item => {
       const exObj = typeof EXERCISES_DB !== 'undefined'
         ? EXERCISES_DB.find(x => x.id === (item.id || item.exerciseId) || x.name === item.name)
         : null;
-      const exName = (exObj && exObj.name) || item.name || item.id || 'Hareket';
+      const exName = (exObj && exObj.name) || item.customTitle || item.name || item.id || 'Hareket';
+      const itemId = String(item.id || item.exerciseId || '');
       const isWalk = isWalkingCardioItem(item, workoutTitle);
-      if (isWalk) {
-        hasWalking = true;
+      const isCardioCond = isWalk || /^cond_/.test(itemId);
+      const hasExplicitFixedDuration = !isWalk && item.openDuration !== true && Number(item.durationMin || 0) === 0 && /\d+\s*(?:dk|dak|min|sn|s)/i.test(String(item.reps || item.targetReps || ''));
+      if (isCardioCond && item.openDuration !== false && !hasExplicitFixedDuration) {
+        if (isWalk) hasWalking = true;
+        else if (itemId === 'cond_running' || /run|koşu|kosu/i.test(exName)) hasRunning = true;
+        else hasRowing = true;
         blocks.push(
           `${exName}\n` +
           `- ${exName} Press lap 70% HR`
@@ -2973,7 +2995,8 @@
         ? window.getExerciseMetricMode(exObj || item)
         : (exObj && exObj.isTimeBased ? 'time_sec' : (exObj && exObj.isCardioMinutes ? 'cardio_min' : 'reps'));
       if (exMode !== 'cardio_min') hasStrength = true;
-      else if (/cond_running/i.test(String(item.id || ''))) hasRunning = true;
+      else if (/cond_running/i.test(itemId)) hasRunning = true;
+      else if (/cond_indoor_row/i.test(itemId)) hasRowing = true;
 
       const setsCount = exMode === 'cardio_min' ? 1 : Math.max(1, Number(item.sets || 3));
       const repsVal = parseSingleRepCount(item.reps || item.targetReps, exMode === 'time_sec' ? 30 : (exMode === 'cardio_min' ? 20 : 10));
@@ -2998,7 +3021,7 @@
 
     const icuType = (!hasStrength && hasWalking)
       ? 'Walk'
-      : ((!hasStrength && hasRunning) ? 'Run' : 'WeightTraining');
+      : ((!hasStrength && hasRunning) ? 'Run' : ((!hasStrength && hasRowing) ? 'Rowing' : 'WeightTraining'));
 
     return {
       category: 'WORKOUT',
@@ -3010,10 +3033,10 @@
     };
   }
 
-  function showGarminDirectCalendarSyncNotice(planTitle, syncedCount, hasWalkingOnly = false) {
+  function showGarminDirectCalendarSyncNotice(planTitle, syncedCount, hasCardioOnly = false) {
     const oldBar = document.getElementById('garminTredictApplyToastBar');
     if (oldBar) oldBar.remove();
-    const categoryLabel = hasWalkingOnly ? 'Garmin Yürüyüş (Süresiz Program)' : 'Garmin Güç (Strength) kategorisinde';
+    const categoryLabel = hasCardioOnly ? 'Garmin Açık Program (Süresiz) olarak' : 'Garmin Güç (Strength) kategorisinde';
     const msg = `${planTitle} (${Number(syncedCount || 1)} seans) ${categoryLabel} saate aktarıldı.`;
     if (typeof window.pushAppNotification === 'function') {
       window.pushAppNotification(msg, 'success', 'garmin');
@@ -3095,8 +3118,8 @@
           if (!firstItem || !firstItem.skippedDuplicate) {
             const pts = Array.isArray(planPayload?.planTrainings) ? planPayload.planTrainings : [];
             const count = Number(data.count) || (pts.length || 1);
-            const hasWalkingOnly = pts.length > 0 && pts.every(t => t && t.structuredWorkout && t.structuredWorkout.subSportType === 'walking');
-            showGarminDirectCalendarSyncNotice(planPayload?.plan?.title || 'Çelik Kodu Seansı', count, hasWalkingOnly);
+            const hasCardioOnly = pts.length > 0 && pts.every(t => t && t.structuredWorkout && t.structuredWorkout.subSportType !== 'strength_training');
+            showGarminDirectCalendarSyncNotice(planPayload?.plan?.title || 'Çelik Kodu Seansı', count, hasCardioOnly);
           } else if (forceManual) {
             const msg = 'Bu program Garmin saat takviminde zaten güncel.';
             if (typeof showToast === 'function') showToast(msg);

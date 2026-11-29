@@ -4913,32 +4913,74 @@ async function runAcademicMathSuite(moduleSources, dbText) {
     {
       id: 'T69',
       owner: 'garmin-tredict-guard',
-      title: 'Süresiz Yürüyüş Programı Gönderimi & Bitiminde Tüm Saat Verilerinin Alınması',
-      expected: 'yürüyüş saate durationType=open (duration=undefined, distance=undefined) gider; bitimde süre, mesafe, nabız(ort/zirve/min), kalori, tempo, hız, kadans, adım, adım uzunluğu, yükselti ve detay modal satırları eksiksiz oluşur',
+      title: 'ÜRET Sekmesi Hızlı Kardiyo (Yürüyüş/Koşu/Kürek) & Süresiz Açık Program + Tam Saat Verisi',
+      expected: 'ÜRET sekmesinde Hızlı Kardiyo şeridi+modal çalışır, mevcut ağırlık programı korunarak 3 branş (cond_walking/cond_running/cond_indoor_row) openDuration=true eklenir ve durationType=open (duration/distance=undefined) gider; bitimde tüm saat verileri alınır',
       run: () => {
         ctx.__seedState();
+        const genHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
         const res = vm.runInContext(`(() => {
           const uid = 'usr_exam';
           localStorage.setItem('celik_garmin_enabled_' + uid, 'true');
           const gt = window.GarminTredictChief;
 
-          // 1. Yürüyüş saate süresiz açık program olarak hazırlanmalı (durationMin=20 verilse bile yoksayılmalı)
-          const walkPlan = gt.buildTredictPlanPayload(
-            'Sabah Tempolu Yürüyüş',
+          // 0. ÜRET sekmesinde Hızlı Kardiyo pop-up akışı ve mevcut kuvvet antrenmanını koruma testi
+          const nowDt = new Date();
+          const todayIdx = nowDt.getDay();
+          const todayYMD = toLocalYmdString(nowDt);
+          const schedBefore = getWeeklySchedule();
+          schedBefore[todayIdx] = {
+            id: 'str_keep_t69',
+            title: 'Göğüs & Sırt Güç',
+            type: 'custom_saved',
+            rest: false,
+            customWorkout: {
+              id: 'str_keep_t69',
+              title: 'Göğüs & Sırt Güç',
+              exercises: [{ id: 'db_bench_press', name: 'Dambıl Bench Press', targetSets: 3, targetReps: '8-12' }]
+            }
+          };
+          saveWeeklySchedule(schedBefore);
+          if (typeof saveDateScheduleOverride === 'function') saveDateScheduleOverride(todayYMD, schedBefore[todayIdx]);
+
+          openGeneratorQuickCardioModal('cond_running', todayYMD);
+          const modalOpenOk = Boolean(document.getElementById('generatorQuickCardioModal')?.classList.contains('active'));
+          selectGeneratorQuickCardioType('cond_indoor_row');
+          const rowTitleVal = document.getElementById('genQuickCardioTitleInput')?.value || '';
+          document.getElementById('genQuickCardioTitleInput').value = 'Akşam Kürek Seansı';
+          submitGeneratorQuickCardio(false);
+
+          const todayPlanAfter = (typeof getPlanForDate === 'function') ? getPlanForDate(nowDt) : getWeeklySchedule()[todayIdx];
+          const strengthPreserved = Boolean(todayPlanAfter && !todayPlanAfter.rest && todayPlanAfter.customWorkout?.exercises?.some(e => e.id === 'db_bench_press'));
+          const addedCardio = (todayPlanAfter?.extraCardioSessions || []).find(c => c && c.id === 'cond_indoor_row');
+          const cardioAddedOpen = Boolean(addedCardio && addedCardio.openDuration === true && addedCardio.durationMin === 0 && addedCardio.name === 'Akşam Kürek Seansı');
+
+          // 1. Üç kardiyo branşı (Yürüyüş, Koşu, Kürek) da saate süresiz açık program olarak hazırlanmalı
+          const cardioPlan = gt.buildTredictPlanPayload(
+            'Üçlü Açık Kardiyo',
             [],
             [{
               dayNumber: 1,
               calendarDate: '2026-11-29',
               dateKey: 'date_2026-11-29',
-              title: 'Sabah Tempolu Yürüyüş',
+              title: 'Üçlü Açık Kardiyo',
               exercises: [],
-              extraCardioSessions: [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', durationMin: 20, distanceMeters: 2500 }]
+              extraCardioSessions: [
+                { id: 'cond_walking', name: 'Sabah Tempolu Yürüyüş', openDuration: true, durationMin: 0, distanceMeters: 0 },
+                { id: 'cond_running', name: 'Akşam Koşusu', openDuration: true, durationMin: 0, distanceMeters: 0 },
+                { id: 'cond_indoor_row', name: 'Kürek Çekme', openDuration: true, durationMin: 0, distanceMeters: 0 }
+              ]
             }],
             '2026-11-29'
           );
-          const sw = walkPlan?.planTrainings?.[0]?.structuredWorkout;
-          const step = sw?.steps?.[0];
-          const icuWalk = gt.buildIntervalsWorkoutEvent('2026-11-29', 'Sabah Tempolu Yürüyüş', [], [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', durationMin: 20 }]);
+          const steps3 = (cardioPlan?.planTrainings || []).map(pt => ({
+            sub: pt?.structuredWorkout?.subSportType,
+            step: pt?.structuredWorkout?.steps?.[0]
+          }));
+          const allThreeOpen = steps3.length === 3 && steps3.every(x => x.step?.durationType === 'open' && x.step?.duration === undefined && x.step?.distance === undefined);
+          const icuWalk = gt.buildIntervalsWorkoutEvent('2026-11-29', 'Sabah Tempolu Yürüyüş', [], [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', openDuration: true, durationMin: 0 }]);
+          const icuRun = gt.buildIntervalsWorkoutEvent('2026-11-29', 'Akşam Koşusu', [], [{ id: 'cond_running', name: 'Koşu', openDuration: true, durationMin: 0 }]);
+          const icuRow = gt.buildIntervalsWorkoutEvent('2026-11-29', 'Kürek', [], [{ id: 'cond_indoor_row', name: 'Kürek', openDuration: true, durationMin: 0 }]);
+          const icuAllOpen = [icuWalk, icuRun, icuRow].every(ev => ev && String(ev.description || '').includes('Press lap') && !/\d+s\s+70%/.test(String(ev.description || '')));
 
           // 2. Yürüyüş bittiğinde saatten gelen tüm veriler geçmişe ve detay modalına işlenmeli
           const completedWalkAct = {
@@ -4990,10 +5032,13 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           closeWorkoutDetailsModal();
 
           return {
-            openDurationType: step?.durationType === 'open',
-            noFixedDuration: step?.duration === undefined && step?.distance === undefined,
-            walkSubSport: sw?.subSportType === 'walking',
-            icuIsWalkOpen: Boolean(icuWalk && icuWalk.type === 'Walk' && String(icuWalk.description || '').includes('Press lap') && !/\d+s\s+70%/.test(String(icuWalk.description || ''))),
+            modalOpenOk,
+            rowTitleValOk: rowTitleVal === 'Kürek Programı',
+            strengthPreserved,
+            cardioAddedOpen,
+            allThreeOpen,
+            subSportsOk: steps3[0]?.sub === 'walking' && steps3[1]?.sub === 'treadmill' && steps3[2]?.sub === 'indoor_rowing',
+            icuTypesOk: icuWalk?.type === 'Walk' && icuRun?.type === 'Run' && icuRow?.type === 'Rowing' && icuAllOpen,
             resolvedTitleOk: Boolean(walkLog && walkLog.program === 'Sabah Tempolu Yürüyüş'),
             durSecOk: walkLog?.durationSecs === 2210 && hs.durationSec === 2145,
             metricsOk: hs.distanceMeters === 3420 && hs.heartrateAvg === 118 && hs.heartrateMax === 142 && hs.heartrateMin === 91 && hs.calories === 248 && hs.paceSecPerKm === 627 && hs.speedKmh === 5.7 && hs.cadence === 116 && hs.steps === 4147 && hs.strideLengthMeters === 0.82 && hs.ascentMeters === 48 && hs.descentMeters === 44 && hs.powerWatts === 165 && hs.respirationRate === 24 && hs.trainingEffectAerobic === 2.8,
@@ -5001,8 +5046,12 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             modalRenderedAll: statsHtml.includes('3.42 km') && cardHtml.includes('4.147 adım') && cardHtml.includes('10:27 /km') && cardHtml.includes('5.7 km/s') && cardHtml.includes('+48 m çıkış')
           };
         })()`, ctx);
-        const ok = Object.values(res).every(Boolean);
-        return { ok, actual: JSON.stringify(res) };
+        const stripInHtml = genHtml.includes('id="genQuickCardioStrip"') &&
+          genHtml.includes("openGeneratorQuickCardioModal('cond_walking')") &&
+          genHtml.includes("openGeneratorQuickCardioModal('cond_running')") &&
+          genHtml.includes("openGeneratorQuickCardioModal('cond_indoor_row')");
+        const ok = stripInHtml && Object.values(res).every(Boolean);
+        return { ok, actual: JSON.stringify({ stripInHtml, ...res }) };
       }
     },
     {

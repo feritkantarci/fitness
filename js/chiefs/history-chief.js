@@ -818,7 +818,7 @@
             return `${m}:${String(s).padStart(2, '0')} /km`;
         }
 
-        function buildCardioWatchTelemetryRowsHtml(hs = {}, ht = {}, logObj = null) {
+        function buildCardioWatchTelemetryRowsHtml(hs = {}, ht = {}, logObj = null, exObj = null) {
             const pick = (...vals) => {
                 for (const v of vals) {
                     if (v === null || v === undefined || v === '') continue;
@@ -827,6 +827,8 @@
                 }
                 return null;
             };
+            const exIdStr = String((exObj && exObj.id) || (logObj && logObj.exercises && logObj.exercises[0] && logObj.exercises[0].id) || '');
+            const isRowing = exIdStr === 'cond_indoor_row' || /kürek|kurek|row/i.test(String((exObj && exObj.name) || (logObj && logObj.program) || ''));
             const durSec = pick(hs.durationSec, ht.durationSec, ht.timeUnderTensionSec, logObj && logObj.durationSecs);
             const durTotalSec = pick(hs.durationTotalSec, ht.durationTotalSec);
             const distM = pick(hs.distanceMeters, ht.distanceMeters);
@@ -869,8 +871,11 @@
             if (cal) rows.push(['Kalori', `${Math.round(cal)} kcal`]);
             if (pace) rows.push(['Ortalama Tempo', paceMax ? `${formatPaceSecPerKm(pace)} (En İyi ${formatPaceSecPerKm(paceMax)})` : formatPaceSecPerKm(pace)]);
             if (speedKmh) rows.push(['Hız', speedMaxKmh ? `${speedKmh.toFixed(1)} km/s (Maks ${speedMaxKmh.toFixed(1)})` : `${speedKmh.toFixed(1)} km/s`]);
-            if (steps) rows.push(['Toplam Adım', `${Math.round(steps).toLocaleString('tr-TR')} adım`]);
-            if (cad) rows.push(['Kadans', cadMax ? `${Math.round(cad)} adım/dk (Maks ${Math.round(cadMax)})` : `${Math.round(cad)} adım/dk`]);
+            if (steps) rows.push([isRowing ? 'Toplam Çekiş' : 'Toplam Adım', `${Math.round(steps).toLocaleString('tr-TR')} ${isRowing ? 'çekiş' : 'adım'}`]);
+            if (cad) {
+                const cadUnit = isRowing ? 'çekiş/dk' : 'adım/dk';
+                rows.push([isRowing ? 'Çekiş Hızı' : 'Kadans', cadMax ? `${Math.round(cad)} ${cadUnit} (Maks ${Math.round(cadMax)})` : `${Math.round(cad)} ${cadUnit}`]);
+            }
             if (strideM) rows.push(['Adım Uzunluğu', `${strideM.toFixed(2)} m`]);
             if (ascent || descent) {
                 const elevParts = [];
@@ -1358,7 +1363,7 @@
                 ? (getWorkoutLogs().find(item => item && String(item.id) === String(workoutDetailsModalState.logId)) || null)
                 : null;
             const subWatchHtml = isCardio
-                ? buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj)
+                ? buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj, ex)
                 : '';
 
             bodyEl.innerHTML = `
@@ -1619,7 +1624,7 @@
                     const activeLogObj = (workoutDetailsModalState && workoutDetailsModalState.logId)
                         ? (getWorkoutLogs().find(item => item && String(item.id) === String(workoutDetailsModalState.logId)) || null)
                         : null;
-                    return buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj);
+                    return buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj, ex);
                 })()}
 
                 <!-- SWIPE GUIDANCE -->

@@ -12282,6 +12282,66 @@
     color: #94A3B8 !important;
 }
 
+.gen-quick-cardio-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #121024;
+    border: 1px solid rgba(167, 139, 250, 0.22);
+    border-radius: 14px;
+    padding: 8px 10px;
+    margin: 10px 0 14px 0;
+    flex-wrap: wrap;
+}
+
+.gen-quick-cardio-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #CBD5E1;
+    white-space: nowrap;
+}
+
+.gen-quick-cardio-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8B5CF6;
+    flex-shrink: 0;
+}
+
+.gen-quick-cardio-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    flex: 1 1 210px;
+}
+
+.gen-quick-cardio-btn {
+    background: #181530;
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    border-radius: 10px;
+    color: #F8FAFC;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 7px 6px;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.gen-quick-cardio-btn:hover,
+.gen-quick-cardio-btn:active {
+    background: #241F46;
+    border-color: #8B5CF6;
+    color: #FFFFFF;
+}
+
 .ai-prep-pill {
     background: rgba(139, 92, 246, 0.16) !important;
     border: 1px solid rgba(167, 139, 250, 0.3) !important;
