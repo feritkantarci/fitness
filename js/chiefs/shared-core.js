@@ -3388,6 +3388,9 @@
                         openStudioAccordion();
                     }, 120);
                 }
+                if (window.GarminTredictChief && typeof window.GarminTredictChief.syncGarminActivitiesSilent === 'function') {
+                    try { window.GarminTredictChief.syncGarminActivitiesSilent(); } catch (e) {}
+                }
             }
 
             if (tabId === 'generatorTab') {
@@ -3405,6 +3408,9 @@
                 if (window.GarminTredictChief && typeof window.GarminTredictChief.renderHistoryGarminSyncPanel === 'function') {
                     try { window.GarminTredictChief.renderHistoryGarminSyncPanel(); } catch (e) {}
                 }
+                if (window.GarminTredictChief && typeof window.GarminTredictChief.syncGarminActivitiesSilent === 'function') {
+                    try { window.GarminTredictChief.syncGarminActivitiesSilent(); } catch (e) {}
+                }
                 if (typeof window.syncUserWorkoutLogsFromCloud === 'function' && typeof getActiveUserId === 'function') {
                     try {
                         const activeUid = getActiveUserId();
@@ -3412,7 +3418,12 @@
                     } catch (e) {}
                 }
             }
-            if (tabId === 'analyticsTab') renderAnalytics();
+            if (tabId === 'analyticsTab') {
+                renderAnalytics();
+                if (window.GarminTredictChief && typeof window.GarminTredictChief.syncGarminActivitiesSilent === 'function') {
+                    try { window.GarminTredictChief.syncGarminActivitiesSilent(); } catch (e) {}
+                }
+            }
             if (tabId === 'profileTab') updateProfileGeminiStatusUI();
             if (typeof refreshTopFitnessCardioScoreBars === 'function') refreshTopFitnessCardioScoreBars();
 
@@ -3644,6 +3655,21 @@
             const dbEx = _findCanonicalDbExerciseRaw(ex);
             const targets = [typeof ex === 'object' ? ex : { id: ex, name: ex }, dbEx].filter(Boolean);
             return targets.some(t => Array.isArray(t.tags) && t.tags.includes('functional_fitness'));
+        }
+
+        function hasUserRecordedBodyweight() {
+            try {
+                if (typeof getScaleLogs === 'function') {
+                    const scaleLogs = getScaleLogs();
+                    if (Array.isArray(scaleLogs) && scaleLogs.some(s => s && parseFloat(s.weight) > 30)) {
+                        return true;
+                    }
+                }
+                const u = typeof getActiveUser === 'function' ? getActiveUser() : null;
+                if (u && u.telemetry && parseFloat(u.telemetry.currentWeight) > 30) return true;
+                if (u && parseFloat(u.bodyweight) > 30) return true;
+            } catch(e) {}
+            return false;
         }
 
         function getUserActiveBodyweightKg() {

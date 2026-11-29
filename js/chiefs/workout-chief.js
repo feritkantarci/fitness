@@ -824,6 +824,8 @@
                 if (typeof persistLastGeneratedWorkout === 'function') {
                     persistLastGeneratedWorkout(currentGeneratedWorkout);
                 } else {
+                    const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                    if (_uid) currentGeneratedWorkout.userId = _uid;
                     localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(currentGeneratedWorkout));
                 }
             } catch (e) {}
@@ -3825,8 +3827,10 @@
                 });
             });
 
+            const isCardioOnlySession = detailedExercises.length > 0 && detailedExercises.every(ex => ex && (ex.isCardioMinutes || /^cond_/.test(String(ex.id || ''))));
             const newLog = {
                 id: 'log_' + Date.now(),
+                isCardioActivity: isCardioOnlySession,
                 date: toLocalYmdString(new Date()),
                 dateFormatted: new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date()),
                 program: programName,
@@ -3837,7 +3841,7 @@
                 durationSecs: elapsedSecs,
                 rpe: rpe,
                 notes: notes,
-                totalVolumeKg: Math.round(totalVolume * 10) / 10,
+                totalVolumeKg: isCardioOnlySession ? 0 : (Math.round(totalVolume * 10) / 10),
                 totalSetsCompleted: totalCompletedSets,
                 totalRepsCompleted: totalCompletedReps,
                 totalIsometricSecsCompleted: totalIsometricSeconds,
@@ -3852,6 +3856,10 @@
             const logs = getWorkoutLogs();
             logs.unshift(liaisonLog);
             setWorkoutLogs(logs);
+
+            if (window.GarminTredictChief && typeof window.GarminTredictChief.syncGarminActivitiesSilent === 'function') {
+                try { window.GarminTredictChief.syncGarminActivitiesSilent({ force: true }); } catch (_) {}
+            }
 
             // Clear active workout session state
             localStorage.removeItem(`celik_kodu_active_state_${uid}`);
@@ -5228,14 +5236,17 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                     assignedSection.innerHTML = templatePlanHtml;
                 }
                 if (currentPlan && Array.isArray(currentPlan.extraCardioSessions) && currentPlan.extraCardioSessions.length > 0) {
-                    const extraHtml = currentPlan.extraCardioSessions.map(c => `
+                    const extraHtml = currentPlan.extraCardioSessions.map(c => {
+                        const isWalk = c && (c.id === 'cond_walking' || Number(c.durationMin || 0) === 0);
+                        const durLabel = isWalk ? 'Program (Süresiz)' : `${Number(c.durationMin || 20)} Dk`;
+                        return `
                         <div style="margin-top:10px; background:#F0F9FF; border:1.5px solid #0284C7; border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                             <div>
                                 <span style="font-size:9.5px; font-weight:900; background:#0369A1; color:#FFFFFF; padding:2px 7px; border-radius:4px;">
                                     2. BAĞIMSIZ KARDİYO SEANSI • GARMIN
                                 </span>
                                 <div style="font-size:14px; font-weight:900; color:#0F172A; margin-top:5px;">
-                                    ${escapeHTML(c.name || 'Kardiyo Seansı')} • <span style="color:#0369A1;">${Number(c.durationMin || 20)} Dk</span>
+                                    ${escapeHTML(c.name || 'Kardiyo Seansı')} • <span style="color:#0369A1;">${durLabel}</span>
                                 </div>
                             </div>
                             <div style="display:flex; gap:6px; align-items:center;">
@@ -5247,7 +5258,8 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                                 </button>
                             </div>
                         </div>
-                    `).join('');
+                    `;
+                    }).join('');
                     assignedSection.innerHTML += extraHtml;
                 }
             }
@@ -6728,6 +6740,7 @@ KURALLAR:
                     if (typeof persistLastGeneratedWorkout === 'function') {
                         persistLastGeneratedWorkout(planObj.customWorkout, uid);
                     } else {
+                        if (uid) planObj.customWorkout.userId = uid;
                         localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(planObj.customWorkout));
                     }
                 } catch(e) {}
@@ -9381,14 +9394,23 @@ KURALLAR:
                 const completedRowsHtml = selDay.completedLogs.map(log => {
                     const logVol = log.totalVolumeKg ? `${Math.round(log.totalVolumeKg).toLocaleString('tr-TR')} kg` : '';
                     const logDur = log.durationFormatted || (log.duration ? `${log.duration} Dk` : '');
+                    const hs = log.healthSummary || {};
+                    const cardioMetaParts = [];
+                    if (isStandaloneCardioLog(log)) {
+                        if (Number(hs.distanceMeters) > 0) cardioMetaParts.push(`${(Number(hs.distanceMeters) / 1000).toFixed(2)} km`);
+                        if (Number(hs.heartrateAvg) > 0) cardioMetaParts.push(`${Math.round(Number(hs.heartrateAvg))} bpm`);
+                        if (Number(hs.calories) > 0) cardioMetaParts.push(`${Math.round(Number(hs.calories))} kcal`);
+                        if (Number(hs.steps) > 0) cardioMetaParts.push(`${Math.round(Number(hs.steps)).toLocaleString('tr-TR')} adım`);
+                    }
+                    const extraMetaStr = cardioMetaParts.length > 0 ? ` • ${cardioMetaParts.join(' • ')}` : '';
                     return `
                         <div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(255, 255, 255, 0.06);">
                             <div class="stitch-sel-title-row">
                                 <h3 class="stitch-sel-workout-title">${escapeHTML(cleanWorkoutTitle(log.program || log.title || 'Antrenman'))}</h3>
-                                ${log.totalSetsCompleted ? `<span class="stitch-sel-count-badge">${log.totalSetsCompleted} Set</span>` : ''}
+                                ${log.totalSetsCompleted && !isStandaloneCardioLog(log) ? `<span class="stitch-sel-count-badge">${log.totalSetsCompleted} Set</span>` : ''}
                             </div>
                             <div class="stitch-sel-meta-line" style="color:#86EFAC;">
-                                Tamamlandı${logDur ? ` • ${logDur}` : ''}${logVol ? ` • ${logVol} Toplam Hacim` : ''}
+                                Tamamlandı${logDur ? ` • ${logDur}` : ''}${logVol ? ` • ${logVol} Toplam Hacim` : ''}${extraMetaStr}
                             </div>
                         </div>
                     `;
@@ -9423,17 +9445,26 @@ KURALLAR:
             }
 
             if (Array.isArray(selDay.plan.extraCardioSessions) && selDay.plan.extraCardioSessions.length > 0) {
+                const canGarminSendCardio = (
+                    typeof window.isGarminEnabledForCurrentUser === 'function'
+                    && window.isGarminEnabledForCurrentUser()
+                    && typeof window.hasGarminCredentialsConfigured === 'function'
+                    && window.hasGarminCredentialsConfigured()
+                );
                 focusBodyHtml += selDay.plan.extraCardioSessions.map(c => {
                     const isCardioDone = selDay.completedLogs.some(l => Array.isArray(l.exercises) && l.exercises.some(ex => (ex.id || ex.exId) === c.id));
+                    const isWalkCardio = c && (c.id === 'cond_walking' || Number(c.durationMin || 0) === 0);
+                    const cardioLabel = isWalkCardio ? 'Program (Süresiz)' : `${Number(c.durationMin || 20)} Dk`;
                     return `
                         <div style="margin-top:8px; padding:8px 0; border-top:1px solid rgba(255, 255, 255, 0.06); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                             <div style="font-size:12.5px; font-weight:700; color:#F8FAFC;">
-                                ${escapeHTML((c.name || 'Kardiyo').split('(')[0].trim())} • <span style="color:#F59E0B;">${Number(c.durationMin || 20)} Dk</span>
+                                ${escapeHTML((c.name || 'Kardiyo').split('(')[0].trim())} • <span style="color:#A78BFA;">${cardioLabel}</span>
                             </div>
                             <div style="display:flex; align-items:center; gap:8px;">
                                 ${isCardioDone ? `
                                     <span style="font-size:11.5px; font-weight:700; color:#86EFAC;">Tamamlandı</span>
                                 ` : `
+                                    ${canGarminSendCardio ? `<button type="button" style="background:rgba(139, 92, 246, 0.25); color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.4); border-radius:6px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;" onclick="sendScheduledWorkoutToGarminWatch('${selDay.dayYMD}', this)"><span class="wk-garmin-send-action">Saate Gönder</span></button>` : ''}
                                     <button type="button" style="background:rgba(139, 92, 246, 0.18); color:#E9D5FF; border:1px solid rgba(167, 139, 250, 0.32); border-radius:6px; padding:4px 10px; font-size:11px; font-weight:700; cursor:pointer;" onclick="startQuickWorkoutWithExercise('${c.id}')">Başlat</button>
                                 `}
                                 <button type="button" style="background:transparent; color:#94A3B8; border:none; padding:4px 6px; font-size:12px; font-weight:700; cursor:pointer;" onclick="removeExtraCardioSessionFromDay(${selDay.dayIdx}, '${c.id}', '${selDay.dayYMD}')" title="Kardiyo seansını kaldır">✕</button>

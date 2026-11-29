@@ -682,10 +682,12 @@
                 }
             });
 
+            const hasExerciseHistory = totalExercisesCount > 0;
             const bbCount = isolationCount + compoundBbCount;
-            const bbRatio = totalExercisesCount > 0 ? (bbCount / totalExercisesCount) : 0.82;
-            const funcRatio = totalExercisesCount > 0 ? (functionalCount / totalExercisesCount) : 0.18;
-            const avgRpe = rpeLogsCount > 0 ? (totalRpeSum / rpeLogsCount).toFixed(1) : '8.0';
+            const bbRatio = hasExerciseHistory ? (bbCount / totalExercisesCount) : null;
+            const funcRatio = hasExerciseHistory ? (functionalCount / totalExercisesCount) : null;
+            const hasRpeHistory = rpeLogsCount > 0;
+            const avgRpe = hasRpeHistory ? (totalRpeSum / rpeLogsCount).toFixed(1) : null;
 
             // Kilo Özeti (Tarih sınırlaması olmadan en güncel tartı kaydı esas alınır)
             const sortedScaleLogs = Array.isArray(scaleLogs)
@@ -739,21 +741,25 @@
                 recommendedDoctrine = 'bb_hybrid';
                 headline = 'Antrenman Özeti: Yeni Program Başlangıcı';
                 summary = 'Henüz kayıtlı antrenman geçmişin oluşmadığı için kas geliştirme ve kondisyonu birlikte destekleyen <strong>Kas Odaklı (%70 Kas + %30 Kondisyon)</strong> dengeyle başlamanı öneriyorum. Bu yaklaşım kas kütlesi inşa ederken eklemlerini korur ve dayanıklılığını artırır.';
-            } else if (bbRatio >= 0.65) {
+            } else if (hasExerciseHistory && bbRatio >= 0.65) {
                 recommendedDoctrine = 'bb_hybrid';
                 headline = 'Antrenman Özeti: Kas Geliştirme Ağırlıklı Geçmiş';
                 summary = `Son antrenmanlarının <strong>%${Math.round(bbRatio * 100)}</strong> kadarı kas geliştirme odaklı. Eklemleri tek yönlü yüklenmeden korumak ve toparlanma hızını artırmak için <strong>Kas Odaklı (%70 Kas + %30 Kondisyon)</strong> dengeye geçmeni öneriyorum.`;
-            } else if (funcRatio >= 0.55) {
+            } else if (hasExerciseHistory && funcRatio >= 0.55) {
                 recommendedDoctrine = 'func_hybrid';
                 headline = 'Antrenman Özeti: Yoğun Kondisyon & Hareketlilik';
                 summary = `Son antrenmanlarının <strong>%${Math.round(funcRatio * 100)}</strong> kadarı dinamik ve kondisyon odaklı. Kas hacmini ve eklem desteğini güçlendirmek için <strong>Kondisyon Odaklı (%70 Kondisyon + %30 Kas)</strong> dengeyi öneriyorum.`;
-            } else {
+            } else if (hasExerciseHistory) {
                 recommendedDoctrine = 'balanced_hybrid';
                 headline = 'Antrenman Özeti: Dengeli Temel';
                 summary = `Antrenman geçmişin dengeli ilerliyor (%${Math.round(bbRatio * 100)} Kas / %${Math.round(funcRatio * 100)} Kondisyon). Hem güç hem kondisyon için <strong>Dengeli (%50 / %50)</strong> dağılımı korumanı öneriyorum.`;
+            } else {
+                recommendedDoctrine = 'bb_hybrid';
+                headline = 'Antrenman Özeti: Yeni Başlangıç';
+                summary = 'Kayıtlı antrenmanlarında henüz detaylı egzersiz dağılımı oluşmadığı için <strong>Kas Odaklı (%70 Kas + %30 Kondisyon)</strong> denge önerildi.';
             }
 
-            if (rpeLogsCount > 0 && parseFloat(avgRpe) >= 9.0) {
+            if (hasRpeHistory && parseFloat(avgRpe) >= 9.0) {
                 recommendedDoctrine = 'balanced_hybrid';
                 summary += ` <br><br><em>Son antrenmanlarında ortalama zorlanma düzeyin (${avgRpe}/10) yüksek; toparlanma için dengeli yüklenme önerildi.</em>`;
             }
@@ -766,6 +772,8 @@
                 totalLogsCount,
                 recentLogsCount: recentLogs.length,
                 totalExercisesCount,
+                hasExerciseHistory,
+                hasRpeHistory,
                 bbCount,
                 funcCount: functionalCount,
                 bbRatio,
@@ -977,7 +985,7 @@
 
             if (teaser) {
                 const note = '<div style="margin-top:4px; font-size:13px; color:var(--text-muted); font-weight:600;">Kas Gelişimi ve Kondisyon Dengeli Planlama</div>';
-                if (telemetry.totalLogsCount > 0) {
+                if (telemetry.totalLogsCount > 0 && telemetry.hasExerciseHistory) {
                     teaser.innerHTML = `<strong>Antrenman Özeti:</strong> Son ${telemetry.recentLogsCount} antrenmanın <strong>%${Math.round(telemetry.bbRatio * 100)}</strong> Kas, <strong>%${Math.round(telemetry.funcRatio * 100)}</strong> Kondisyon. Önerilen: <strong>${(AI_DOCTRINES[telemetry.recommendedDoctrine] || {}).name}</strong>.${note}`;
                 } else {
                     teaser.innerHTML = `Antrenman geçmişini, kilo değişimini ve vücut ölçülerini dikkate alarak sana özel <strong>Kas + Kondisyon</strong> dengesini program öncesinde kurgular.${note}`;
@@ -1624,11 +1632,11 @@
                     </div>
                     <div class="telemetry-pill">
                         <span class="telemetry-pill-label">Kas Gelişimi</span>
-                        <span class="telemetry-pill-val" style="color:#FCD34D;">%${Math.round(telemetry.bbRatio * 100)}</span>
+                        <span class="telemetry-pill-val" style="color:${telemetry.hasExerciseHistory ? '#FCD34D' : '#94A3B8'};">${telemetry.hasExerciseHistory ? ('%' + Math.round(telemetry.bbRatio * 100)) : 'Veri yok'}</span>
                     </div>
                     <div class="telemetry-pill">
                         <span class="telemetry-pill-label">Kondisyon Payı</span>
-                        <span class="telemetry-pill-val" style="color:#86EFAC;">%${Math.round(telemetry.funcRatio * 100)}</span>
+                        <span class="telemetry-pill-val" style="color:${telemetry.hasExerciseHistory ? '#86EFAC' : '#94A3B8'};">${telemetry.hasExerciseHistory ? ('%' + Math.round(telemetry.funcRatio * 100)) : 'Veri yok'}</span>
                     </div>
                     <div class="telemetry-pill">
                         <span class="telemetry-pill-label">Son Kilo</span>
@@ -1640,7 +1648,7 @@
                     </div>
                     <div class="telemetry-pill">
                         <span class="telemetry-pill-label">Ortalama Zorluk</span>
-                        <span class="telemetry-pill-val">${telemetry.avgRpe} / 10</span>
+                        <span class="telemetry-pill-val" style="color:${telemetry.hasRpeHistory ? '#F8FAFC' : '#94A3B8'};">${telemetry.hasRpeHistory ? (telemetry.avgRpe + ' / 10') : 'Veri yok'}</span>
                     </div>
                 `;
             }
@@ -1715,12 +1723,16 @@
                 </div>
             `;
 
+            const historyLine = (telemetry.totalLogsCount > 0 && telemetry.hasExerciseHistory)
+                ? `${telemetry.totalLogsCount} (Son 15 antrenmanda %${Math.round(telemetry.bbRatio * 100)} Kas Odaklı, %${Math.round(telemetry.funcRatio * 100)} Kondisyon Odaklı)`
+                : `${telemetry.totalLogsCount} (Yeni sporcu — henüz tamamlanmış antrenman kaydı yok)`;
+            const rpeLine = telemetry.hasRpeHistory ? telemetry.avgRpe : 'Henüz kayıt yok';
             const prompt = `Sen elit bir spor antrenörüsün.
 Aşağıdaki sporcu özet verilerini incele:
-- Toplam Antrenman: ${telemetry.totalLogsCount} (Son 15 antrenmanda %${Math.round(telemetry.bbRatio * 100)} Kas Odaklı, %${Math.round(telemetry.funcRatio * 100)} Kondisyon Odaklı)
+- Toplam Antrenman: ${historyLine}
 - Son Kilo: ${telemetry.currentWeight ? telemetry.currentWeight + ' kg' : 'Belirtilmedi'} (${telemetry.weightTrend})
 - Bel Çevresi: ${telemetry.currentWaist ? telemetry.currentWaist + ' cm' : 'Belirtilmedi'}
-- Ortalama Zorluk: ${telemetry.avgRpe}
+- Ortalama Zorluk: ${rpeLine}
 - Seçilen Program Dengesi: ${activeDoc.name} (${activeDoc.shortTag})
 
 Lütfen sporcuya hitaben:
@@ -7302,6 +7314,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                             window.currentGeneratedWorkout = persisted;
                         }
                     } else {
+                        const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                        if (_uid) currentGeneratedWorkout.userId = _uid;
                         localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(currentGeneratedWorkout));
                     }
                 } catch(e) {}
@@ -8260,9 +8274,16 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
         }
 
         let _inMemorySystemAiKey = '';
+        let _inMemorySystemAiKeyUid = '';
         if (typeof window !== 'undefined') {
             window.setSystemAiKeyMemoryOnly = function(plainKey) {
+                const uid = typeof getActiveUserId === 'function' ? (getActiveUserId() || '') : '';
                 _inMemorySystemAiKey = String(plainKey || '').trim();
+                _inMemorySystemAiKeyUid = _inMemorySystemAiKey ? uid : '';
+            };
+            window.clearInMemoryGeminiApiKey = function() {
+                _inMemorySystemAiKey = '';
+                _inMemorySystemAiKeyUid = '';
             };
         }
 
@@ -8272,15 +8293,17 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
         }
 
         function getGeminiApiKey() {
-            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+            const uid = typeof getActiveUserId === 'function' ? (getActiveUserId() || '') : '';
+            if (!uid) return '';
             const codec = (typeof window !== 'undefined' && window.CelikVaultCodec) ? window.CelikVaultCodec : null;
             const baseVaultKey = codec ? codec.SYSTEM_AI_VAULT_KEY : 'celik_kodu_sealed_ai_vault';
-            const scopedVaultKey = uid ? `${baseVaultKey}_${uid}` : baseVaultKey;
+            const scopedVaultKey = `${baseVaultKey}_${uid}`;
 
             try {
                 const scopedPlain = (localStorage.getItem(getLocalGeminiStorageKeyForUser()) || '').trim();
                 if (scopedPlain) {
                     _inMemorySystemAiKey = scopedPlain;
+                    _inMemorySystemAiKeyUid = uid;
                     return scopedPlain;
                 }
 
@@ -8291,15 +8314,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         const unsealed = codec.unsealSystemAiKey(parsed.sealedAiKey);
                         if (unsealed) {
                             _inMemorySystemAiKey = unsealed.trim();
+                            _inMemorySystemAiKeyUid = uid;
                             return _inMemorySystemAiKey;
                         }
                     }
-                }
-
-                const sharedPlain = (localStorage.getItem(GEMINI_API_STORAGE_KEY) || '').trim();
-                if (sharedPlain) {
-                    _inMemorySystemAiKey = sharedPlain;
-                    return sharedPlain;
                 }
 
                 const rawSharedVault = localStorage.getItem(baseVaultKey);
@@ -8308,17 +8326,27 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     if (parsed && parsed.masterCatalogMeta && codec && typeof codec.applyMasterCatalogMeta === 'function') {
                         codec.applyMasterCatalogMeta(parsed.masterCatalogMeta);
                     }
-                    if (parsed && parsed.sealedAiKey && codec) {
+                    if (uid === 'usr_admin' && parsed && parsed.sealedAiKey && codec) {
                         const unsealed = codec.unsealSystemAiKey(parsed.sealedAiKey);
                         if (unsealed) {
                             _inMemorySystemAiKey = unsealed.trim();
+                            _inMemorySystemAiKeyUid = uid;
                             return _inMemorySystemAiKey;
                         }
                     }
                 }
+
+                if (uid === 'usr_admin') {
+                    const sharedPlain = (localStorage.getItem(GEMINI_API_STORAGE_KEY) || '').trim();
+                    if (sharedPlain) {
+                        _inMemorySystemAiKey = sharedPlain;
+                        _inMemorySystemAiKeyUid = uid;
+                        return sharedPlain;
+                    }
+                }
             } catch {}
 
-            return _inMemorySystemAiKey || '';
+            return (_inMemorySystemAiKeyUid === uid && _inMemorySystemAiKey) ? _inMemorySystemAiKey : '';
         }
 
         async function fastFetchCloudAiConfig() {
@@ -8327,30 +8355,31 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         function setGeminiApiKey(key, _syncCloud = false) {
             const cleanKey = (key || '').trim();
-            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+            const uid = typeof getActiveUserId === 'function' ? (getActiveUserId() || '') : '';
             const codec = (typeof window !== 'undefined' && window.CelikVaultCodec) ? window.CelikVaultCodec : null;
             const baseVaultKey = codec ? codec.SYSTEM_AI_VAULT_KEY : 'celik_kodu_sealed_ai_vault';
             const scopedVaultKey = uid ? `${baseVaultKey}_${uid}` : baseVaultKey;
             const scopedPlainKey = getLocalGeminiStorageKeyForUser();
             _inMemorySystemAiKey = cleanKey;
+            _inMemorySystemAiKeyUid = cleanKey ? uid : '';
 
             try {
                 if (!cleanKey) {
                     localStorage.removeItem(scopedPlainKey);
-                    localStorage.removeItem(GEMINI_API_STORAGE_KEY);
-                    localStorage.removeItem(`${GEMINI_API_STORAGE_KEY}_usr_admin`);
                     localStorage.removeItem(scopedVaultKey);
-                    localStorage.removeItem(baseVaultKey);
+                    if (uid === 'usr_admin') {
+                        localStorage.removeItem(GEMINI_API_STORAGE_KEY);
+                        localStorage.removeItem(`${GEMINI_API_STORAGE_KEY}_usr_admin`);
+                        localStorage.removeItem(baseVaultKey);
+                    }
                 } else {
                     localStorage.setItem(scopedPlainKey, cleanKey);
-                    localStorage.setItem(GEMINI_API_STORAGE_KEY, cleanKey);
                     if (codec) {
                         const sealedObj = JSON.stringify({
                             sealedAiKey: codec.sealSystemAiKey(cleanKey),
                             updatedAt: Date.now()
                         });
                         localStorage.setItem(scopedVaultKey, sealedObj);
-                        localStorage.setItem(baseVaultKey, sealedObj);
                     }
                 }
             } catch {}
@@ -9321,6 +9350,8 @@ KESİN KURALLAR:
                         if (typeof persistLastGeneratedWorkout === 'function') {
                             persistLastGeneratedWorkout(workout);
                         } else {
+                            const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                            if (_uid) workout.userId = _uid;
                             localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(workout));
                         }
                     } catch(e) {}
@@ -10013,6 +10044,8 @@ KESİN KURALLAR:
                     if (typeof persistLastGeneratedWorkout === 'function') {
                         persistLastGeneratedWorkout(currentGeneratedWorkout);
                     } else {
+                        const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                        if (_uid) currentGeneratedWorkout.userId = _uid;
                         localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(currentGeneratedWorkout));
                     }
                 } catch(e) {}

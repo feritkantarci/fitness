@@ -4909,6 +4909,101 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const ok = Object.values(checks).every(Boolean);
         return { ok, actual: JSON.stringify(checks) };
       }
+    },
+    {
+      id: 'T69',
+      owner: 'garmin-tredict-guard',
+      title: 'Süresiz Yürüyüş Programı Gönderimi & Bitiminde Tüm Saat Verilerinin Alınması',
+      expected: 'yürüyüş saate durationType=open (duration=undefined, distance=undefined) gider; bitimde süre, mesafe, nabız(ort/zirve/min), kalori, tempo, hız, kadans, adım, adım uzunluğu, yükselti ve detay modal satırları eksiksiz oluşur',
+      run: () => {
+        ctx.__seedState();
+        const res = vm.runInContext(`(() => {
+          const uid = 'usr_exam';
+          localStorage.setItem('celik_garmin_enabled_' + uid, 'true');
+          const gt = window.GarminTredictChief;
+
+          // 1. Yürüyüş saate süresiz açık program olarak hazırlanmalı (durationMin=20 verilse bile yoksayılmalı)
+          const walkPlan = gt.buildTredictPlanPayload(
+            'Sabah Tempolu Yürüyüş',
+            [],
+            [{
+              dayNumber: 1,
+              calendarDate: '2026-11-29',
+              dateKey: 'date_2026-11-29',
+              title: 'Sabah Tempolu Yürüyüş',
+              exercises: [],
+              extraCardioSessions: [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', durationMin: 20, distanceMeters: 2500 }]
+            }],
+            '2026-11-29'
+          );
+          const sw = walkPlan?.planTrainings?.[0]?.structuredWorkout;
+          const step = sw?.steps?.[0];
+          const icuWalk = gt.buildIntervalsWorkoutEvent('2026-11-29', 'Sabah Tempolu Yürüyüş', [], [{ id: 'cond_walking', name: 'Tempolu Yürüyüş', durationMin: 20 }]);
+
+          // 2. Yürüyüş bittiğinde saatten gelen tüm veriler geçmişe ve detay modalına işlenmeli
+          const completedWalkAct = {
+            id: 'tmd_walk_full_nov29',
+            date: '2026-11-29T08:15:00.000Z',
+            title: 'Yürüyüş',
+            plannedTitle: '29 Kas • Sabah Tempolu Yürüyüş',
+            sportType: 'walking',
+            subSportType: 'walking',
+            summary: {
+              duration: 2145,
+              durationTotal: 2210,
+              durationPaused: 65,
+              distance: 3420,
+              calories: 248,
+              heartrate: 118,
+              heartrateMax: 142,
+              heartrateMin: 91,
+              pace: 627,
+              paceMax: 540,
+              speed: 1.59,
+              speedMax: 1.85,
+              cadence: 116,
+              cadenceMax: 128,
+              steps: 4147,
+              strideLength: 0.82,
+              ascent: 48,
+              descent: 44,
+              power: 165,
+              respirationRate: 24,
+              temperature: 17.5,
+              trainingLoad: 42,
+              trainingEffectAerobic: 2.8,
+              trainingEffectAnaerobic: 0.4
+            },
+            rounds: []
+          };
+          localStorage.setItem('celik_garmin_telemetry_v2_' + uid, JSON.stringify([completedWalkAct]));
+          gt.handoffCompletedActivitiesToTabChiefs();
+
+          const logs = getWorkoutLogs();
+          const walkLog = logs.find(l => l && l.garminActivityId === 'tmd_walk_full_nov29');
+          const hs = walkLog?.healthSummary || {};
+          const ht = walkLog?.exercises?.[0]?.healthTelemetry || {};
+
+          openWorkoutDetailsModal(walkLog.id);
+          const statsHtml = String(document.getElementById('workoutDetailsStats')?.innerHTML || '');
+          const cardHtml = String(document.getElementById('workoutDetailsActiveCard')?.innerHTML || '');
+          closeWorkoutDetailsModal();
+
+          return {
+            openDurationType: step?.durationType === 'open',
+            noFixedDuration: step?.duration === undefined && step?.distance === undefined,
+            walkSubSport: sw?.subSportType === 'walking',
+            icuIsWalkOpen: Boolean(icuWalk && icuWalk.type === 'Walk' && String(icuWalk.description || '').includes('Press lap') && !/\d+s\s+70%/.test(String(icuWalk.description || ''))),
+            resolvedTitleOk: Boolean(walkLog && walkLog.program === 'Sabah Tempolu Yürüyüş'),
+            durSecOk: walkLog?.durationSecs === 2210 && hs.durationSec === 2145,
+            metricsOk: hs.distanceMeters === 3420 && hs.heartrateAvg === 118 && hs.heartrateMax === 142 && hs.heartrateMin === 91 && hs.calories === 248 && hs.paceSecPerKm === 627 && hs.speedKmh === 5.7 && hs.cadence === 116 && hs.steps === 4147 && hs.strideLengthMeters === 0.82 && hs.ascentMeters === 48 && hs.descentMeters === 44 && hs.powerWatts === 165 && hs.respirationRate === 24 && hs.trainingEffectAerobic === 2.8,
+            telemetryMatchOk: ht.steps === 4147 && ht.distanceMeters === 3420 && ht.cadenceSpm === 116,
+            modalRenderedAll: statsHtml.includes('3.42 km') && cardHtml.includes('4.147 adım') && cardHtml.includes('10:27 /km') && cardHtml.includes('5.7 km/s') && cardHtml.includes('+48 m çıkış')
+          };
+        })()`, ctx);
+        const ok = Object.values(res).every(Boolean);
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 

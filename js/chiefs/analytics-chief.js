@@ -93,6 +93,12 @@
             }
             window._lastParsedScaleData = null;
 
+            ['scaleWeight', 'scaleBodyFat', 'scaleMuscleMass', 'scaleWaterPct', 'scaleVisceralFat', 'scaleBmr',
+             'scaleWaist', 'scaleChest', 'scaleShoulder', 'scaleArms', 'scaleThigh', 'scaleHips', 'scaleNeck', 'scaleNotes'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+
             const logs = getScaleLogs();
             if (logs.length > 0) {
                 const last = logs[0];
@@ -1513,7 +1519,22 @@
         function openMeasurementsModal() {
             const todayStr = new Date().toISOString().split('T')[0];
             const dateInput = document.getElementById('measureDate');
-            if (dateInput && !dateInput.value) dateInput.value = todayStr;
+            if (dateInput) dateInput.value = todayStr;
+            ['measureWaist', 'measureChest', 'measureShoulder', 'measureArms', 'measureThigh', 'measureHips', 'measureNeck', 'measureNotes'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            const measLogs = getMeasurementsLogs();
+            if (measLogs.length > 0) {
+                const lastM = measLogs[0];
+                if (document.getElementById('measureWaist')) document.getElementById('measureWaist').value = lastM.waist || '';
+                if (document.getElementById('measureChest')) document.getElementById('measureChest').value = lastM.chest || '';
+                if (document.getElementById('measureShoulder')) document.getElementById('measureShoulder').value = lastM.shoulder || '';
+                if (document.getElementById('measureArms')) document.getElementById('measureArms').value = lastM.arms || '';
+                if (document.getElementById('measureThigh')) document.getElementById('measureThigh').value = lastM.thigh || '';
+                if (document.getElementById('measureHips')) document.getElementById('measureHips').value = lastM.hips || '';
+                if (document.getElementById('measureNeck')) document.getElementById('measureNeck').value = lastM.neck || '';
+            }
             const m = document.getElementById('measurementsModal');
             if (m) m.classList.add('active');
         }
@@ -3884,12 +3905,17 @@
             if (/^cond_/.test(String(exId || ''))) {
                 const ex = EXERCISES_DB.find(e => e.id === exId);
                 if (!ex) return false;
-                const durMin = cardioLimits && cardioLimits.durationMin !== undefined
-                    ? Math.max(0, Number(cardioLimits.durationMin) || 0)
-                    : (parseInt(String(targetReps || '20').replace(/[^\d]/g, ''), 10) || 20);
-                const distMeters = cardioLimits && cardioLimits.distanceMeters !== undefined
-                    ? Math.max(0, Number(cardioLimits.distanceMeters) || 0)
-                    : 0;
+                const isWalkEx = ex.id === 'cond_walking';
+                const durMin = isWalkEx
+                    ? 0
+                    : (cardioLimits && cardioLimits.durationMin !== undefined
+                        ? Math.max(0, Number(cardioLimits.durationMin) || 0)
+                        : (parseInt(String(targetReps || '20').replace(/[^\d]/g, ''), 10) || 20));
+                const distMeters = isWalkEx
+                    ? 0
+                    : (cardioLimits && cardioLimits.distanceMeters !== undefined
+                        ? Math.max(0, Number(cardioLimits.distanceMeters) || 0)
+                        : 0);
                 const minHr = cardioLimits && cardioLimits.targetHeartrate !== undefined
                     ? Math.max(0, Number(cardioLimits.targetHeartrate) || 0)
                     : 0;
@@ -3897,7 +3923,9 @@
                 if (durMin > 0) summaryParts.push(`${durMin} dk`);
                 if (distMeters > 0) summaryParts.push(`${distMeters} m`);
                 if (minHr > 0) summaryParts.push(`≥${minHr} bpm`);
-                const repLabel = summaryParts.length > 0 ? summaryParts.join(' • ') : 'Serbest';
+                const repLabel = isWalkEx
+                    ? (minHr > 0 ? `Süresiz • ≥${minHr} bpm` : 'Program (Süresiz)')
+                    : (summaryParts.length > 0 ? summaryParts.join(' • ') : 'Serbest');
                 const nextExtraCardio = Array.isArray(targetPlan.extraCardioSessions) ? targetPlan.extraCardioSessions.slice() : [];
                 const existingIdx = nextExtraCardio.findIndex(c => c && c.id === ex.id);
                 const nowTs = Date.now();
@@ -3907,7 +3935,8 @@
                     durationMin: durMin,
                     distanceMeters: distMeters,
                     targetHeartrate: minHr,
-                    strictGate: true,
+                    openDuration: isWalkEx,
+                    strictGate: !isWalkEx,
                     targetSets: 1,
                     targetReps: repLabel,
                     addedAt: nowTs
@@ -4025,9 +4054,28 @@
                     });
                     const infoBox = bodyEl.querySelector('[data-quickadd-infobox]') || bodyEl.querySelector('div[style*="#121024"]') || bodyEl.querySelector('div[style*="#FFFBEB"]');
                     if (infoBox) {
+                        const isWalkEx = ex.id === 'cond_walking';
                         infoBox.style.background = '#121024';
                         infoBox.style.borderColor = 'rgba(167, 139, 250, 0.3)';
-                        infoBox.innerHTML = `
+                        infoBox.innerHTML = isWalkEx ? `
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                                <div style="font-size:12.5px; color:#7DD3FC; font-weight:800;">
+                                    Süresiz Yürüyüş Programı
+                                </div>
+                                <button type="button" class="btn btn-outline" style="font-size:11px; padding:4px 9px; font-weight:800; color:#BAE6FD; border-color:#38BDF8; background:#0C4A6E;" onclick="closeQuickAddToDayModal(); startQuickWorkoutWithExercise('${ex.id}');">
+                                    Canlı Sayaç
+                                </button>
+                            </div>
+                            <div style="background:#181530; border:1px solid rgba(167, 139, 250, 0.25); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <div style="font-size:11.5px; color:#E2E8F0; line-height:1.4; flex:1; min-width:170px;">
+                                    Saate süre koymadan açık program olarak gönderilir; yürüyüş bitiminde tüm saat verileri alınır.
+                                </div>
+                                <div style="width:120px;">
+                                    <label style="display:block; font-size:10.5px; font-weight:800; color:#F8FAFC; margin-bottom:3px;">Hedef Nabız (bpm)</label>
+                                    <input id="cardioTargetHrInput" type="number" min="0" max="210" step="1" value="0" style="width:100%; padding:6px 8px; border:1.5px solid rgba(167, 139, 250, 0.35); border-radius:6px; font-size:12.5px; font-weight:800; color:#FFFFFF; background:#0B0A14;">
+                                </div>
+                            </div>
+                        ` : `
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                                 <div style="font-size:12.5px; color:#7DD3FC; font-weight:800;">
                                     Garmin Hedef & Alt Baraj Limitlerini Sen Belirle
@@ -4213,24 +4261,27 @@
             const wasRest = !plan || plan.rest;
 
             const isCardioDur = /^cond_/.test(String(exId || ''));
+            const isWalkDur = exId === 'cond_walking';
             let cardioLimits = null;
             if (isCardioDur) {
                 const minInput = document.getElementById('cardioTargetMinInput');
                 const distInput = document.getElementById('cardioTargetDistInput');
                 const hrInput = document.getElementById('cardioTargetHrInput');
                 cardioLimits = {
-                    durationMin: minInput ? Math.max(0, parseInt(minInput.value, 10) || 0) : 20,
-                    distanceMeters: distInput ? Math.max(0, parseInt(distInput.value, 10) || 0) : 0,
+                    durationMin: isWalkDur ? 0 : (minInput ? Math.max(0, parseInt(minInput.value, 10) || 0) : 20),
+                    distanceMeters: isWalkDur ? 0 : (distInput ? Math.max(0, parseInt(distInput.value, 10) || 0) : 0),
                     targetHeartrate: hrInput ? Math.max(0, parseInt(hrInput.value, 10) || 0) : 0
                 };
             }
             const finalSets = isCardioDur ? 1 : targetSets;
             const finalReps = isCardioDur
-                ? ([
-                    cardioLimits.durationMin > 0 ? `${cardioLimits.durationMin} dk` : '',
-                    cardioLimits.distanceMeters > 0 ? `${cardioLimits.distanceMeters} m` : '',
-                    cardioLimits.targetHeartrate > 0 ? `≥${cardioLimits.targetHeartrate} bpm` : ''
-                ].filter(Boolean).join(' • ') || 'Serbest')
+                ? (isWalkDur
+                    ? (cardioLimits.targetHeartrate > 0 ? `Süresiz • ≥${cardioLimits.targetHeartrate} bpm` : 'Program (Süresiz)')
+                    : ([
+                        cardioLimits.durationMin > 0 ? `${cardioLimits.durationMin} dk` : '',
+                        cardioLimits.distanceMeters > 0 ? `${cardioLimits.distanceMeters} m` : '',
+                        cardioLimits.targetHeartrate > 0 ? `≥${cardioLimits.targetHeartrate} bpm` : ''
+                    ].filter(Boolean).join(' • ') || 'Serbest'))
                 : '8-12';
             const unitSummary = isCardioDur ? finalReps : `${targetSets} set`;
             const ok = addExerciseToDaySchedule(dayIdx, exId, finalSets, finalReps, cardioLimits, effDateStr);
@@ -8179,9 +8230,12 @@
                                 : 0)
                             : 0;
                         const explicitDurMin = Number(ex.durationMinutes || ex.minutes || 0);
-                        const tutSec = Number(ex.healthTelemetry?.totalTimeUnderTensionSec || ex.healthTelemetry?.timeUnderTensionSec || 0);
+                        const logWatchDurSec = Number(log.healthSummary?.durationSec || log.durationSecs || 0);
+                        const tutSec = Number(ex.healthTelemetry?.durationSec || ex.healthTelemetry?.totalTimeUnderTensionSec || ex.healthTelemetry?.timeUnderTensionSec || logWatchDurSec || 0);
                         let rawMin = 0;
-                        if (loggedCardioMins > 0) {
+                        if (tutSec >= 60 && isCardioMinEx) {
+                            rawMin = Math.round(tutSec / 60);
+                        } else if (loggedCardioMins > 0) {
                             rawMin = loggedCardioMins;
                         } else if (explicitDurMin > 0) {
                             rawMin = explicitDurMin;
@@ -8195,10 +8249,15 @@
                             rawMin = Math.max(2, cSets * 2);
                         }
 
-                        const hrAvg = Number(ex.healthTelemetry?.avgHeartrate || ex.healthTelemetry?.heartrateAvg || logHrAvg || 128);
-                        const hrMax = Number(ex.healthTelemetry?.maxHeartrate || logHrMax || 148);
-                        const mult = hrAvg >= 145 ? 2.0 : (hrAvg >= 125 ? 1.5 : 1.0);
-                        const zoneLabel = hrAvg >= 145 ? 'Zone 4+ (2.0x)' : (hrAvg >= 125 ? 'Zone 3 (1.5x)' : 'Zone 1-2 (1.0x)');
+                        const rawHrAvg = Number(ex.healthTelemetry?.avgHeartrate || ex.healthTelemetry?.heartrateAvg || logHrAvg || 0);
+                        const rawHrMax = Number(ex.healthTelemetry?.maxHeartrate || logHrMax || 0);
+                        const hasRealHr = rawHrAvg > 0;
+                        const hrAvg = hasRealHr ? rawHrAvg : null;
+                        const hrMax = rawHrMax > 0 ? rawHrMax : null;
+                        const mult = hasRealHr ? (rawHrAvg >= 145 ? 2.0 : (rawHrAvg >= 125 ? 1.5 : 1.0)) : 1.0;
+                        const zoneLabel = hasRealHr
+                            ? (rawHrAvg >= 145 ? 'Zone 4+ (2.0x)' : (rawHrAvg >= 125 ? 'Zone 3 (1.5x)' : 'Zone 1-2 (1.0x)'))
+                            : 'Nabız verisi yok (1.0x)';
                         const eqMin = Math.round(rawMin * mult * 10) / 10;
 
                         const key = `${log.garminActivityId || log.id}_${exId || ex.name}`;
@@ -8208,13 +8267,18 @@
                                 isoDate: logDateIso,
                                 name: ex.name || 'Kardiyo Egzersizi',
                                 rawMin,
+                                hasRealHr,
                                 avgHr: hrAvg,
                                 maxHr: hrMax,
                                 multiplier: mult,
                                 zoneLabel,
                                 eqMin,
-                                distanceMeters: ex.healthTelemetry?.distanceMeters || null,
-                                cadenceSpm: ex.healthTelemetry?.cadenceSpm || null,
+                                distanceMeters: ex.healthTelemetry?.distanceMeters || log.healthSummary?.distanceMeters || null,
+                                cadenceSpm: ex.healthTelemetry?.cadenceSpm || log.healthSummary?.cadence || null,
+                                steps: ex.healthTelemetry?.steps || log.healthSummary?.steps || null,
+                                speedKmh: ex.healthTelemetry?.speedKmh || log.healthSummary?.speedKmh || null,
+                                paceSecPerKm: ex.healthTelemetry?.paceSecPerKm || log.healthSummary?.paceSecPerKm || null,
+                                ascentMeters: ex.healthTelemetry?.ascentMeters || log.healthSummary?.ascentMeters || null,
                                 powerWatts: ex.healthTelemetry?.powerWatts || null
                             });
                             activeCardioDaysSet.add(logDateIso);
@@ -8243,10 +8307,15 @@
                         const isoDate = toIsoDateKeyLocal(dt);
                         const durSec = Number(act.summary?.duration || act.summary?.durationTotal || 900);
                         const rawMin = Math.max(1, Math.round(durSec / 60));
-                        const hrAvg = Number(act.summary?.heartrate || 126);
-                        const hrMax = Number(act.summary?.heartrateMax || 148);
-                        const mult = hrAvg >= 145 ? 2.0 : (hrAvg >= 125 ? 1.5 : 1.0);
-                        const zoneLabel = hrAvg >= 145 ? 'Zone 4+ (2.0x)' : (hrAvg >= 125 ? 'Zone 3 (1.5x)' : 'Zone 1-2 (1.0x)');
+                        const rawHrAvg = Number(act.summary?.heartrate || 0);
+                        const rawHrMax = Number(act.summary?.heartrateMax || 0);
+                        const hasRealHr = rawHrAvg > 0;
+                        const hrAvg = hasRealHr ? rawHrAvg : null;
+                        const hrMax = rawHrMax > 0 ? rawHrMax : null;
+                        const mult = hasRealHr ? (rawHrAvg >= 145 ? 2.0 : (rawHrAvg >= 125 ? 1.5 : 1.0)) : 1.0;
+                        const zoneLabel = hasRealHr
+                            ? (rawHrAvg >= 145 ? 'Zone 4+ (2.0x)' : (rawHrAvg >= 125 ? 'Zone 3 (1.5x)' : 'Zone 1-2 (1.0x)'))
+                            : 'Nabız verisi yok (1.0x)';
                         const eqMin = Math.round(rawMin * mult * 10) / 10;
 
                         cardioSessionsMap.set(`${act.id}_garmin_cardio`, {
@@ -8254,6 +8323,7 @@
                             isoDate,
                             name: act.title || 'Garmin Kardiyo Seansı',
                             rawMin,
+                            hasRealHr,
                             avgHr: hrAvg,
                             maxHr: hrMax,
                             multiplier: mult,
@@ -8346,6 +8416,7 @@
             isExerciseCardioMinutes,
             isExerciseTimeBased,
             isExerciseBodyweight,
+            hasUserRecordedBodyweight,
             getUserActiveBodyweightKg,
             resolveDefaultExerciseSetTarget,
             computeSetEpleyE1RM,
@@ -8419,7 +8490,7 @@
                             <div>
                                 <div style="font-weight:700; color:#FFFFFF;">${escapeHTML(cs.name)} <span style="font-size:11px; color:#94A3B8; font-weight:600;">(${escapeHTML(formatDayMonthTr(cs.date, cs.date))})</span></div>
                                 <div style="font-size:11px; color:#94A3B8; font-weight:600; margin-top:2px;">
-                                    Ort. ${cs.avgHr} bpm (Zirve ${cs.maxHr}) · ${escapeHTML(cs.zoneLabel)}${extraMeta ? ` · ${escapeHTML(extraMeta)}` : ''}
+                                    ${(cs.hasRealHr && cs.avgHr) ? `Ort. ${cs.avgHr} bpm${cs.maxHr ? ` (Zirve ${cs.maxHr})` : ''} · ` : 'Nabız ölçümü yok · '}${escapeHTML(cs.zoneLabel)}${extraMeta ? ` · ${escapeHTML(extraMeta)}` : ''}
                                 </div>
                             </div>
                             <div style="text-align:right;">

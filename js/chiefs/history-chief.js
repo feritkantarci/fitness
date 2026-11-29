@@ -810,6 +810,97 @@
             if (arrowEl) arrowEl.textContent = isOpen ? '▼' : '▲';
         }
 
+        function formatPaceSecPerKm(secVal) {
+            const sec = Math.round(Number(secVal || 0));
+            if (!Number.isFinite(sec) || sec <= 0) return '';
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${m}:${String(s).padStart(2, '0')} /km`;
+        }
+
+        function buildCardioWatchTelemetryRowsHtml(hs = {}, ht = {}, logObj = null) {
+            const pick = (...vals) => {
+                for (const v of vals) {
+                    if (v === null || v === undefined || v === '') continue;
+                    const n = Number(v);
+                    if (Number.isFinite(n) && n > 0) return n;
+                }
+                return null;
+            };
+            const durSec = pick(hs.durationSec, ht.durationSec, ht.timeUnderTensionSec, logObj && logObj.durationSecs);
+            const durTotalSec = pick(hs.durationTotalSec, ht.durationTotalSec);
+            const distM = pick(hs.distanceMeters, ht.distanceMeters);
+            const hrAvg = pick(hs.heartrateAvg, ht.avgHeartrate, logObj && logObj.avgHeartrate);
+            const hrMax = pick(hs.heartrateMax, ht.maxHeartrate);
+            const hrMin = pick(hs.heartrateMin, ht.minHeartrate);
+            const cal = pick(hs.calories, ht.caloriesShare, logObj && logObj.calories);
+            const pace = pick(hs.paceSecPerKm, ht.paceSecPerKm);
+            const paceMax = pick(hs.paceMaxSecPerKm, ht.paceMaxSecPerKm);
+            const speedKmh = pick(hs.speedKmh, ht.speedKmh);
+            const speedMaxKmh = pick(hs.speedMaxKmh, ht.speedMaxKmh);
+            const cad = pick(hs.cadence, ht.cadenceSpm);
+            const cadMax = pick(hs.cadenceMax, ht.cadenceMaxSpm);
+            const steps = pick(hs.steps, ht.steps);
+            const strideM = pick(hs.strideLengthMeters, ht.strideLengthMeters);
+            const ascent = pick(hs.ascentMeters, ht.ascentMeters);
+            const descent = pick(hs.descentMeters, ht.descentMeters);
+            const power = pick(hs.powerWatts, ht.powerWatts);
+            const resp = pick(hs.respirationRate, ht.respirationRate);
+            const tempC = (hs.temperatureC !== null && hs.temperatureC !== undefined) ? Number(hs.temperatureC) : ((ht.temperatureC !== null && ht.temperatureC !== undefined) ? Number(ht.temperatureC) : null);
+            const load = pick(hs.trainingLoad, ht.trainingLoad);
+            const teAero = pick(hs.trainingEffectAerobic, ht.trainingEffectAerobic);
+            const teAnaero = pick(hs.trainingEffectAnaerobic, ht.trainingEffectAnaerobic);
+
+            const rows = [];
+            if (durSec) {
+                const durText = (durTotalSec && durTotalSec > durSec + 2)
+                    ? `${formatSecondsToHMS(durSec)} (Toplam ${formatSecondsToHMS(durTotalSec)})`
+                    : formatSecondsToHMS(durSec);
+                rows.push(['Gerçek Süre', durText]);
+            }
+            if (distM) rows.push(['Mesafe', distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${Math.round(distM)} m`]);
+            if (hrAvg || hrMax || hrMin) {
+                const hrParts = [];
+                if (hrAvg) hrParts.push(`Ort. ${Math.round(hrAvg)} bpm`);
+                if (hrMax) hrParts.push(`Zirve ${Math.round(hrMax)} bpm`);
+                if (hrMin) hrParts.push(`Min ${Math.round(hrMin)} bpm`);
+                rows.push(['Nabız', hrParts.join(' · ')]);
+            }
+            if (cal) rows.push(['Kalori', `${Math.round(cal)} kcal`]);
+            if (pace) rows.push(['Ortalama Tempo', paceMax ? `${formatPaceSecPerKm(pace)} (En İyi ${formatPaceSecPerKm(paceMax)})` : formatPaceSecPerKm(pace)]);
+            if (speedKmh) rows.push(['Hız', speedMaxKmh ? `${speedKmh.toFixed(1)} km/s (Maks ${speedMaxKmh.toFixed(1)})` : `${speedKmh.toFixed(1)} km/s`]);
+            if (steps) rows.push(['Toplam Adım', `${Math.round(steps).toLocaleString('tr-TR')} adım`]);
+            if (cad) rows.push(['Kadans', cadMax ? `${Math.round(cad)} adım/dk (Maks ${Math.round(cadMax)})` : `${Math.round(cad)} adım/dk`]);
+            if (strideM) rows.push(['Adım Uzunluğu', `${strideM.toFixed(2)} m`]);
+            if (ascent || descent) {
+                const elevParts = [];
+                if (ascent) elevParts.push(`+${Math.round(ascent)} m çıkış`);
+                if (descent) elevParts.push(`-${Math.round(descent)} m iniş`);
+                rows.push(['Yükselti', elevParts.join(' · ')]);
+            }
+            if (power) rows.push(['Güç', `${Math.round(power)} W`]);
+            if (resp) rows.push(['Solunum', `${Math.round(resp)} nefes/dk`]);
+            if (tempC !== null && Number.isFinite(tempC)) rows.push(['Sıcaklık', `${tempC.toFixed(1)} °C`]);
+            if (load || teAero || teAnaero) {
+                const effParts = [];
+                if (teAero) effParts.push(`Aerobik ${teAero.toFixed(1)}`);
+                if (teAnaero) effParts.push(`Anaerobik ${teAnaero.toFixed(1)}`);
+                if (load) effParts.push(`Yük ${Math.round(load)}`);
+                rows.push(['Antrenman Etkisi', effParts.join(' · ')]);
+            }
+            if (rows.length === 0) return '';
+            return `
+                <div style="margin-top:10px; border-top:1px solid rgba(255, 255, 255, 0.08);">
+                    ${rows.map(([lbl, val]) => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 2px; border-bottom:1px solid rgba(255, 255, 255, 0.06); gap:8px;">
+                            <span style="font-size:12px; color:#94A3B8; font-weight:600;">${escapeHTML(lbl)}</span>
+                            <span class="tabular-nums" style="font-size:12.5px; color:#FFFFFF; font-weight:800; text-align:right;">${escapeHTML(val)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
         function updateWorkoutDetailsModalStats(l) {
             const statsEl = document.getElementById('workoutDetailsStats');
             if (statsEl) {
@@ -825,6 +916,8 @@
                     const hs = l.healthSummary || l.summary || {};
                     const avgHr = Number(hs.heartrateAvg || hs.heartrate || l.avgHeartrate || 0);
                     const cal = Number(hs.calories || l.calories || 0);
+                    const distM = Number(hs.distanceMeters || 0);
+                    const distStr = distM > 0 ? (distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${Math.round(distM)} m`) : '';
                     if (durStr === '-' && Array.isArray(l.exercises)) {
                         let mSum = 0;
                         l.exercises.forEach(ex => {
@@ -834,12 +927,12 @@
                     }
                     statsEl.innerHTML = `
                         <div>
-                            <div style="font-size:10.5px; font-weight:700; color:#94A3B8;">Ort. Nabız</div>
-                            <div style="font-size:13.5px; font-weight:900; color:#FFFFFF; margin-top:2px;">${avgHr > 0 ? `${Math.round(avgHr)} bpm` : '—'}</div>
+                            <div style="font-size:10.5px; font-weight:700; color:#94A3B8;">${distStr ? 'Mesafe' : 'Ort. Nabız'}</div>
+                            <div style="font-size:13.5px; font-weight:900; color:#FFFFFF; margin-top:2px;">${distStr || (avgHr > 0 ? `${Math.round(avgHr)} bpm` : '—')}</div>
                         </div>
                         <div>
-                            <div style="font-size:10.5px; font-weight:700; color:#94A3B8;">Kalori</div>
-                            <div style="font-size:13.5px; font-weight:900; color:#FFFFFF; margin-top:2px;">${cal > 0 ? `${Math.round(cal)} kcal` : '—'}</div>
+                            <div style="font-size:10.5px; font-weight:700; color:#94A3B8;">${distStr ? 'Nabız / Kalori' : 'Kalori'}</div>
+                            <div style="font-size:13.5px; font-weight:900; color:#FFFFFF; margin-top:2px;">${distStr ? ([avgHr > 0 ? `${Math.round(avgHr)} bpm` : '', cal > 0 ? `${Math.round(cal)} kcal` : ''].filter(Boolean).join(' · ') || '—') : (cal > 0 ? `${Math.round(cal)} kcal` : '—')}</div>
                         </div>
                         <div>
                             <div style="font-size:10.5px; font-weight:700; color:#94A3B8;">Süre</div>
@@ -1261,6 +1354,13 @@
                 titleEl.textContent = cleanExTitle;
             }
 
+            const activeLogObj = (workoutDetailsModalState && workoutDetailsModalState.logId)
+                ? (getWorkoutLogs().find(item => item && String(item.id) === String(workoutDetailsModalState.logId)) || null)
+                : null;
+            const subWatchHtml = isCardio
+                ? buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj)
+                : '';
+
             bodyEl.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid rgba(167, 139, 250, 0.25);">
                     <div style="display:flex; gap:4px; flex-wrap:wrap;">
@@ -1269,7 +1369,7 @@
                     ${volText ? `<span style="font-size:11.5px; font-weight:800; color:#FDE68A; background:#451A03; border:1px solid #D97706; border-radius:6px; padding:2px 7px;">${volText}</span>` : ''}
                 </div>
 
-                <div style="font-size:12px; font-weight:800; color:#FFFFFF; margin-bottom:6px;">Tamamlanan Setler:</div>
+                <div style="font-size:12px; font-weight:800; color:#FFFFFF; margin-bottom:6px;">${isCardio ? 'Saat Verileri:' : 'Tamamlanan Setler:'}</div>
                 <div style="display:flex; flex-direction:column; gap:6px;">
                     ${safeSetsArr.map((st, sIdx) => {
                         const wDisp = (typeof formatSetWeightDisplay === 'function') ? formatSetWeightDisplay(isBw, st.weight) : (Number(st.weight) > 0 ? `${st.weight} kg` : (isBw ? 'Vücut Ağ.' : '0 kg'));
@@ -1289,6 +1389,7 @@
                         `;
                     }).join('')}
                 </div>
+                ${subWatchHtml}
             `;
 
             modal.classList.add('active');
@@ -1494,7 +1595,7 @@
                                         S${st.setNo || idx + 1}
                                     </span>
                                     <span style="font-size:12.5px; font-weight:800; color:#FFFFFF;">
-                                        ${isCardio ? 'Kardiyo Süresi' : `<strong>${wDisp}</strong>`}
+                                        ${isCardio ? 'Saat Süresi' : `<strong>${wDisp}</strong>`}
                                     </span>
                                 </div>
                                 <span style="background:#14532D; border:1px solid #22C55E; color:#BBF7D0; font-size:12px; font-weight:800; padding:2px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
@@ -1513,6 +1614,13 @@
                         `;
                     }).join('')}
                 </div>
+                ${(() => {
+                    if (!isCardio) return '';
+                    const activeLogObj = (workoutDetailsModalState && workoutDetailsModalState.logId)
+                        ? (getWorkoutLogs().find(item => item && String(item.id) === String(workoutDetailsModalState.logId)) || null)
+                        : null;
+                    return buildCardioWatchTelemetryRowsHtml(activeLogObj && activeLogObj.healthSummary ? activeLogObj.healthSummary : {}, ex.healthTelemetry || {}, activeLogObj);
+                })()}
 
                 <!-- SWIPE GUIDANCE -->
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:8px; border-top:1px solid rgba(255, 255, 255, 0.06); font-size:11px; color:#94A3B8; font-weight:600; user-select:none;">
@@ -2112,9 +2220,13 @@
                         if (hrVals.length > 0) avgHr = hrVals.reduce((a, b) => a + b, 0) / hrVals.length;
                     }
                     const calVal = Number(hs.calories || l.calories || 0);
+                    const distM = Number(hs.distanceMeters || 0);
+                    const stepsVal = Number(hs.steps || 0);
                     if (avgHr > 0) inlineMetricParts.push(`${Math.round(avgHr)} bpm`);
                     if (calVal > 0) inlineMetricParts.push(`${Math.round(calVal)} kcal`);
                     if (durCompact) inlineMetricParts.push(durCompact);
+                    if (distM > 0) inlineMetricParts.push(distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${Math.round(distM)} m`);
+                    if (stepsVal > 0) inlineMetricParts.push(`${Math.round(stepsVal).toLocaleString('tr-TR')} adım`);
                     if (inlineMetricParts.length === 0) inlineMetricParts.push('Kardiyo');
                 } else {
                     inlineMetricParts.push(logVol > 0 ? `${Math.round(logVol).toLocaleString('tr-TR')} kg` : 'Vücut Ağırlığı');

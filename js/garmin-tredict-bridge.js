@@ -390,6 +390,12 @@
             const { sportType, subSportType } = mapIntervalsTypeToSport(a.type);
             const durSec = Number(a.moving_time || a.elapsed_time || 0);
             const totalSec = Number(a.elapsed_time || a.moving_time || durSec);
+            const distM = Number(a.distance || 0);
+            const avgCad = Number(a.average_cadence || 0) || null;
+            const avgSpeedMs = Number(a.average_speed || 0) || (distM > 0 && durSec > 0 ? (distM / durSec) : 0);
+            const estPace = (distM > 0 && durSec > 0) ? Math.round(durSec / (distM / 1000)) : (Number(a.pace || 0) || null);
+            const estSteps = Number(a.steps || 0) || ((avgCad && durSec > 0) ? Math.round((avgCad * durSec) / 60) : null);
+            const estStride = Number(a.average_stride || 0) || ((distM > 0 && estSteps > 0) ? Math.round((distM / estSteps) * 100) / 100 : null);
             return {
               id: String(a.id),
               date: a.start_date || a.start_date_local || '',
@@ -399,12 +405,26 @@
               summary: {
                 duration: durSec,
                 durationTotal: totalSec,
-                distance: Number(a.distance || 0),
+                durationPaused: Math.max(0, totalSec - durSec),
+                distance: distM,
                 calories: Number(a.calories || 0),
                 heartrate: Number(a.average_hr || a.average_heartrate || 0) || null,
                 heartrateMax: Number(a.max_hr || a.max_heartrate || 0) || null,
-                pace: Number(a.pace || 0) || null,
-                cadence: Number(a.average_cadence || 0) || null
+                heartrateMin: Number(a.min_hr || a.min_heartrate || 0) || null,
+                pace: estPace,
+                speed: avgSpeedMs || null,
+                speedMax: Number(a.max_speed || 0) || null,
+                cadence: avgCad,
+                cadenceMax: Number(a.max_cadence || 0) || null,
+                steps: estSteps,
+                strideLength: estStride,
+                ascent: a.total_elevation_gain != null ? Number(a.total_elevation_gain) : null,
+                descent: a.total_elevation_loss != null ? Number(a.total_elevation_loss) : null,
+                power: Number(a.average_watts || 0) || null,
+                powerMax: Number(a.max_watts || 0) || null,
+                respirationRate: Number(a.average_respiration_rate || 0) || null,
+                temperature: a.average_temp != null ? Number(a.average_temp) : null,
+                trainingLoad: Number(a.icu_training_load || 0) || null
               },
               rounds: [],
               sourceProvider: 'intervals'
@@ -1640,20 +1660,22 @@
 
     // Bağımsız Garmin Kürek / Yürüyüş / Koşu aktivitesi ise doğrudan kütüphanemizdeki orijinal hareketle eşleştir
     const cardioSpec = resolveStandaloneCardioSpec(activity);
-    if (cardioSpec && (activeSets.length === 0 || !activeSets.some(s => Number(s.weight || 0) > 0 || /\[id:[a-z0-9_]+\]/i.test(String(s.note || ''))))) {
+    if (cardioSpec && (activeSets.length === 0 || !activeSets.some(s => Number(s.weight || 0) > 0 || /\[id:(?!cond_)[a-z0-9_]+\]/i.test(String(s.note || ''))))) {
       activeSets.length = 0;
       const durSec = Number(activity.summary?.duration || activity.summary?.durationSets || activity.summary?.durationTotal || 600);
+      const totalDurSec = Number(activity.summary?.durationTotal || durSec);
       activeSets.push({
         roundIndex: 0,
         exerciseCategory: cardioSpec.fitCat,
         exerciseName: cardioSpec.fitNm,
         note: `[id:${cardioSpec.cardioExId}]`,
-        repetitions: Math.max(1, Math.round(durSec / 60)), // dakika karşılığı
+        repetitions: Math.max(1, Math.round(durSec / 60)), // gerçek dakika karşılığı
         weight: 0,
         duration: durSec,
+        durationTotal: totalDurSec,
         heartrate: Number(activity.summary?.heartrate || 120),
         heartrateMax: Number(activity.summary?.heartrateMax || 145),
-        restDuration: Math.max(0, Number(activity.summary?.durationTotal || durSec) - durSec),
+        restDuration: Math.max(0, totalDurSec - durSec),
         hrRecovery: null,
         isCardioSession: true
       });
@@ -1869,6 +1891,7 @@
       const hrrValues = rg.sets.map(x => x.hrRecovery).filter(v => v !== null && v > 0);
       const avgHrr = hrrValues.length ? Math.round(hrrValues.reduce((a, b) => a + b, 0) / hrrValues.length) : null;
       const totalTutSec = Math.round(rg.sets.reduce((sum, x) => sum + (x.duration || 0), 0));
+      const fullHealth = buildWatchHealthSummary(activity, rg.sets.some(s => s && s.isCardioSession));
 
       return {
         groupId,
@@ -1886,18 +1909,32 @@
         weight: rg.weight,
         sets: rg.sets,
         healthTelemetry: {
-          avgHeartrate: avgHr,
-          maxHeartrate: maxHr,
+          avgHeartrate: fullHealth.heartrateAvg || avgHr,
+          maxHeartrate: fullHealth.heartrateMax || maxHr,
+          minHeartrate: fullHealth.heartrateMin || null,
           heartrateRecovery: avgHrr,
           timeUnderTensionSec: totalTutSec,
-          distanceMeters: activity.summary?.distance ? Math.round(Number(activity.summary.distance)) : null,
-          paceSecPerKm: activity.summary?.pace ? Math.round(Number(activity.summary.pace)) : null,
-          cadenceSpm: activity.summary?.cadence ? Math.round(Number(activity.summary.cadence)) : null,
-          cadenceMaxSpm: activity.summary?.cadenceMax ? Math.round(Number(activity.summary.cadenceMax)) : null,
-          powerWatts: activity.summary?.power ? Math.round(Number(activity.summary.power)) : null,
-          powerMaxWatts: activity.summary?.powerMax ? Math.round(Number(activity.summary.powerMax)) : null,
-          respirationRate: activity.summary?.respirationRate ? Math.round(Number(activity.summary.respirationRate)) : null,
-          ascentMeters: activity.summary?.ascent ? Math.round(Number(activity.summary.ascent)) : null,
+          durationSec: fullHealth.durationSec,
+          durationTotalSec: fullHealth.durationTotalSec,
+          distanceMeters: fullHealth.distanceMeters,
+          distanceKm: fullHealth.distanceKm,
+          paceSecPerKm: fullHealth.paceSecPerKm,
+          paceMaxSecPerKm: fullHealth.paceMaxSecPerKm,
+          speedKmh: fullHealth.speedKmh,
+          speedMaxKmh: fullHealth.speedMaxKmh,
+          cadenceSpm: fullHealth.cadence,
+          cadenceMaxSpm: fullHealth.cadenceMax,
+          steps: fullHealth.steps,
+          strideLengthMeters: fullHealth.strideLengthMeters,
+          powerWatts: fullHealth.powerWatts,
+          powerMaxWatts: fullHealth.powerMaxWatts,
+          respirationRate: fullHealth.respirationRate,
+          ascentMeters: fullHealth.ascentMeters,
+          descentMeters: fullHealth.descentMeters,
+          temperatureC: fullHealth.temperatureC,
+          trainingLoad: fullHealth.trainingLoad,
+          trainingEffectAerobic: fullHealth.trainingEffectAerobic,
+          trainingEffectAnaerobic: fullHealth.trainingEffectAnaerobic,
           caloriesShare: activity.summary?.calories
             ? Math.max(1, Math.round((activity.summary.calories * setsCount) / Math.max(1, activity.summary.exerciseSetCount || setsCount)))
             : null
@@ -2053,6 +2090,118 @@
     return localCanonicalJsonStringify(a) === localCanonicalJsonStringify(b);
   }
 
+  function buildWatchHealthSummary(act, isCardioAct = false) {
+    const s = (act && act.summary && typeof act.summary === 'object') ? act.summary : {};
+    const numOrNull = (val, decimals = 0) => {
+      if (val === null || val === undefined || val === '') return null;
+      const n = Number(val);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      if (decimals <= 0) return Math.round(n);
+      const p = Math.pow(10, decimals);
+      return Math.round(n * p) / p;
+    };
+    const rawNumOrNull = (val, decimals = 0) => {
+      if (val === null || val === undefined || val === '') return null;
+      const n = Number(val);
+      if (!Number.isFinite(n)) return null;
+      if (decimals <= 0) return Math.round(n);
+      const p = Math.pow(10, decimals);
+      return Math.round(n * p) / p;
+    };
+    const durSec = numOrNull(s.duration || s.durationMoving || s.durationSets || s.durationTotal);
+    const durTotalSec = numOrNull(s.durationTotal || durSec);
+    const durPausedSec = (durTotalSec && durSec && durTotalSec > durSec)
+      ? (durTotalSec - durSec)
+      : numOrNull(s.durationPaused);
+    const distMeters = numOrNull(s.distance);
+    const distKm = distMeters ? Math.round((distMeters / 1000) * 100) / 100 : null;
+    let paceSecPerKm = numOrNull(s.pace || s.averagePace || s.avgPace);
+    if (!paceSecPerKm && distMeters && durSec && distMeters >= 50) {
+      paceSecPerKm = Math.round(durSec / (distMeters / 1000));
+    }
+    const paceMaxSecPerKm = numOrNull(s.paceMax || s.maxPace || s.bestPace);
+
+    const normalizeSpeedKmh = (rawSpd) => {
+      const n = Number(rawSpd);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      // Tredict/Garmin genellikle m/s gönderir; m/s < 15 iken km/h çevir (yürüyüş ~1.4 m/s -> 5.0 km/h)
+      const kmh = n <= 15 ? (n * 3.6) : n;
+      return Math.round(kmh * 10) / 10;
+    };
+    let speedKmh = normalizeSpeedKmh(s.speed || s.averageSpeed || s.avgSpeed);
+    if (!speedKmh && distMeters && durSec) {
+      speedKmh = Math.round(((distMeters / durSec) * 3.6) * 10) / 10;
+    }
+    const speedMaxKmh = normalizeSpeedKmh(s.speedMax || s.maxSpeed);
+
+    const cadence = numOrNull(s.cadence || s.averageCadence || s.avgCadence);
+    const cadenceMax = numOrNull(s.cadenceMax || s.maxCadence);
+    let steps = numOrNull(s.steps || s.totalSteps);
+    if (!steps && isCardioAct && cadence && durSec) {
+      steps = Math.round((cadence * durSec) / 60);
+    }
+    let strideLengthMeters = numOrNull(s.strideLength || s.avgStrideLength, 2);
+    if (!strideLengthMeters && distMeters && steps && steps > 0) {
+      strideLengthMeters = Math.round((distMeters / steps) * 100) / 100;
+    }
+
+    return {
+      durationSec: durSec,
+      durationTotalSec: durTotalSec,
+      durationPausedSec: durPausedSec || null,
+      heartrateAvg: numOrNull(s.heartrate || s.averageHR),
+      heartrateMax: numOrNull(s.heartrateMax || s.maxHR),
+      heartrateMin: numOrNull(s.heartrateMin || s.minHR),
+      restingHr: numOrNull(s.heartrateResting || s.restingHr),
+      calories: numOrNull(s.calories),
+      distanceMeters: distMeters,
+      distanceKm: distKm,
+      paceSecPerKm,
+      paceMaxSecPerKm,
+      speedKmh,
+      speedMaxKmh,
+      cadence,
+      cadenceMax,
+      steps,
+      strideLengthMeters,
+      ascentMeters: numOrNull(s.ascent || s.elevationGain),
+      descentMeters: numOrNull(s.descent || s.elevationLoss),
+      altitudeMinMeters: rawNumOrNull(s.altitudeMin || s.minElevation),
+      altitudeMaxMeters: rawNumOrNull(s.altitudeMax || s.maxElevation),
+      powerWatts: numOrNull(s.power),
+      powerMaxWatts: numOrNull(s.powerMax),
+      respirationRate: numOrNull(s.respirationRate),
+      temperatureC: rawNumOrNull(s.temperature, 1),
+      trainingLoad: numOrNull(s.trainingLoad),
+      trainingEffectAerobic: numOrNull(s.trainingEffectAerobic, 1),
+      trainingEffectAnaerobic: numOrNull(s.trainingEffectAnaerobic, 1),
+      vo2max: numOrNull(s.vo2max),
+      durationSetsSec: s.durationSets || null,
+      durationRestSec: s.durationRest || null
+    };
+  }
+
+  function resolveWatchWorkoutTitle(act, isCardioAct, localDatePrefix) {
+    const rawTitle = String((act && act.title) || '').trim();
+    const plannedTitle = String((act && act.plannedTitle) || '').trim();
+    const isGeneric = !rawTitle || /^(yürüyüş|yuruyus|walking|walk|hiking|garmin antrenmanı|koşu|kosu|güç)$/i.test(rawTitle);
+    if (isGeneric && plannedTitle) {
+      return stripWorkoutTitleDate(plannedTitle) || plannedTitle;
+    }
+    if (isGeneric && isCardioAct && localDatePrefix) {
+      try {
+        const manifests = getSentManifestsMap();
+        const walkM = manifests['walk_date_' + localDatePrefix];
+        if (walkM && walkM.title) {
+          return stripWorkoutTitleDate(walkM.title) || walkM.title;
+        }
+      } catch {}
+    }
+    const stripped = stripWorkoutTitleDate(rawTitle);
+    if (stripped) return stripped;
+    return rawTitle || (isCardioAct ? 'Tempolu Yürüyüş' : 'Garmin Kuvvet Seansı');
+  }
+
   function handoffCompletedActivitiesToTabChiefs(options = {}) {
     const opts = options && typeof options === 'object' ? options : {};
     if (!isGarminEnabledForCurrentUser() || typeof EXERCISES_DB === 'undefined') return;
@@ -2112,22 +2261,13 @@
         if (!resolvedGroups.length && !matchedAppLog) return;
 
         const logDate = toLocalIsoDateString(act.date);
-        const durSec = Number(act.summary?.durationTotal || act.summary?.duration || 90);
+        const healthSummaryObj = buildWatchHealthSummary(act, isCardioAct);
+        const durSec = Number(healthSummaryObj.durationTotalSec || healthSummaryObj.durationSec || act.summary?.durationTotal || act.summary?.duration || 90);
         const durMin = Math.max(1, Math.round(durSec / 60));
         const durFmt = durSec < 3600
           ? `${String(Math.floor(durSec / 60)).padStart(2, '0')}:${String(Math.round(durSec % 60)).padStart(2, '0')}`
           : `${Math.floor(durSec / 3600)}s ${Math.floor((durSec % 3600) / 60)}dk`;
-
-        const healthSummaryObj = {
-          heartrateAvg: act.summary?.heartrate || null,
-          heartrateMax: act.summary?.heartrateMax || null,
-          calories: act.summary?.calories || null,
-          distanceMeters: Number(act.summary?.distance || 0) > 0 ? Math.round(Number(act.summary.distance)) : null,
-          paceSecPerKm: Number(act.summary?.pace || 0) > 0 ? Math.round(Number(act.summary.pace)) : null,
-          cadence: Number(act.summary?.cadence || 0) > 0 ? Math.round(Number(act.summary.cadence)) : null,
-          durationSetsSec: act.summary?.durationSets || null,
-          durationRestSec: act.summary?.durationRest || null
-        };
+        const resolvedWatchTitle = resolveWatchWorkoutTitle(act, isCardioAct, logDate);
 
         // 1) Aynı saat dilimindeki uygulama kaydı bulunduysa (veya kardiyoda aynı garminActivityId bağlıysa):
         //    Saatin nabız/kalori/TUT verisini doğrudan o kayda işle; farklı saatteki 2./3./4. antrenmanlar ise bağımsız açılır!
@@ -2267,8 +2407,8 @@
             isCardioActivity: isCardioAct,
             date: logDate,
             timestamp: Number.isFinite(actTs) ? actTs : Date.now(),
-            program: act.title || (isCardioAct ? 'Garmin Kardiyo Seansı' : 'Garmin Kuvvet Seansı'),
-            title: act.title || (isCardioAct ? 'Garmin Kardiyo Seansı' : 'Garmin Kuvvet Seansı'),
+            program: resolvedWatchTitle || act.title || (isCardioAct ? 'Garmin Kardiyo Seansı' : 'Garmin Kuvvet Seansı'),
+            title: resolvedWatchTitle || act.title || (isCardioAct ? 'Garmin Kardiyo Seansı' : 'Garmin Kuvvet Seansı'),
             duration: durMin,
             durationFormatted: durFmt,
             durationSecs: durSec,
@@ -2294,9 +2434,18 @@
               act.userEditedAt = editedTs;
               watchTitlesSynced = true;
             }
-            if (!existingLog.healthSummary && healthSummaryObj) {
+            if (!isSameCanonicalJson(existingLog.healthSummary, healthSummaryObj)) {
               existingLog.healthSummary = healthSummaryObj;
               changed = true;
+            }
+            if (isCardioAct && Array.isArray(existingLog.exercises)) {
+              existingLog.exercises.forEach((ex, exIdx) => {
+                const matchGrp = resolvedGroups[exIdx] || resolvedGroups[0];
+                if (matchGrp && matchGrp.healthTelemetry && !isSameCanonicalJson(ex.healthTelemetry, matchGrp.healthTelemetry)) {
+                  ex.healthTelemetry = matchGrp.healthTelemetry;
+                  changed = true;
+                }
+              });
             }
             return;
           }
@@ -2304,9 +2453,22 @@
             existingLog.date = logDate;
             changed = true;
           }
-          if (!existingLog.program && act.title) {
-            existingLog.program = act.title;
+          if ((!existingLog.program || /^(yürüyüş|yuruyus|walking|walk|garmin kardiyo seansı)$/i.test(String(existingLog.program).trim())) && (resolvedWatchTitle || act.title)) {
+            existingLog.program = resolvedWatchTitle || act.title;
+            existingLog.title = resolvedWatchTitle || act.title;
             changed = true;
+          }
+          if (isCardioAct) {
+            if (!existingLog.garminActivityId) {
+              existingLog.garminActivityId = act.id;
+              changed = true;
+            }
+            if (durSec > 0 && (Number(existingLog.durationSecs || 0) !== durSec || Number(existingLog.duration || 0) !== durMin)) {
+              existingLog.duration = durMin;
+              existingLog.durationSecs = durSec;
+              existingLog.durationFormatted = durFmt;
+              changed = true;
+            }
           }
           if (!existingLog.totalVolumeKg && totalVolKg > 0) {
             existingLog.totalVolumeKg = totalVolKg;
@@ -2337,7 +2499,7 @@
             const sVol = (typeof window.calculateExerciseSetVolume === 'function')
               ? Math.round(window.calculateExerciseSetVolume(cEx, swVal, rVal) * 10) / 10
               : (isCardioEx ? 0 : swVal * rVal);
-            return {
+            const stEntry = {
               setNo: sIdx + 1,
               weight: swVal,
               reps: rVal,
@@ -2347,10 +2509,14 @@
               completed: true,
               volume: sVol
             };
+            if (s.duration > 0) stEntry.durationSec = Math.round(Number(s.duration));
+            if (s.heartrate > 0) stEntry.heartrate = Math.round(Number(s.heartrate));
+            if (s.heartrateMax > 0) stEntry.heartrateMax = Math.round(Number(s.heartrateMax));
+            return stEntry;
           });
           const exId = grp.matchedEx ? grp.matchedEx.id : (grp.originalId || 'custom');
           const exName = grp.originalName || (grp.matchedEx ? grp.matchedEx.name : 'Hareket');
-          const existingEx = existingLog.exercises.find(e => e.groupId === grp.groupId);
+          const existingEx = existingLog.exercises.find(e => e.groupId === grp.groupId || (isCardioEx && e.id === exId));
           const exEntry = {
             groupId: grp.groupId,
             id: exId,
@@ -2373,7 +2539,12 @@
           if (!existingEx) {
             existingLog.exercises.push(exEntry);
             changed = true;
-          } else if (existingEx.id !== exEntry.id || existingEx.name !== exEntry.name || !Array.isArray(existingEx.sets)) {
+          } else if (
+            existingEx.id !== exEntry.id ||
+            existingEx.name !== exEntry.name ||
+            !Array.isArray(existingEx.sets) ||
+            (isCardioEx && !isSameCanonicalJson(existingEx.healthTelemetry, exEntry.healthTelemetry))
+          ) {
             Object.assign(existingEx, exEntry);
             changed = true;
           }
@@ -2555,12 +2726,24 @@
     return steps;
   }
 
-  function buildStandaloneCardioStructuredWorkout(cItem) {
+  function isWalkingCardioItem(cItem, parentTitle = '') {
+    if (!cItem || typeof cItem !== 'object') return false;
     const id = String(cItem.id || cItem.exerciseId || '');
-    const durMin = cItem.durationMin !== undefined
-      ? Math.max(0, Number(cItem.durationMin) || 0)
-      : parseSingleRepCount(cItem.targetReps || cItem.reps || '20', 20);
-    const distMeters = Math.max(0, Number(cItem.distanceMeters || 0));
+    if (id === 'cond_walking') return true;
+    if (id === 'cond_running' || id === 'cond_indoor_row') return false;
+    if (/^(db_|bb_|kb_|bw_|mach_|band_)/.test(id)) return false;
+    return /walk|yuruyus|yürüyüş|hike/i.test(`${id} ${cItem.name || ''} ${parentTitle || ''}`);
+  }
+
+  function buildStandaloneCardioStructuredWorkout(cItem, calDate = '', parentTitle = '') {
+    const id = String(cItem.id || cItem.exerciseId || '');
+    const isWalking = isWalkingCardioItem(cItem, parentTitle);
+    const durMin = isWalking
+      ? 0
+      : (cItem.durationMin !== undefined
+        ? Math.max(0, Number(cItem.durationMin) || 0)
+        : parseSingleRepCount(cItem.targetReps || cItem.reps || '20', 20));
+    const distMeters = isWalking ? 0 : Math.max(0, Number(cItem.distanceMeters || 0));
     const minHr = cItem.targetHeartrate !== undefined
       ? Math.max(0, Number(cItem.targetHeartrate) || 0)
       : 0;
@@ -2568,33 +2751,50 @@
     let sportType = 'misc';
     let subSportType = 'indoor_rowing';
     let defaultTitle = 'Kapalı Mekanda Kürek Çekme (Saat)';
-    if (id === 'cond_walking' || /walk|yuruyus|yürüyüş/i.test(id + ' ' + (cItem.name || ''))) {
-      sportType = 'misc';
+    if (isWalking) {
+      sportType = 'walking';
       subSportType = 'walking';
-      defaultTitle = 'Tempolu Yürüyüş & Doğa Yürüyüşü (Saat)';
+      defaultTitle = 'Tempolu Yürüyüş & Doğa Yürüyüşü';
     } else if (id === 'cond_running' || /run|kosu|koşu|treadmill/i.test(id + ' ' + (cItem.name || ''))) {
       sportType = 'running';
       subSportType = 'treadmill';
       defaultTitle = 'Koşu & Koşu Bandı (Saat)';
     }
-    let cleanTitle = String(cItem.name || defaultTitle).slice(0, 120);
+
+    const rawItemName = String(cItem.name || '').trim();
+    const rawParent = stripWorkoutTitleDate(String(parentTitle || '').trim());
+    const chosenBaseTitle = (isWalking && rawParent && !/^(çelik kodu|güç seansı|dinlenme|program)$/i.test(rawParent))
+      ? rawParent
+      : (rawItemName || defaultTitle);
+    let cleanTitle = chosenBaseTitle.slice(0, 120);
     if (calDate) {
       cleanTitle = formatWorkoutTitleWithDate(cleanTitle, calDate);
     }
+
+    if (isWalking && calDate) {
+      saveSentWorkoutManifest(cleanTitle, [{ id: 'cond_walking', name: stripWorkoutTitleDate(cleanTitle) || rawItemName || 'Tempolu Yürüyüş', sets: 1, reps: '0' }], 'walk_date_' + calDate);
+    }
+
     const limitParts = [];
-    if (durMin > 0) limitParts.push(`Min. ${durMin} Dk`);
-    if (distMeters > 0) limitParts.push(`Min. ${distMeters} m`);
+    if (!isWalking) {
+      if (durMin > 0) limitParts.push(`Min. ${durMin} Dk`);
+      if (distMeters > 0) limitParts.push(`Min. ${distMeters} m`);
+    }
     if (minHr > 0) limitParts.push(`Min. ${minHr} bpm`);
-    const limitText = limitParts.length > 0 ? limitParts.join(' • ') : 'Serbest Süre/Limit';
+    const limitText = isWalking
+      ? (limitParts.length > 0 ? `Açık Program • ${limitParts.join(' • ')}` : 'Açık Program (Süresiz)')
+      : (limitParts.length > 0 ? limitParts.join(' • ') : 'Serbest Süre/Limit');
     const metaTag = `[id:${id || 'cond_cardio'}|minDur:${durMin}|minDist:${distMeters}|minHr:${minHr}]`;
 
     const stepObj = {
       intensityType: 'active',
-      durationType: distMeters > 0 ? 'distance' : (durMin > 0 ? 'time' : 'open'),
+      durationType: isWalking ? 'open' : (distMeters > 0 ? 'distance' : (durMin > 0 ? 'time' : 'open')),
       note: `${cleanTitle} (${limitText}) ${metaTag}`.slice(0, 200)
     };
-    if (distMeters > 0) stepObj.distance = distMeters;
-    if (durMin > 0) stepObj.duration = durMin * 60;
+    if (!isWalking) {
+      if (distMeters > 0) stepObj.distance = distMeters;
+      if (durMin > 0) stepObj.duration = durMin * 60;
+    }
     if (minHr > 0) {
       stepObj.targetMode = 'padding';
       stepObj.targetZoneType = 'heartrate';
@@ -2606,7 +2806,9 @@
       trainingType: 'planned',
       sportType,
       subSportType,
-      notes: `Çelik Kodu 2. Bağımsız Kardiyo Seansı (${limitText}) [id:${id || 'cond_cardio'}] — Saatte ne kadar süre/mesafe yaparsan birebir o kayıt altına alınır.`,
+      notes: isWalking
+        ? `Çelik Kodu Yürüyüş Programı (${limitText}) [id:${id || 'cond_walking'}] — Süresiz program; yürüyüş bitiminde tüm saat verileri otomatik alınır.`
+        : `Çelik Kodu 2. Bağımsız Kardiyo Seansı (${limitText}) [id:${id || 'cond_cardio'}] — Saatte ne kadar süre/mesafe yaparsan birebir o kayıt altına alınır.`,
       steps: [stepObj]
     };
   }
@@ -2647,10 +2849,11 @@
         }
 
         allCardio.forEach(cItem => {
+          const parentTitleForCardio = strengthExercises.length === 0 ? itemTitle : '';
           planTrainings.push({
             day: dayNum,
             calendarDate: calDate,
-            structuredWorkout: buildStandaloneCardioStructuredWorkout(cItem, calDate)
+            structuredWorkout: buildStandaloneCardioStructuredWorkout(cItem, calDate, parentTitleForCardio)
           });
         });
       });
@@ -2678,10 +2881,11 @@
         }
       }
       inlineCardio.forEach(cItem => {
+        const parentTitleForCardio = strengthExercises.length === 0 ? singleTitle : '';
         planTrainings.push({
           day: 1,
           calendarDate: fallbackDate,
-          structuredWorkout: buildStandaloneCardioStructuredWorkout(cItem, fallbackDate)
+          structuredWorkout: buildStandaloneCardioStructuredWorkout(cItem, fallbackDate, parentTitleForCardio)
         });
       });
     }
@@ -2740,19 +2944,39 @@
   }
   window.syncExtraCardioToGarmin = syncExtraCardioToGarmin;
 
-  function buildIntervalsWorkoutEvent(dateStr, workoutTitle, exercisesList) {
-    if (!dateStr || !Array.isArray(exercisesList) || !exercisesList.length) return null;
+  function buildIntervalsWorkoutEvent(dateStr, workoutTitle, exercisesList, extraCardioList = []) {
+    const allItems = [
+      ...(Array.isArray(exercisesList) ? exercisesList : []),
+      ...(Array.isArray(extraCardioList) ? extraCardioList : [])
+    ];
+    if (!dateStr || !allItems.length) return null;
     const blocks = [];
-    exercisesList.forEach(item => {
+    let hasStrength = false;
+    let hasWalking = false;
+    let hasRunning = false;
+
+    allItems.forEach(item => {
       const exObj = typeof EXERCISES_DB !== 'undefined'
         ? EXERCISES_DB.find(x => x.id === (item.id || item.exerciseId) || x.name === item.name)
         : null;
       const exName = (exObj && exObj.name) || item.name || item.id || 'Hareket';
+      const isWalk = isWalkingCardioItem(item, workoutTitle);
+      if (isWalk) {
+        hasWalking = true;
+        blocks.push(
+          `${exName}\n` +
+          `- ${exName} Press lap 70% HR`
+        );
+        return;
+      }
       const exMode = (typeof window !== 'undefined' && typeof window.getExerciseMetricMode === 'function')
         ? window.getExerciseMetricMode(exObj || item)
         : (exObj && exObj.isTimeBased ? 'time_sec' : (exObj && exObj.isCardioMinutes ? 'cardio_min' : 'reps'));
+      if (exMode !== 'cardio_min') hasStrength = true;
+      else if (/cond_running/i.test(String(item.id || ''))) hasRunning = true;
+
       const setsCount = exMode === 'cardio_min' ? 1 : Math.max(1, Number(item.sets || 3));
-      const repsVal = parseSingleRepCount(item.reps, exMode === 'time_sec' ? 30 : (exMode === 'cardio_min' ? 20 : 10));
+      const repsVal = parseSingleRepCount(item.reps || item.targetReps, exMode === 'time_sec' ? 30 : (exMode === 'cardio_min' ? 20 : 10));
       const weightVal = Number(item.weight || item.targetWeight || 12);
       const restSec = Math.max(15, Number(item.rest || item.restSec || 60));
       const activeSec = exMode === 'time_sec'
@@ -2772,9 +2996,13 @@
       );
     });
 
+    const icuType = (!hasStrength && hasWalking)
+      ? 'Walk'
+      : ((!hasStrength && hasRunning) ? 'Run' : 'WeightTraining');
+
     return {
       category: 'WORKOUT',
-      type: 'WeightTraining',
+      type: icuType,
       start_date_local: `${dateStr}T18:00:00`,
       external_id: `celik_kodu_${dateStr}`,
       name: String(formatWorkoutTitleWithDate(workoutTitle || 'Çelik Kodu', dateStr)).slice(0, 120),
@@ -2782,10 +3010,11 @@
     };
   }
 
-  function showGarminDirectCalendarSyncNotice(planTitle, syncedCount) {
+  function showGarminDirectCalendarSyncNotice(planTitle, syncedCount, hasWalkingOnly = false) {
     const oldBar = document.getElementById('garminTredictApplyToastBar');
     if (oldBar) oldBar.remove();
-    const msg = `${planTitle} (${Number(syncedCount || 1)} seans) Garmin Güç (Strength) kategorisinde saate aktarıldı.`;
+    const categoryLabel = hasWalkingOnly ? 'Garmin Yürüyüş (Süresiz Program)' : 'Garmin Güç (Strength) kategorisinde';
+    const msg = `${planTitle} (${Number(syncedCount || 1)} seans) ${categoryLabel} saate aktarıldı.`;
     if (typeof window.pushAppNotification === 'function') {
       window.pushAppNotification(msg, 'success', 'garmin');
     } else if (typeof showToast === 'function') {
@@ -2864,8 +3093,10 @@
           } catch {}
           const firstItem = Array.isArray(data.workouts) ? data.workouts[0] : null;
           if (!firstItem || !firstItem.skippedDuplicate) {
-            const count = Number(data.count) || (Array.isArray(planPayload?.planTrainings) ? planPayload.planTrainings.length : 1);
-            showGarminDirectCalendarSyncNotice(planPayload?.plan?.title || 'Çelik Kodu Seansı', count);
+            const pts = Array.isArray(planPayload?.planTrainings) ? planPayload.planTrainings : [];
+            const count = Number(data.count) || (pts.length || 1);
+            const hasWalkingOnly = pts.length > 0 && pts.every(t => t && t.structuredWorkout && t.structuredWorkout.subSportType === 'walking');
+            showGarminDirectCalendarSyncNotice(planPayload?.plan?.title || 'Çelik Kodu Seansı', count, hasWalkingOnly);
           } else if (forceManual) {
             const msg = 'Bu program Garmin saat takviminde zaten güncel.';
             if (typeof showToast === 'function') showToast(msg);
@@ -3007,9 +3238,9 @@
       if (chosenEx.length > 0 || chosenCardio.length > 0) {
         if (chosenEx.length > 0) {
           saveSentWorkoutManifest(chosenTitle, chosenEx, 'date_' + dStr);
-          const ev = buildIntervalsWorkoutEvent(dStr, chosenTitle, chosenEx);
-          if (ev) intervalsEvents.push(ev);
         }
+        const ev = buildIntervalsWorkoutEvent(dStr, chosenTitle, chosenEx, chosenCardio);
+        if (ev) intervalsEvents.push(ev);
         multiDays.push({
           dayNumber: multiDays.length + 1,
           calendarDate: dStr,
@@ -3081,7 +3312,9 @@
       const items = Array.isArray(resolved && resolved.multiDays) ? resolved.multiDays : [];
       matched = items.find(item => item.calendarDate === calendarDate) || null;
     } catch {}
-    if (!matched || !Array.isArray(matched.exercises) || matched.exercises.length === 0) {
+    const hasExercises = Boolean(matched && Array.isArray(matched.exercises) && matched.exercises.length > 0);
+    const hasExtraCardio = Boolean(matched && Array.isArray(matched.extraCardioSessions) && matched.extraCardioSessions.length > 0);
+    if (!matched || (!hasExercises && !hasExtraCardio)) {
       const msg = 'Bu gün için saate gönderilecek antrenman bulunamadı.';
       if (typeof showToast === 'function') showToast(msg);
       return;
@@ -3094,9 +3327,9 @@
       if (actionSpan) actionSpan.textContent = 'Gönderiliyor...';
     }
     try {
-      const title = String(matched.title || 'Çelik Kodu Güç Seansı');
-      const payload = buildTredictPlanPayload(title, matched.exercises, null, calendarDate);
-      const event = buildIntervalsWorkoutEvent(calendarDate, formatWorkoutTitleWithDate(title, calendarDate), matched.exercises);
+      const title = String(matched.title || (hasExtraCardio && !hasExercises ? 'Yürüyüş Programı' : 'Çelik Kodu Güç Seansı'));
+      const payload = buildTredictPlanPayload(title, matched.exercises || [], [matched], calendarDate);
+      const event = buildIntervalsWorkoutEvent(calendarDate, formatWorkoutTitleWithDate(title, calendarDate), matched.exercises || [], matched.extraCardioSessions || []);
       await pushPayloadToGarminSilent(payload, event ? [event] : [], '', { forceManual: true });
     } finally {
       if (btnEl) {
@@ -4023,12 +4256,12 @@
    * Aynı kullanıcı için arka plan saat eşitleme isteklerini tekilleştirir
    * ve kısa süreli soğuma (15 sn) uygulayarak mükerrer ağ çağrılarını engeller.
    */
-  function runDedupedSilentSync(syncType, taskFn) {
+  function runDedupedSilentSync(syncType, taskFn, force = false) {
     const uid = getActiveUidSafe();
     if (!uid) return Promise.resolve(false);
     const key = `${syncType}:${uid}`;
     if (_silentSyncInFlight[key]) return _silentSyncInFlight[key];
-    if (Date.now() - (_silentSyncLastAt[key] || 0) < SILENT_SYNC_COOLDOWN_MS) {
+    if (!force && (Date.now() - (_silentSyncLastAt[key] || 0) < SILENT_SYNC_COOLDOWN_MS)) {
       return Promise.resolve(false);
     }
     const promise = (async () => {
@@ -4161,15 +4394,41 @@
       const nextRounds = Array.isArray(act.rounds) ? act.rounds.length : 0;
       const prevSummary = (prevItem.summary && typeof prevItem.summary === 'object') ? prevItem.summary : {};
       const nextSummary = (act.summary && typeof act.summary === 'object') ? act.summary : {};
+      const pickMetric = (key, maxMode = false) => {
+        const pv = Number(prevSummary[key] || 0);
+        const nv = Number(nextSummary[key] || 0);
+        if (maxMode) return Math.max(pv, nv) || null;
+        return (nv > 0 ? nv : (pv > 0 ? pv : null));
+      };
       const mergedSummary = {
-        ...nextSummary,
         ...prevSummary,
-        distance: Number(prevSummary.distance || nextSummary.distance || 0),
-        calories: Number(prevSummary.calories || nextSummary.calories || 0),
-        heartrate: Number(prevSummary.heartrate || nextSummary.heartrate || 0) || null,
-        heartrateMax: Math.max(Number(prevSummary.heartrateMax || 0), Number(nextSummary.heartrateMax || 0)) || null,
-        pace: Number(prevSummary.pace || nextSummary.pace || 0) || null,
-        cadence: Number(prevSummary.cadence || nextSummary.cadence || 0) || null
+        ...nextSummary,
+        duration: pickMetric('duration') || 0,
+        durationTotal: pickMetric('durationTotal', true) || 0,
+        durationPaused: pickMetric('durationPaused') || 0,
+        distance: pickMetric('distance') || 0,
+        calories: pickMetric('calories', true) || 0,
+        heartrate: pickMetric('heartrate'),
+        heartrateMax: pickMetric('heartrateMax', true),
+        heartrateMin: pickMetric('heartrateMin'),
+        heartrateResting: pickMetric('heartrateResting'),
+        pace: pickMetric('pace'),
+        paceMax: pickMetric('paceMax'),
+        speed: pickMetric('speed'),
+        speedMax: pickMetric('speedMax', true),
+        cadence: pickMetric('cadence'),
+        cadenceMax: pickMetric('cadenceMax', true),
+        steps: pickMetric('steps', true),
+        strideLength: pickMetric('strideLength'),
+        ascent: pickMetric('ascent', true),
+        descent: pickMetric('descent', true),
+        power: pickMetric('power'),
+        powerMax: pickMetric('powerMax', true),
+        respirationRate: pickMetric('respirationRate'),
+        temperature: nextSummary.temperature ?? prevSummary.temperature ?? null,
+        trainingLoad: pickMetric('trainingLoad', true),
+        trainingEffectAerobic: pickMetric('trainingEffectAerobic', true),
+        trainingEffectAnaerobic: pickMetric('trainingEffectAnaerobic', true)
       };
       const mergedObj = nextRounds > prevRounds
         ? { ...act, summary: mergedSummary }
@@ -4234,13 +4493,16 @@
     syncGarminActivitiesSilent,
     refreshFromCentralVault,
     buildTredictPlanPayload,
+    buildStandaloneCardioStructuredWorkout,
+    buildWatchHealthSummary,
     buildIntervalsWorkoutEvent,
     formatWorkoutTitleWithDate,
     stripWorkoutTitleDate
   };
 
-  async function syncGarminActivitiesSilent() {
+  async function syncGarminActivitiesSilent(opts = {}) {
     if (!isGarminEnabledForCurrentUser() || !hasGarminCredentialsConfigured()) return false;
+    const force = Boolean(opts && opts.force);
     return runDedupedSilentSync('activities', async (uid) => {
       try {
         const res = await fetchGarminBridge('/api/tredict/activities?days=14', { silentBackground: true });
@@ -4258,7 +4520,7 @@
         }
       } catch {}
       return false;
-    });
+    }, force);
   }
 
   function initGarminTredictBridge() {

@@ -819,6 +819,102 @@ export default async function handler(req, res) {
       }, origin);
     }
 
+function normalizeTredictActivitySummary(detObj) {
+  const s = (detObj && detObj.summary && typeof detObj.summary === 'object') ? detObj.summary : {};
+  const d = (detObj && typeof detObj === 'object') ? detObj : {};
+  const pickNum = (...vals) => {
+    for (const v of vals) {
+      if (v === null || v === undefined || v === '') continue;
+      const n = Number(v);
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+  const duration = pickNum(s.duration, s.durationMoving, d.duration, d.movingDuration);
+  const durationTotal = pickNum(s.durationTotal, d.durationTotal, d.elapsedDuration, duration);
+  const durationPaused = pickNum(s.durationPaused, d.durationPaused, (durationTotal !== null && duration !== null && durationTotal > duration) ? (durationTotal - duration) : null);
+  const distance = pickNum(s.distance, s.totalDistance, d.distance);
+  const pace = pickNum(s.pace, s.averagePace, s.avgPace, d.pace);
+  const paceMax = pickNum(s.paceMax, s.maxPace, s.bestPace, d.paceMax);
+  const rawSpeed = pickNum(s.speed, s.averageSpeed, s.avgSpeed, d.speed);
+  const rawSpeedMax = pickNum(s.speedMax, s.maxSpeed, d.speedMax);
+  const cadence = pickNum(s.cadence, s.averageCadence, s.avgCadence, s.averageRunCadenceInStepsPerMinute, d.cadence);
+  const cadenceMax = pickNum(s.cadenceMax, s.maxCadence, s.maxRunCadenceInStepsPerMinute, d.cadenceMax);
+  const rawSteps = pickNum(s.steps, s.totalSteps, d.steps, d.totalSteps);
+  const computedSteps = rawSteps !== null ? Math.round(rawSteps) : ((cadence && duration) ? Math.round((cadence * duration) / 60) : null);
+  const rawStride = pickNum(s.strideLength, s.avgStrideLength, d.strideLength);
+  const computedStride = rawStride !== null ? rawStride : ((distance && computedSteps && computedSteps > 0) ? Math.round((distance / computedSteps) * 100) / 100 : null);
+
+  const out = { ...s };
+  if (duration !== null) out.duration = duration;
+  if (durationTotal !== null) out.durationTotal = durationTotal;
+  if (durationPaused !== null) out.durationPaused = durationPaused;
+  if (distance !== null) out.distance = distance;
+  const cal = pickNum(s.calories, d.calories);
+  if (cal !== null) out.calories = cal;
+  const hrAvg = pickNum(s.heartrate, s.averageHR, s.avgHeartrate, d.heartrate);
+  if (hrAvg !== null) out.heartrate = hrAvg;
+  const hrMax = pickNum(s.heartrateMax, s.maxHR, d.heartrateMax);
+  if (hrMax !== null) out.heartrateMax = hrMax;
+  const hrMin = pickNum(s.heartrateMin, s.minHR, d.heartrateMin);
+  if (hrMin !== null) out.heartrateMin = hrMin;
+  const hrRest = pickNum(s.heartrateResting, s.restingHr, d.heartrateResting);
+  if (hrRest !== null) out.heartrateResting = hrRest;
+  if (pace !== null) out.pace = pace;
+  if (paceMax !== null) out.paceMax = paceMax;
+  if (rawSpeed !== null) out.speed = rawSpeed;
+  if (rawSpeedMax !== null) out.speedMax = rawSpeedMax;
+  if (cadence !== null) out.cadence = cadence;
+  if (cadenceMax !== null) out.cadenceMax = cadenceMax;
+  if (computedSteps !== null) out.steps = computedSteps;
+  if (computedStride !== null) out.strideLength = computedStride;
+  const ascent = pickNum(s.ascent, s.elevationGain, s.totalAscent, d.ascent, d.elevationGain);
+  if (ascent !== null) out.ascent = ascent;
+  const descent = pickNum(s.descent, s.elevationLoss, s.totalDescent, d.descent, d.elevationLoss);
+  if (descent !== null) out.descent = descent;
+  const altMin = pickNum(s.altitudeMin, s.minElevation, d.altitudeMin);
+  if (altMin !== null) out.altitudeMin = altMin;
+  const altMax = pickNum(s.altitudeMax, s.maxElevation, d.altitudeMax);
+  if (altMax !== null) out.altitudeMax = altMax;
+  const power = pickNum(s.power, s.avgPower, d.power);
+  if (power !== null) out.power = power;
+  const powerMax = pickNum(s.powerMax, s.maxPower, d.powerMax);
+  if (powerMax !== null) out.powerMax = powerMax;
+  const resp = pickNum(s.respirationRate, s.avgRespirationRate, d.respirationRate);
+  if (resp !== null) out.respirationRate = resp;
+  const temp = pickNum(s.temperature, s.avgTemperature, d.temperature);
+  if (temp !== null) out.temperature = temp;
+  const load = pickNum(s.trainingLoad, s.activityTrainingLoad, d.trainingLoad);
+  if (load !== null) out.trainingLoad = load;
+  const teAero = pickNum(s.trainingEffectAerobic, s.aerobicTrainingEffect, d.trainingEffectAerobic);
+  if (teAero !== null) out.trainingEffectAerobic = teAero;
+  const teAnaero = pickNum(s.trainingEffectAnaerobic, s.anaerobicTrainingEffect, d.trainingEffectAnaerobic);
+  if (teAnaero !== null) out.trainingEffectAnaerobic = teAnaero;
+  const vo2 = pickNum(s.vo2max, s.vO2MaxValue, d.vo2max);
+  if (vo2 !== null) out.vo2max = vo2;
+  return out;
+}
+
+function isSupportedWatchActivity(sp, sub, title = '', hasPlannedMatch = false) {
+  if (hasPlannedMatch) return true;
+  const spLow = String(sp || '').toLowerCase();
+  const subLow = String(sub || '').toLowerCase();
+  const titleLow = String(title || '').toLowerCase();
+  return (
+    subLow === 'strength_training' ||
+    subLow === 'indoor_rowing' ||
+    subLow === 'rowing' ||
+    subLow === 'walking' ||
+    subLow === 'hiking' ||
+    subLow === 'casual_walking' ||
+    subLow === 'speed_walking' ||
+    spLow === 'walking' ||
+    spLow === 'hiking' ||
+    spLow === 'running' ||
+    /yürüyüş|yuruyus|walk|hike|koşu|kosu|kürek|kurek/i.test(titleLow)
+  );
+}
+
     if (req.method === 'GET' && action === 'activities') {
       const days = Math.min(90, Math.max(7, Number(url.searchParams.get('days') || 14)));
       const { dateStr: todayStr } = getClientNowParts(tzOffsetMinutes);
@@ -826,6 +922,21 @@ export default async function handler(req, res) {
       const newest = addDaysToIsoDate(todayStr, 1);
 
       if (tredict) {
+        const plannedIdByExecutedId = {};
+        const plannedTitleByExecutedId = {};
+        try {
+          const pwListRes = await tredict.callTool('planned-workout-list', {
+            startDate: oldest + 'T00:00:00Z',
+            endDate: newest + 'T23:59:59Z'
+          });
+          for (const pw of parsePlannedWorkoutListResponse(pwListRes)) {
+            if (pw && pw.id && pw.activityId) {
+              plannedIdByExecutedId[pw.activityId] = pw.id;
+              if (pw.title) plannedTitleByExecutedId[pw.activityId] = pw.title;
+            }
+          }
+        } catch {}
+
         const listRes = await tredict.callTool('activity-list', { pageSize: 25, extendedSummary: 1 });
         let candidateIds = [];
         const rawCsvText = typeof listRes?.rawText === 'string' ? listRes.rawText : '';
@@ -837,28 +948,19 @@ export default async function handler(req, res) {
           const dateIdx = headers.indexOf('date') >= 0 ? headers.indexOf('date') : headers.indexOf('activityStartDate');
           const sportIdx = headers.indexOf('sportType');
           const subIdx = headers.indexOf('subSportType');
+          const titleIdx = headers.indexOf('title') >= 0 ? headers.indexOf('title') : headers.indexOf('name');
           for (let i = 1; i < lines.length; i++) {
             const cols = lines[i].split(',');
-            const id = cols[idIdx];
-            const sp = cols[sportIdx];
-            const sub = cols[subIdx];
+            const id = (cols[idIdx] || '').trim();
+            const sp = (cols[sportIdx] || '').trim();
+            const sub = (cols[subIdx] || '').trim();
+            const titleVal = titleIdx >= 0 ? (cols[titleIdx] || '').trim() : '';
             if (!id) continue;
             if (dateIdx >= 0) {
               const canDate = extractCanonicalDate(cols[dateIdx], tzOffsetMinutes);
               if (canDate && canDate < oldest) continue;
             }
-            if (
-              sub === 'strength_training' ||
-              sub === 'indoor_rowing' ||
-              sub === 'rowing' ||
-              sub === 'walking' ||
-              sub === 'hiking' ||
-              sub === 'casual_walking' ||
-              sub === 'speed_walking' ||
-              sp === 'walking' ||
-              sp === 'hiking' ||
-              sp === 'running'
-            ) {
+            if (isSupportedWatchActivity(sp, sub, titleVal, Boolean(plannedIdByExecutedId[id]))) {
               candidateIds.push(id);
             }
           }
@@ -867,34 +969,12 @@ export default async function handler(req, res) {
             .filter(a => {
               const canDate = extractCanonicalDate(a.date || a.activityStartDate, tzOffsetMinutes);
               if (canDate && canDate < oldest) return false;
-              return (
-                a.subSportType === 'strength_training' ||
-                a.subSportType === 'indoor_rowing' ||
-                a.subSportType === 'rowing' ||
-                a.subSportType === 'walking' ||
-                a.subSportType === 'hiking' ||
-                a.subSportType === 'casual_walking' ||
-                a.subSportType === 'speed_walking' ||
-                a.sportType === 'walking' ||
-                a.sportType === 'hiking' ||
-                a.sportType === 'running'
-              );
+              const aid = a.id || a._id;
+              return isSupportedWatchActivity(a.sportType, a.subSportType, a.title || a.name, Boolean(aid && plannedIdByExecutedId[aid]));
             })
-            .map(a => a.id);
+            .map(a => a.id || a._id)
+            .filter(Boolean);
         }
-
-        const plannedIdByExecutedId = {};
-        try {
-          const pwListRes = await tredict.callTool('planned-workout-list', {
-            startDate: oldest + 'T00:00:00Z',
-            endDate: newest + 'T23:59:59Z'
-          });
-          for (const pw of parsePlannedWorkoutListResponse(pwListRes)) {
-            if (pw && pw.id && pw.activityId) {
-              plannedIdByExecutedId[pw.activityId] = pw.id;
-            }
-          }
-        } catch {}
 
         const detailed = [];
         for (const actId of candidateIds.slice(0, 12)) {
@@ -909,35 +989,47 @@ export default async function handler(req, res) {
 
             const canonicalId = detObj._id || detObj.id;
             const resolvedPlannedId = detObj.plannedWorkoutId || plannedIdByExecutedId[canonicalId] || null;
+            let plannedTitle = plannedTitleByExecutedId[canonicalId] || null;
 
             let rounds = Array.isArray(detObj.exerciseSets)
               ? detObj.exerciseSets
               : (Array.isArray(detObj.rounds) ? detObj.rounds : []);
             const hasIdTags = rounds.some(r => /\[id:[a-z0-9_]+\]/i.test(String(r?.note || '')));
 
-            if (!hasIdTags && resolvedPlannedId) {
+            if (resolvedPlannedId && (!hasIdTags || !plannedTitle)) {
               try {
                 const pwRes = await tredict.callTool('planned-workout', { workoutId: resolvedPlannedId });
                 const plannedObj = unwrapMcpJsonEntity(pwRes);
-                rounds = hydrateRoundsWithPlannedWorkout(rounds, plannedObj);
+                if (!plannedTitle) {
+                  plannedTitle = plannedObj?.title || plannedObj?.structuredWorkout?.title || plannedObj?.planTraining?.structuredWorkout?.title || null;
+                }
+                if (!hasIdTags) {
+                  rounds = hydrateRoundsWithPlannedWorkout(rounds, plannedObj);
+                }
               } catch {}
             }
 
             const rawSp = String(detObj.sportType || 'misc').toLowerCase();
             const rawSub = String(detObj.subSportType || '').toLowerCase();
-            const normSub = (rawSp === 'walking' || rawSp === 'hiking' || /walking|hiking/.test(rawSub))
+            const rawTitleLow = String(detObj.title || plannedTitle || '').toLowerCase();
+            const normSub = (rawSp === 'walking' || rawSp === 'hiking' || /walking|hiking/.test(rawSub) || (/yürüyüş|yuruyus|walk|hike/i.test(rawTitleLow) && rawSub !== 'strength_training'))
               ? 'walking'
               : (detObj.subSportType || 'strength_training');
+
+            const normSummary = normalizeTredictActivitySummary(detObj);
+            const actTitle = String(detObj.title || '').trim();
+            const genericTitle = !actTitle || /^(yürüyüş|yuruyus|walking|walk|hiking|garmin antrenmanı|koşu|kosu)$/i.test(actTitle);
 
             detailed.push({
               id: canonicalId,
               plannedWorkoutId: resolvedPlannedId,
+              plannedTitle: plannedTitle || null,
               sportType: detObj.sportType || 'misc',
               subSportType: normSub,
-              title: detObj.title || 'Garmin Antrenmanı',
+              title: (genericTitle && plannedTitle) ? plannedTitle : (actTitle || 'Garmin Antrenmanı'),
               date: detObj.date || detObj.activityStartDate,
               device: detObj.attribution || detObj.device || 'Garmin Watch',
-              summary: detObj.summary || {},
+              summary: normSummary,
               rounds
             });
           } catch {}
@@ -954,32 +1046,58 @@ export default async function handler(req, res) {
         const strengthActs = (Array.isArray(icuList) ? icuList : [])
           .filter(a => supportedTypes.has(a.type))
           .slice(0, 12)
-          .map(a => ({
-            id: String(a.id),
-            pairedEventId: a.paired_event_id ? String(a.paired_event_id) : null,
-            sportType: /run|treadmill/i.test(a.type) ? 'running' : 'misc',
-            subSportType: /row/i.test(a.type)
-              ? 'indoor_rowing'
-              : (/walk|hike/i.test(a.type) ? 'walking' : (/run|treadmill/i.test(a.type) ? 'treadmill' : 'strength_training')),
-            title: a.name || 'Garmin Antrenmanı',
-            date: a.start_date_local,
-            device: 'Garmin Watch',
-            summary: {
-              durationTotal: a.elapsed_time || a.moving_time || 1800,
-              duration: a.moving_time || a.elapsed_time || 1800,
-              durationSets: a.moving_time || 900,
-              durationRest: Math.max(0, (a.elapsed_time || 1800) - (a.moving_time || 900)),
-              calories: a.calories || 0,
-              heartrate: a.average_heartrate || 122,
-              heartrateMax: a.max_heartrate || 150,
-              distance: a.distance || null,
-              cadence: a.average_cadence || null,
-              power: a.average_watts || null,
-              trainingLoad: a.icu_training_load || null,
-              restingHr: a.icu_resting_hr || null
-            },
-            rounds: []
-          }));
+          .map(a => {
+            const durSec = Number(a.moving_time || a.elapsed_time || 0);
+            const totalSec = Number(a.elapsed_time || a.moving_time || durSec);
+            const distM = Number(a.distance || 0);
+            const avgCad = Number(a.average_cadence || 0) || null;
+            const rawSpeedMs = Number(a.average_speed || 0) || (distM > 0 && durSec > 0 ? (distM / durSec) : 0);
+            const maxSpeedMs = Number(a.max_speed || 0) || null;
+            const paceSec = (distM > 0 && durSec > 0) ? Math.round(durSec / (distM / 1000)) : (Number(a.pace || 0) || null);
+            const estSteps = Number(a.steps || 0) || ((avgCad && durSec > 0) ? Math.round((avgCad * durSec) / 60) : null);
+            const strideM = Number(a.average_stride || 0) || ((distM > 0 && estSteps > 0) ? Math.round((distM / estSteps) * 100) / 100 : null);
+            return {
+              id: String(a.id),
+              pairedEventId: a.paired_event_id ? String(a.paired_event_id) : null,
+              sportType: /run|treadmill/i.test(a.type) ? 'running' : (/walk|hike/i.test(a.type) ? 'walking' : 'misc'),
+              subSportType: /row/i.test(a.type)
+                ? 'indoor_rowing'
+                : (/walk|hike/i.test(a.type) ? 'walking' : (/run|treadmill/i.test(a.type) ? 'treadmill' : 'strength_training')),
+              title: a.name || 'Garmin Antrenmanı',
+              date: a.start_date_local,
+              device: 'Garmin Watch',
+              summary: {
+                durationTotal: totalSec || 1800,
+                duration: durSec || 1800,
+                durationPaused: Math.max(0, totalSec - durSec),
+                durationSets: a.moving_time || 900,
+                durationRest: Math.max(0, (a.elapsed_time || 1800) - (a.moving_time || 900)),
+                calories: a.calories || 0,
+                heartrate: a.average_heartrate || 122,
+                heartrateMax: a.max_heartrate || 150,
+                heartrateMin: a.min_heartrate || null,
+                distance: distM || null,
+                pace: paceSec,
+                speed: rawSpeedMs || null,
+                speedMax: maxSpeedMs,
+                cadence: avgCad,
+                cadenceMax: Number(a.max_cadence || 0) || null,
+                steps: estSteps,
+                strideLength: strideM,
+                ascent: a.total_elevation_gain != null ? Number(a.total_elevation_gain) : null,
+                descent: a.total_elevation_loss != null ? Number(a.total_elevation_loss) : null,
+                power: a.average_watts || null,
+                powerMax: a.max_watts || null,
+                respirationRate: a.average_respiration_rate || null,
+                temperature: a.average_temp != null ? Number(a.average_temp) : null,
+                trainingLoad: a.icu_training_load || null,
+                trainingEffectAerobic: a.aerobic_training_effect || null,
+                trainingEffectAnaerobic: a.anaerobic_training_effect || null,
+                restingHr: a.icu_resting_hr || null
+              },
+              rounds: []
+            };
+          });
         return sendJson(res, 200, { ok: true, provider: 'intervals.icu', activities: strengthActs }, origin);
       }
 
