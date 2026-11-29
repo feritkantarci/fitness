@@ -3438,11 +3438,12 @@
 
         function readActiveLastGeneratedWorkout(uid) {
             const targetUid = uid || (typeof getActiveUserId === 'function' ? getActiveUserId() : null);
-            const parseValid = (raw, keyToClearIfExpired) => {
+            const parseValid = (raw, keyToClearIfExpired, requireExplicitOwnerMatch = false) => {
                 if (!raw) return null;
                 try {
                     const obj = JSON.parse(raw);
                     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+                    if (requireExplicitOwnerMatch && targetUid && obj.userId !== targetUid) return null;
                     if (obj.userId && targetUid && obj.userId !== targetUid) return null;
                     if (obj.userId && !targetUid) return null;
                     if (isGeneratedWorkoutDraftExpired(obj)) {
@@ -3458,10 +3459,10 @@
             };
             if (targetUid) {
                 const sKey = getLastGeneratedWorkoutStorageKey(targetUid);
-                const scoped = parseValid(localStorage.getItem(sKey), sKey);
+                const scoped = parseValid(localStorage.getItem(sKey), sKey, false);
                 if (scoped) return scoped;
             }
-            return parseValid(localStorage.getItem('celik_kodu_last_generated_workout'), 'celik_kodu_last_generated_workout');
+            return parseValid(localStorage.getItem('celik_kodu_last_generated_workout'), 'celik_kodu_last_generated_workout', Boolean(targetUid));
         }
 
         function scheduleHasActiveWorkoutContent(sched) {
@@ -5145,10 +5146,63 @@
             }
         }
 
+        function resetSessionScopedUiAndMemory() {
+            try { if (typeof currentGeneratedWorkout !== 'undefined') currentGeneratedWorkout = null; } catch {}
+            try { window.currentGeneratedWorkout = null; } catch {}
+            try { window.pendingAiWeeklyPlan = null; } catch {}
+            try { window._editingPendingWeeklyDayIdx = null; } catch {}
+            try { window.generatedWorkoutNeedsPreview = false; } catch {}
+            try { window._userPinnedDoctrine = false; } catch {}
+            try { window.activePrecheckState = { fatigue: 'none', scaleTrend: 'stable', isScaleFresh: false, scaleAgeDays: null }; } catch {}
+            try { window._lastCoachSummaryBullets = []; } catch {}
+            try { window._lastCoachFatigueItems = []; } catch {}
+            try { window._lastCoachProgItems = []; } catch {}
+            try { window._lastParsedScaleData = null; } catch {}
+            try { if (typeof activeWorkoutSession !== 'undefined') activeWorkoutSession = null; } catch {}
+            try { if (typeof activeWorkoutSetsData !== 'undefined') activeWorkoutSetsData = {}; } catch {}
+            try {
+                if (typeof window.clearInMemoryGeminiApiKey === 'function') window.clearInMemoryGeminiApiKey();
+            } catch {}
+
+            if (typeof document !== 'undefined') {
+                const genOut = document.getElementById('generatedWorkoutOutput');
+                if (genOut) genOut.innerHTML = '';
+                const heroBanner = document.getElementById('aiHybridHeroBanner');
+                if (heroBanner) heroBanner.style.display = '';
+                [
+                    'aiUnifiedWishInput', 'aiModalUserWishInput', 'profileGeminiApiKeyInput',
+                    'scaleWeight', 'scaleBodyFat', 'scaleMuscleMass', 'scaleWaterPct', 'scaleVisceralFat', 'scaleBmr',
+                    'scaleWaist', 'scaleChest', 'scaleShoulder', 'scaleArms', 'scaleThigh', 'scaleHips', 'scaleNeck', 'scaleNotes',
+                    'measureWaist', 'measureChest', 'measureShoulder', 'measureArms', 'measureThigh', 'measureHips', 'measureNeck', 'measureNotes'
+                ].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                const fitValEl = document.getElementById('topFitnessScoreVal');
+                const fitFillEl = document.getElementById('topFitnessScoreFill');
+                const carValEl = document.getElementById('topCardioScoreVal');
+                const carFillEl = document.getElementById('topCardioScoreFill');
+                if (fitValEl) fitValEl.textContent = '0 / 100';
+                if (fitFillEl) fitFillEl.style.width = '0%';
+                if (carValEl) carValEl.textContent = '0 / 100';
+                if (carFillEl) carFillEl.style.width = '0%';
+            }
+        }
+        if (typeof window !== 'undefined') {
+            window.resetSessionScopedUiAndMemory = resetSessionScopedUiAndMemory;
+        }
+
         function setSession(session) {
+            const prevSess = (currentSession && currentSession.userId) ? currentSession : getSession();
+            const prevUid = (prevSess && prevSess.userId)
+                ? prevSess.userId
+                : (localStorage.getItem('celik_kodu_active_user_id') || null);
             sanitizeSessionRecord(session);
             currentSession = session;
             if (session) {
+                if (prevUid !== session.userId) {
+                    resetSessionScopedUiAndMemory();
+                }
                 if (session.isDemoGuest === true || session.userId === DEMO_GUEST_UID) {
                     session.isDemoGuest = true;
                     session.authVerified = false;
@@ -5173,13 +5227,14 @@
                     } else {
                         const legacyRaw = localStorage.getItem('celik_kodu_last_generated_workout');
                         if (legacyRaw) {
-                            const legacyParsed = JSON.parse(legacyRaw);
-                            if (legacyParsed && legacyParsed.userId && legacyParsed.userId !== session.userId) {
+                            let legacyParsed = null;
+                            try { legacyParsed = JSON.parse(legacyRaw); } catch {}
+                            if (!legacyParsed || !legacyParsed.userId || legacyParsed.userId !== session.userId) {
                                 localStorage.removeItem('celik_kodu_last_generated_workout');
                                 currentGeneratedWorkout = null;
                                 window.currentGeneratedWorkout = null;
                             }
-                        } else if (typeof currentGeneratedWorkout !== 'undefined' && currentGeneratedWorkout && currentGeneratedWorkout.userId && currentGeneratedWorkout.userId !== session.userId) {
+                        } else if (typeof currentGeneratedWorkout !== 'undefined' && currentGeneratedWorkout && (!currentGeneratedWorkout.userId || currentGeneratedWorkout.userId !== session.userId)) {
                             currentGeneratedWorkout = null;
                             window.currentGeneratedWorkout = null;
                         }
@@ -5196,8 +5251,7 @@
                 currentSession = null;
                 localStorage.removeItem('celik_kodu_active_user_id');
                 localStorage.removeItem('celik_kodu_last_generated_workout');
-                if (typeof currentGeneratedWorkout !== 'undefined') currentGeneratedWorkout = null;
-                window.currentGeneratedWorkout = null;
+                resetSessionScopedUiAndMemory();
                 localStorage.setItem('celik_kodu_logged_out', 'true');
             }
             syncAppViewState();
@@ -5226,11 +5280,7 @@
         }
 
         function enterGuestDemoMode() {
-            window.generatedWorkoutNeedsPreview = false;
-            window.pendingAiWeeklyPlan = null;
-            if (typeof currentGeneratedWorkout !== 'undefined') currentGeneratedWorkout = null;
-            window.currentGeneratedWorkout = null;
-            if (typeof activeWorkoutSession !== 'undefined') activeWorkoutSession = null;
+            resetSessionScopedUiAndMemory();
             try {
                 localStorage.removeItem('celik_kodu_last_generated_workout');
                 localStorage.removeItem(`celik_kodu_last_generated_workout_${DEMO_GUEST_UID}`);
@@ -5257,6 +5307,8 @@
             if (typeof updateSelectedEquipLabel === 'function') updateSelectedEquipLabel();
             if (typeof renderEquipChips === 'function') renderEquipChips();
             if (typeof updateSelectedParamLabel === 'function') updateSelectedParamLabel();
+            if (typeof renderAiHybridHeroBanner === 'function') renderAiHybridHeroBanner();
+            if (typeof refreshTopFitnessCardioScoreBars === 'function') refreshTopFitnessCardioScoreBars();
             if (typeof renderLibrary === 'function') renderLibrary();
             if (typeof renderLibraryExerciseCatalog === 'function') renderLibraryExerciseCatalog();
             if (typeof switchTab === 'function') switchTab('generatorTab');
@@ -6440,7 +6492,7 @@
                                     theme: 'cyan',
                                     level,
                                     gender,
-                                    weights: { press: '12', squat: '18', row: '16', rdl: '18', swing: '14', lunge: '12' },
+                                    weights: {},
                                     passwordStrengthLevel: secCheck.levelLabel,
                                     mustChangePassword: false,
                                     passwordUpdatedAt: nowMs,
@@ -6509,7 +6561,7 @@
                 theme: 'cyan',
                 level: level,
                 gender: gender,
-                weights: { press: '12', squat: '18', row: '16', rdl: '18', swing: '14', lunge: '12' },
+                weights: {},
                 createdAt: nowMs,
                 updatedAt: nowMs
             };
@@ -7287,6 +7339,12 @@
             }
             applyProfileTabDarkSurfaceStyles();
 
+            if (typeof renderAiHybridHeroBanner === 'function') {
+                renderAiHybridHeroBanner();
+            }
+            if (typeof refreshTopFitnessCardioScoreBars === 'function') {
+                refreshTopFitnessCardioScoreBars();
+            }
             renderHistory();
         }
         if (typeof window !== 'undefined') {

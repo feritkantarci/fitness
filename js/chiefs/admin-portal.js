@@ -1091,7 +1091,7 @@
                                     theme: roleVal === 'admin' ? 'gold' : 'cyan',
                                     level,
                                     gender,
-                                    weights: { press: '12', squat: '18', row: '16', rdl: '18', swing: '14', lunge: '12' },
+                                    weights: {},
                                     passwordStrengthLevel: secCheck.levelLabel,
                                     mustChangePassword: false,
                                     passwordUpdatedAt: nowMs,
@@ -1154,7 +1154,7 @@
             theme: role === 'admin' ? 'gold' : 'cyan',
             level: level,
             gender: gender,
-            weights: { press: '12', squat: '18', row: '16', rdl: '18', swing: '14', lunge: '12' },
+            weights: {},
             approvedAt: nowMs,
             createdAt: nowMs,
             updatedAt: nowMs

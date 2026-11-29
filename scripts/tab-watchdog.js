@@ -5004,6 +5004,76 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const ok = Object.values(res).every(Boolean);
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T70',
+      owner: 'profile-guard',
+      title: 'Yeni Kullanıcı Sıfır Uydurma Telemetri, Gerçek Nabız Şartı & Çapraz Kullanıcı İzolasyonu',
+      expected: '0 geçmişli yeni kullanıcıda bbRatio/funcRatio/avgRpe=null, saatsiz kondisyonda hasRealHr=false (1.0x), kullanıcı geçişinde eski Gemini anahtarı ve program taslağı sızmaz',
+      run: () => {
+        ctx.__seedState({ history: [], scale: [], measurements: [] });
+        const res = vm.runInContext(`(() => {
+          // 1. Sıfır geçmişli yeni kullanıcıda Hazırlık Özeti asla sahte %82/%18/8.0 üretmemeli
+          const tel = getAiDoctrineTelemetry();
+          renderInlineReadinessSummary(tel);
+          const gridHtml = String(document.getElementById('aiTelemetryGrid')?.innerHTML || '');
+          const noFakeTelemetry = (
+            tel.hasExerciseHistory === false &&
+            tel.bbRatio === null &&
+            tel.funcRatio === null &&
+            tel.hasRpeHistory === false &&
+            tel.avgRpe === null &&
+            !gridHtml.includes('82') &&
+            !gridHtml.includes('8.0') &&
+            gridHtml.includes('Veri yok')
+          );
+
+          // 2. Saatsiz kullanıcı kondisyon yaptığında sahte 128/148 bpm üretilmemeli
+          const uidA = 'usr_exam';
+          const todayIso = toIsoDateKeyLocal(new Date());
+          localStorage.setItem('celik_kodu_history_' + uidA, JSON.stringify([{
+            id: 'log_nohr',
+            date: todayIso,
+            dateFormatted: todayIso,
+            exercises: [{ id: 'bw_burpee', name: 'Burpee', category: 'conditioning', completedSetsCount: 3, sets: [{ setNo: 1, weight: 0, reps: 10, completed: true }] }]
+          }]));
+          const scNoHr = calculateWeeklyFitnessAndCardioScores(0);
+          const cs0 = scNoHr.cardio.cardioSessionsList[0] || null;
+          const noFakeHrOk = Boolean(
+            cs0 &&
+            cs0.hasRealHr === false &&
+            cs0.avgHr === null &&
+            cs0.maxHr === null &&
+            cs0.multiplier === 1.0 &&
+            String(cs0.zoneLabel || '').includes('Nabız verisi yok')
+          );
+
+          // 3. Kullanıcı A -> Kullanıcı B geçişinde Gemini anahtarı, bekleyen haftalık plan ve üretilen program sızmamalı
+          setGeminiApiKey('AIza_SECRET_USER_A_KEY');
+          localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify({ id: 'w_a', title: 'User A Program', exercises: [{ id: 'db_bench_press' }] }));
+          window.currentGeneratedWorkout = { id: 'w_a', title: 'User A Program', exercises: [{ id: 'db_bench_press' }] };
+          window.pendingAiWeeklyPlan = { days: [{ dayIdx: 1, label: 'A Plan' }] };
+
+          const uidB = 'usr_brand_new_b';
+          const users = getAuthUsers().filter(u => u && u.id !== uidB);
+          users.push({ id: uidB, username: 'newb', role: 'athlete', status: 'approved', name: 'Yeni Sporcu B', weights: {} });
+          localStorage.setItem('celik_kodu_auth_users', JSON.stringify(users));
+          setSession({ userId: uidB, username: 'newb', role: 'athlete', name: 'Yeni Sporcu B', authVerified: true, passwordPolicyVerified: true, loginAt: Date.now() });
+
+          const leakedKey = getGeminiApiKey();
+          const leakedWorkout = typeof readActiveLastGeneratedWorkout === 'function' ? readActiveLastGeneratedWorkout(uidB) : null;
+          const isolationOk = (
+            leakedKey === '' &&
+            leakedWorkout === null &&
+            window.currentGeneratedWorkout === null &&
+            window.pendingAiWeeklyPlan === null
+          );
+
+          return { noFakeTelemetry, noFakeHrOk, isolationOk };
+        })()`, ctx);
+        const ok = Boolean(res && res.noFakeTelemetry && res.noFakeHrOk && res.isolationOk);
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 
