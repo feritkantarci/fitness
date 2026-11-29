@@ -9,8 +9,13 @@
     "start": "node server.js",
     "build": "echo 'Static build complete'",
     "lint": "node -c server.js",
-    "verify": "node scripts/tab-watchdog.js",
-    "watchdog": "node scripts/tab-watchdog.js --write-report"
+    "verify:unit": "node scripts/tab-watchdog.js",
+    "verify:e2e": "node scripts/browser-e2e.mjs",
+    "verify:cloud": "node scripts/cloud-bridge-verify.mjs",
+    "verify:cloud:live": "node scripts/cloud-bridge-verify.mjs --require-live-auth",
+    "verify": "node scripts/tab-watchdog.js && node scripts/browser-e2e.mjs",
+    "verify:all": "node scripts/tab-watchdog.js && node scripts/browser-e2e.mjs && node scripts/cloud-bridge-verify.mjs",
+    "watchdog": "node scripts/tab-watchdog.js --write-report && node scripts/browser-e2e.mjs"
   },
   "dependencies": {
     "express": "^4.21.2"

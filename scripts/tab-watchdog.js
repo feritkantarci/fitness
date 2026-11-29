@@ -183,16 +183,20 @@ function classifyFunctionOwner(fn) {
 }
 
 function checkRecIds(combinedAppText, dbText) {
-  const dbIds = new Set([
-    ...[...dbText.matchAll(/["']?id["']?\s*:\s*['"]([^'"]+)['"]/g)].map(m => m[1]),
-    ...[...combinedAppText.matchAll(/["']?id["']?\s*:\s*['"]([^'"]+)['"]/g)].map(m => m[1])
-  ]);
+  const exercises = (new Function(dbText + '; return EXERCISES_DB;'))();
+  const dbIds = new Set();
+  const duplicateIds = [];
+  for (const ex of exercises) {
+    if (!ex || !ex.id) continue;
+    if (dbIds.has(ex.id)) duplicateIds.push(ex.id);
+    dbIds.add(ex.id);
+  }
   const recMatches = [...combinedAppText.matchAll(/\brecId\s*:\s*['"]([^'"]+)['"]/g)];
   const missing = [];
   for (const m of recMatches) {
     if (!dbIds.has(m[1])) missing.push(m[1]);
   }
-  return { totalRecIds: recMatches.length, dbCount: dbIds.size, missing };
+  return { totalRecIds: recMatches.length, dbCount: dbIds.size, missing, duplicateIds };
 }
 
 function auditExerciseMedia(combinedAppText, dbText) {
@@ -214,7 +218,13 @@ function auditExerciseMedia(combinedAppText, dbText) {
       }
     }
   }
-  return { totalExercises: exercises.length, isGuideGlobal, missingClipFiles, staticOnlyExercises };
+  return {
+    totalExercises: exercises.length,
+    catalogParsed: Boolean(ogMatch),
+    isGuideGlobal,
+    missingClipFiles,
+    staticOnlyExercises
+  };
 }
 
 function createAppVmSandbox(moduleSources, dbText) {
@@ -373,7 +383,7 @@ function createAppVmSandbox(moduleSources, dbText) {
   return ctx;
 }
 
-function runAcademicMathSuite(moduleSources, dbText) {
+async function runAcademicMathSuite(moduleSources, dbText) {
   const ctx = createAppVmSandbox(moduleSources, dbText);
   const eng = ctx.window.CelikDomainEngine;
   const cases = [
@@ -4902,17 +4912,19 @@ function runAcademicMathSuite(moduleSources, dbText) {
     }
   ];
 
-  return cases.map(tc => {
+  const results = [];
+  for (const tc of cases) {
     try {
-      const r = tc.run();
-      return { ...tc, ok: !!r.ok, actual: r.actual };
+      const r = await tc.run();
+      results.push({ ...tc, ok: !!r.ok, actual: r.actual });
     } catch (err) {
-      return { ...tc, ok: false, actual: `HATA: ${err && err.message ? err.message : String(err)}` };
+      results.push({ ...tc, ok: false, actual: `HATA: ${err && err.message ? err.message : String(err)}` });
     }
-  });
+  }
+  return results;
 }
 
-function run() {
+async function run() {
   const htmlText = fs.readFileSync(INDEX_PATH, 'utf8');
   const dbText = fs.readFileSync(DB_PATH, 'utf8');
 
@@ -4934,7 +4946,7 @@ function run() {
   const fns = moduleSources.flatMap(m => extractFunctionsFromModule(m.code.split('\n'), m.owner, m.rel));
   const recCheck = checkRecIds(combinedAppText, dbText);
   const mediaAudit = auditExerciseMedia(combinedAppText, dbText);
-  const mathResults = missingRoomFiles.length === 0 ? runAcademicMathSuite(moduleSources, dbText) : [];
+  const mathResults = missingRoomFiles.length === 0 ? await runAcademicMathSuite(moduleSources, dbText) : [];
   const mathPassed = mathResults.filter(r => r.ok).length;
   const mathTotal = mathResults.length;
   const mathByAgent = {};
@@ -4987,6 +4999,11 @@ function run() {
     { key: 'celik_kodu_scale_${uid} & measurements_${uid}', writer: 'analytics-guard', customs: 'Aktif (sanitizeScaleLogsList / sanitizeMeasurementLogsList)', readers: ['analytics-guard', 'workout-guard', 'profile-guard'], risk: 'Hatalı kilo/ölçüm kaydının vücut ağırlığı tonajını bozması' }
   ];
 
+  const garminExams = mathByAgent['garmin-tredict-guard'] || [];
+  const garminPassed = garminExams.filter(x => x.ok).length;
+  const garminBridgeOk = garminExams.length > 0 && garminPassed === garminExams.length;
+  const mediaFailed = !mediaAudit.catalogParsed || !mediaAudit.isGuideGlobal || mediaAudit.missingClipFiles.length > 0;
+
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
   const md = `# 🛡️ ÇELİK KODU — 7 BAĞIMSIZ ŞEF ODASI, KÖPRÜ GÜMRÜĞÜ & HATA HAFIZASI PANELİ (TAB_HEALTH)
 
@@ -5027,10 +5044,11 @@ ${bridges.map(b => `| \`${b.key}\` | \`${b.writer}\` | ${b.customs} | ${b.reader
 ## 3. Otomatik Bekçi Raporu — A) Fiziksel Oda & Ekran Kontrolü
 - **7 Bağımsız Oda + Ortak Çekirdek + Köprü Gümrüğü:** **${missingRoomFiles.length === 0 ? '✅ Tüm modül odaları diskte mevcut ve izole' : '❌ Eksik dosyalar: ' + missingRoomFiles.join(', ')}**
 - **Tavsiye Edilen Hareketler Sağlam mı?:** ${recCheck.totalRecIds} tavsiye butonu kontrol edildi -> **${recCheck.missing.length === 0 ? '✅ Hepsi sağlam (0 hata)' : '❌ Bozuk olanlar: ' + recCheck.missing.join(', ')}**
+- **Saat & Takvim Köprüsü (\`garmin-tredict-guard\`) Orijinal Ad & Sağlık Verisi Koruması:** ${garminBridgeOk ? `✅ Aktif (${garminPassed}/${garminExams.length} sınav geçti)` : `❌ HATA (${garminPassed}/${garminExams.length})`}
 - **Sayfa Zıplama (Scroll) Koruması:** ${totalScrollWarnings === 0 ? '✅ Tüm odalarda ekran sabitleme aktif (0 uyarı)' : '⚠️ İnceleme gereken satırlar: ' + Object.values(agentStats).flatMap(s => s.scrollWarnings).join(' • ')}
-- **Saat & Takvim Köprüsü (\`garmin-tredict-guard\`) Orijinal Ad & Sağlık Verisi Koruması:** ✅ Aktif
 - **Modal & Hareketli Görsel Denetimi (${mediaAudit.totalExercises} Ana Hareket):**
   - \`window.exerciseGuideMap\` Global Erişim: **${mediaAudit.isGuideGlobal ? '✅ Açık' : '❌ KAPALI'}**
+  - Video Katalog Ayrıştırma: **${mediaAudit.catalogParsed ? '✅ Başarılı' : '❌ BOZUK'}**
   - Diskte Eksik Olan MP4 Dosyası: **${mediaAudit.missingClipFiles.length === 0 ? '✅ 0 Eksik' : '❌ ' + mediaAudit.missingClipFiles.join(', ')}**
 
 ---
@@ -5050,6 +5068,13 @@ ${mathResults.map(r => {
   }
 
   console.log(`✅ [TAB-WATCHDOG] Fiziksel Odalar: ${LOAD_ORDER_FILES.length - missingRoomFiles.length}/${LOAD_ORDER_FILES.length} dosya, ${fns.length} fonksiyon, ${recCheck.dbCount} egzersiz, ${recCheck.missing.length} kırık recId.`);
+  console.log(`🎬 [TAB-WATCHDOG] Medya Kapısı: ${mediaAudit.totalExercises} hareket | katalog=${mediaAudit.catalogParsed ? 'ok' : 'BOZUK'} | rehber=${mediaAudit.isGuideGlobal ? 'açık' : 'KAPALI'} | eksik klip=${mediaAudit.missingClipFiles.length}`);
+  if (recCheck.duplicateIds && recCheck.duplicateIds.length > 0) {
+    console.error(`❌ [DUPLICATE IDS] Mükerrer egzersiz kimlikleri: ${recCheck.duplicateIds.join(', ')}`);
+  }
+  if (mediaFailed) {
+    console.error(`❌ [MEDIA FAIL] Eksik klip veya bozuk rehber/katalog: ${mediaAudit.missingClipFiles.join(', ')}`);
+  }
   console.log(`🧮 [TAB-WATCHDOG] 7 Şef Matematik & Gümrük Sınavı: ${mathPassed}/${mathTotal} senaryo geçti.`);
   TABS.forEach(t => {
     const st = agentStats[t.agent];
@@ -5063,9 +5088,20 @@ ${mathResults.map(r => {
   });
 
   const allChiefsHaveExam = TABS.every(t => (mathByAgent[t.agent] || []).length > 0);
-  if (missingRoomFiles.length > 0 || recCheck.missing.length > 0 || totalScrollWarnings > 0 || !allChiefsHaveExam || mathPassed < mathTotal) {
+  if (
+    missingRoomFiles.length > 0 ||
+    recCheck.missing.length > 0 ||
+    (recCheck.duplicateIds && recCheck.duplicateIds.length > 0) ||
+    totalScrollWarnings > 0 ||
+    !allChiefsHaveExam ||
+    mathPassed < mathTotal ||
+    mediaFailed
+  ) {
     process.exitCode = 1;
   }
 }
 
-run();
+run().catch(err => {
+  console.error('❌ [TAB-WATCHDOG FATAL]', err);
+  process.exitCode = 1;
+});

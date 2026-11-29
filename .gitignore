@@ -5,6 +5,7 @@
 *.dmg
 *.exe
 .env*
+!.env.test.local.example
 *.key
 *.pem
 **/node_modules/
