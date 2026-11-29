@@ -414,12 +414,16 @@
             const localUsers = getAuthUsers();
             const mergedMap = new Map();
             localUsers.forEach(u => {
-                if (u && u.id) mergedMap.set(u.id, { ...u });
+                if (u && u.id && u.status !== 'rejected') mergedMap.set(u.id, { ...u });
             });
 
             const ingestRemoteUser = (rawCloudU) => {
                 if (!rawCloudU || !rawCloudU.id) return;
                 if (rawCloudU.id === 'usr_1792524620913') return;
+                if (rawCloudU.status === 'rejected') {
+                    mergedMap.delete(rawCloudU.id);
+                    return;
+                }
                 const u = { ...rawCloudU };
                 delete u.password;
                 delete u.passwordHash;
@@ -575,6 +579,9 @@
         const { isFirebaseReady, IS_LOCAL_DEV } = getFbHandles();
         if (isFirebaseReady && !IS_LOCAL_DEV) {
             try { await syncAllUsersForAdmin({ minGapMs: 60000 }); } catch {}
+            if (!getAdminEmailJsConfig()) {
+                try { await syncAdminEmailJsConfigFromCloud(); } catch {}
+            }
         }
         const adminModalEl = document.getElementById('adminModal');
         if (adminModalEl) {
@@ -1106,7 +1113,7 @@
                                 fbDb.collection('usernames').doc(uname).set({
                                     authUid: cred.user.uid,
                                     appUid: assignedId,
-                                    authEmail: fbEmailForNew,
+                                    authEmail: typeof encodeUsernameAuthEmail === 'function' ? encodeUsernameAuthEmail(fbEmailForNew) : fbEmailForNew,
                                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                                 }, { merge: true }).catch(() => {})
                             ]);
@@ -1236,7 +1243,17 @@
             if (!IS_LOCAL_DEV && isFirebaseReady && fbDb && fbAuth && fbAuth.currentUser) {
                 const authUid = await resolveAuthUidForUser(target, fbDb);
                 if (authUid) {
-                    try { await fbDb.collection('user_profiles').doc(authUid).delete(); } catch {}
+                    if (typeof buildUserProfileDocPayload === 'function') {
+                        try {
+                            const rejectedPayload = buildUserProfileDocPayload(target, authUid, {
+                                status: 'rejected',
+                                updatedAt: Date.now()
+                            });
+                            await fbDb.collection('user_profiles').doc(authUid).set(rejectedPayload, { merge: true });
+                        } catch {}
+                    } else {
+                        try { await fbDb.collection('user_profiles').doc(authUid).delete(); } catch {}
+                    }
                     try { await fbDb.collection('user_roles').doc(authUid).delete(); } catch {}
                 }
                 const unameKey = typeof toUsernameDocId === 'function' ? toUsernameDocId(target.username) : '';
@@ -1351,7 +1368,10 @@
 
         // Otomatik EmailJS yapılandırılmışsa arka planda anında gönder
         if (payload.to) {
-            const cfg = getAdminEmailJsConfig();
+            let cfg = getAdminEmailJsConfig();
+            if (!(cfg && cfg.serviceId && cfg.templateId && cfg.publicKey)) {
+                try { cfg = await syncAdminEmailJsConfigFromCloud(); } catch {}
+            }
             if (cfg && cfg.serviceId && cfg.templateId && cfg.publicKey) {
                 if (autoStatusEl) {
                     autoStatusEl.style.display = 'block';
@@ -1450,6 +1470,31 @@
         if (kEl) kEl.value = cfg.publicKey || '';
     }
 
+    async function syncAdminEmailJsConfigFromCloud() {
+        if (!isAuthorizedForAdminPortal()) return null;
+        const { fbDb, fbAuth, isFirebaseReady, IS_LOCAL_DEV } = getFbHandles();
+        if (IS_LOCAL_DEV || !isFirebaseReady || !fbDb || !fbAuth || !fbAuth.currentUser) {
+            return getAdminEmailJsConfig();
+        }
+        try {
+            const snap = await fbDb.collection('app_system').doc('email_config').get();
+            if (snap && snap.exists) {
+                const data = snap.data() || {};
+                const cfg = {
+                    serviceId: String(data.serviceId || '').trim(),
+                    templateId: String(data.templateId || '').trim(),
+                    publicKey: String(data.publicKey || '').trim()
+                };
+                if (cfg.serviceId || cfg.templateId || cfg.publicKey) {
+                    localStorage.setItem('celik_kodu_emailjs_config', JSON.stringify(cfg));
+                    loadAdminEmailJsConfigUI();
+                    return cfg;
+                }
+            }
+        } catch {}
+        return getAdminEmailJsConfig();
+    }
+
     function saveAdminEmailJsConfig() {
         if (!isAuthorizedForAdminPortal()) return;
         const sEl = document.getElementById('emailJsServiceId');
@@ -1461,7 +1506,16 @@
             publicKey: (kEl ? kEl.value : '').trim()
         };
         localStorage.setItem('celik_kodu_emailjs_config', JSON.stringify(cfg));
-        alert("Otomatik e-posta (EmailJS) ayarları yerel olarak kaydedildi.");
+        const { fbDb, fbAuth, isFirebaseReady, IS_LOCAL_DEV } = getFbHandles();
+        if (!IS_LOCAL_DEV && isFirebaseReady && fbDb && fbAuth && fbAuth.currentUser) {
+            fbDb.collection('app_system').doc('email_config').set({
+                serviceId: cfg.serviceId,
+                templateId: cfg.templateId,
+                publicKey: cfg.publicKey,
+                updatedAt: Date.now()
+            }, { merge: true }).catch(() => {});
+        }
+        alert("Otomatik e-posta (EmailJS) ayarları kaydedildi.");
     }
 
     function renderAdminAthleteStatuses() {
@@ -1920,7 +1974,17 @@
             if (!IS_LOCAL_DEV && isFirebaseReady && fbDb && fbAuth && fbAuth.currentUser) {
                 const authUid = await resolveAuthUidForUser(target, fbDb);
                 if (authUid) {
-                    try { await fbDb.collection('user_profiles').doc(authUid).delete(); } catch {}
+                    if (typeof buildUserProfileDocPayload === 'function') {
+                        try {
+                            const rejectedPayload = buildUserProfileDocPayload(target, authUid, {
+                                status: 'rejected',
+                                updatedAt: Date.now()
+                            });
+                            await fbDb.collection('user_profiles').doc(authUid).set(rejectedPayload, { merge: true });
+                        } catch {}
+                    } else {
+                        try { await fbDb.collection('user_profiles').doc(authUid).delete(); } catch {}
+                    }
                     try { await fbDb.collection('user_roles').doc(authUid).delete(); } catch {}
                 }
                 const unameKey = typeof toUsernameDocId === 'function' ? toUsernameDocId(target.username) : '';

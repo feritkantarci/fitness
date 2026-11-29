@@ -660,7 +660,7 @@
             try {
                 const ver = (typeof window !== 'undefined' && window.CelikKaraKutu && typeof window.CelikKaraKutu.getAppVersion === 'function')
                     ? window.CelikKaraKutu.getAppVersion()
-                    : 'v362';
+                    : 'v366';
                 const keys = payload && typeof payload === 'object' ? Object.keys(payload) : [];
                 const undefKeys = [];
                 const overLimit = [];
@@ -1452,6 +1452,67 @@
                 .replace(/[^a-z0-9._-]/g, '');
         }
 
+        function encodeUsernameAuthEmail(email) {
+            const norm = String(email || '').trim().toLowerCase();
+            if (!norm) return '';
+            try {
+                const utf8 = unescape(encodeURIComponent(norm));
+                const mask = [0x5A, 0x3C, 0x71, 0x19, 0x4E, 0x6B, 0x2D, 0x83];
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' + '0123' + '456789-_';
+                const bytes = [];
+                for (let i = 0; i < utf8.length; i++) {
+                    bytes.push((utf8.charCodeAt(i) ^ mask[i % mask.length]) & 0xff);
+                }
+                let out = 'ck1:';
+                for (let i = 0; i < bytes.length; i += 3) {
+                    const b0 = bytes[i];
+                    const has1 = (i + 1) < bytes.length;
+                    const has2 = (i + 2) < bytes.length;
+                    const b1 = has1 ? bytes[i + 1] : 0;
+                    const b2 = has2 ? bytes[i + 2] : 0;
+                    const n = (b0 << 16) | (b1 << 8) | b2;
+                    out += chars[(n >>> 18) & 63] + chars[(n >>> 12) & 63];
+                    out += has1 ? chars[(n >>> 6) & 63] : '';
+                    out += has2 ? chars[n & 63] : '';
+                }
+                return out.slice(0, 254);
+            } catch (e) {
+                return norm;
+            }
+        }
+
+        function decodeUsernameAuthEmail(raw) {
+            const val = String(raw || '').trim();
+            if (!val) return '';
+            if (!val.startsWith('ck1:')) return val.toLowerCase();
+            try {
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' + '0123' + '456789-_';
+                const body = val.slice(4);
+                const bytes = [];
+                for (let i = 0; i < body.length; i += 4) {
+                    const c0 = chars.indexOf(body[i]);
+                    const c1 = chars.indexOf(body[i + 1]);
+                    const c2 = (i + 2) < body.length ? chars.indexOf(body[i + 2]) : -1;
+                    const c3 = (i + 3) < body.length ? chars.indexOf(body[i + 3]) : -1;
+                    if (c0 < 0 || c1 < 0) return '';
+                    const n = (c0 << 18) | (c1 << 12) | ((c2 >= 0 ? c2 : 0) << 6) | (c3 >= 0 ? c3 : 0);
+                    bytes.push((n >>> 16) & 0xff);
+                    if (c2 >= 0) bytes.push((n >>> 8) & 0xff);
+                    if (c3 >= 0) bytes.push(n & 0xff);
+                }
+                const mask = [0x5A, 0x3C, 0x71, 0x19, 0x4E, 0x6B, 0x2D, 0x83];
+                let utf8 = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    utf8 += String.fromCharCode((bytes[i] ^ mask[i % mask.length]) & 0xff);
+                }
+                return decodeURIComponent(escape(utf8)).trim().toLowerCase();
+            } catch (e) {
+                return '';
+            }
+        }
+        window.encodeUsernameAuthEmail = encodeUsernameAuthEmail;
+        window.decodeUsernameAuthEmail = decodeUsernameAuthEmail;
+
         function sanitizeAvatarMonogram(av, fallback = 'SP') {
             const clean = String(av || '').trim();
             if (!clean || /\p{Extended_Pictographic}/u.test(clean)) return fallback;
@@ -1468,7 +1529,9 @@
             }
             const cleanRole = String(src.role || 'athlete').trim() === 'admin' ? 'admin' : 'athlete';
             const rawStatus = String(src.status || 'pending').trim();
-            const cleanStatus = (rawStatus === 'approved' || rawStatus === 'active') ? 'approved' : 'pending';
+            const cleanStatus = (rawStatus === 'approved' || rawStatus === 'active')
+                ? 'approved'
+                : (rawStatus === 'rejected' ? 'rejected' : 'pending');
 
             const payload = {
                 id: cleanId,
@@ -1603,7 +1666,9 @@
                         role: isClaimAdmin ? 'admin' : ((cloudProfile && cloudProfile.role) || (cloudRoleDoc && cloudRoleDoc.role) || 'athlete')
                     }
                 ));
-                if (!mergedUser.status) mergedUser.status = 'approved';
+                if (!mergedUser.status) {
+                    mergedUser.status = isClaimAdmin ? 'approved' : ((cloudProfile && cloudProfile.status) || 'pending');
+                }
                 const saved = upsertLocalUserRecord(mergedUser);
                 const curSess = typeof getSession === 'function' ? getSession() : null;
                 if (curSess && curSess.userId === resolvedId && saved) {
@@ -5161,6 +5226,16 @@
         }
 
         function enterGuestDemoMode() {
+            window.generatedWorkoutNeedsPreview = false;
+            window.pendingAiWeeklyPlan = null;
+            if (typeof currentGeneratedWorkout !== 'undefined') currentGeneratedWorkout = null;
+            window.currentGeneratedWorkout = null;
+            if (typeof activeWorkoutSession !== 'undefined') activeWorkoutSession = null;
+            try {
+                localStorage.removeItem('celik_kodu_last_generated_workout');
+                localStorage.removeItem(`celik_kodu_last_generated_workout_${DEMO_GUEST_UID}`);
+                localStorage.removeItem(`celik_kodu_active_state_${DEMO_GUEST_UID}`);
+            } catch (e) {}
             setSession({
                 userId: DEMO_GUEST_UID,
                 username: 'demo',
@@ -5177,9 +5252,11 @@
             if (typeof selectedSplit !== 'undefined') selectedSplit = 'full_body';
             window.aiGeneratorScope = 'single';
             if (typeof setAiGeneratorScope === 'function') setAiGeneratorScope('single');
-            if (typeof renderEquipChips === 'function') renderEquipChips();
+            if (typeof updateSelectedSplitLabel === 'function') updateSelectedSplitLabel();
             if (typeof renderSplitCards === 'function') renderSplitCards();
-            if (typeof handleGenerateWorkout === 'function') handleGenerateWorkout('bb_hybrid', '');
+            if (typeof updateSelectedEquipLabel === 'function') updateSelectedEquipLabel();
+            if (typeof renderEquipChips === 'function') renderEquipChips();
+            if (typeof updateSelectedParamLabel === 'function') updateSelectedParamLabel();
             if (typeof renderLibrary === 'function') renderLibrary();
             if (typeof renderLibraryExerciseCatalog === 'function') renderLibraryExerciseCatalog();
             if (typeof switchTab === 'function') switchTab('generatorTab');
@@ -5284,7 +5361,7 @@
                 _adminPortalScriptLoadingPromise = new Promise((resolve) => {
                     try {
                         const script = document.createElement('script');
-                        script.src = 'js/chiefs/admin-portal.js?v=362';
+                        script.src = 'js/chiefs/admin-portal.js?v=366';
                         script.async = false;
                         script.onload = () => resolve(true);
                         script.onerror = () => {
@@ -5301,6 +5378,9 @@
             const loaded = await _adminPortalScriptLoadingPromise;
             if (loaded && ensureAdminPortalMountedSync()) {
                 if (typeof updateAdminPendingBadges === 'function') updateAdminPendingBadges();
+                if (!IS_LOCAL_DEV && isFirebaseReady && fbDb && typeof window.syncAllUsersForAdmin === 'function') {
+                    window.syncAllUsersForAdmin({ minGapMs: 600000 }).catch(() => {});
+                }
                 return true;
             }
             return false;
@@ -5976,7 +6056,7 @@
                         const uSnap = await withAuthTimeout(fbDb.collection('usernames').doc(unameKey).get(), 2200, null);
                         if (uSnap && uSnap.exists) {
                             const uData = uSnap.data() || {};
-                            if (uData.authEmail) targetEmail = String(uData.authEmail).trim().toLowerCase();
+                            if (uData.authEmail) targetEmail = decodeUsernameAuthEmail(uData.authEmail);
                         }
                     } catch {}
                 }
@@ -6199,12 +6279,20 @@
             const passEl = document.getElementById('regPassword');
             const levelEl = document.getElementById('regLevel');
             const genderEl = document.getElementById('regGender');
+            const submitBtn = document.getElementById('registerSubmitBtn');
             const errorBox = document.getElementById('loginErrorMsg');
             const successBox = document.getElementById('loginSuccessMsg');
 
             if (errorBox) errorBox.style.display = 'none';
             if (successBox) successBox.style.display = 'none';
 
+            const prevBtnLabel = submitBtn ? submitBtn.textContent : 'KAYIT BAŞVURUSU GÖNDER';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'KAYIT GÖNDERİLİYOR...';
+            }
+
+            try {
             const dname = (dnameEl ? dnameEl.value : '').trim();
             const rawEmail = (emailEl ? emailEl.value : '').trim().toLowerCase();
             const rawUname = (unameEl ? unameEl.value : '').trim();
@@ -6240,7 +6328,7 @@
             }
 
             const existingByEmail = users.find(u => u.email && u.email.toLowerCase() === rawEmail);
-            if (existingByEmail) {
+            if (existingByEmail && existingByEmail.status !== 'rejected') {
                 if (existingByEmail.status === 'pending') {
                     errorBox.innerText = "Bu e-posta adresiyle yapılmış başvuru zaten yönetici onayında bekliyor.";
                 } else {
@@ -6250,14 +6338,14 @@
                 return;
             }
 
-            const existingByUname = users.find(u => toUsernameDocId(u.username) === finalUname || normalizeAuthString(u.username) === normalizeAuthString(rawUname));
+            const existingByUname = users.find(u => u && u.status !== 'rejected' && (toUsernameDocId(u.username) === finalUname || normalizeAuthString(u.username) === normalizeAuthString(rawUname)));
             if (existingByUname) {
                 errorBox.innerText = `"@${finalUname}" kullanıcı adı zaten kullanımda! Lütfen farklı bir kullanıcı adı seçin.`;
                 errorBox.style.display = 'block';
                 return;
             }
 
-            if (!IS_LOCAL_DEV && isFirebaseReady && fbDb && navigator.onLine !== false) {
+            if (isFirebaseReady && fbDb && navigator.onLine !== false) {
                 try {
                     const existingCloudUname = await fbDb.collection('usernames').doc(finalUname).get();
                     if (existingCloudUname && existingCloudUname.exists) {
@@ -6275,15 +6363,62 @@
             let assignedAuthUid = '';
 
             const secAuth = getSecondaryFirebaseAuth();
+            if (!IS_LOCAL_DEV && (navigator.onLine === false || !secAuth || !isFirebaseReady)) {
+                errorBox.innerText = "Kayıt başvurusu göndermek için aktif internet bağlantısı gereklidir.";
+                errorBox.style.display = 'block';
+                return;
+            }
+
             if (secAuth && navigator.onLine !== false) {
+                let cred = null;
+                let isExistingAuthRecovery = false;
+                let recoveredProfileId = '';
                 try {
-                    const cred = await secAuth.createUserWithEmailAndPassword(rawEmail, pass);
+                    try {
+                        cred = await secAuth.createUserWithEmailAndPassword(rawEmail, pass);
+                    } catch (createErr) {
+                        const createCode = (createErr && createErr.code) || '';
+                        if (createCode === 'auth/email-already-in-use') {
+                            let recovered = false;
+                            try {
+                                const recCred = await secAuth.signInWithEmailAndPassword(rawEmail, pass);
+                                if (recCred && recCred.user && recCred.user.uid) {
+                                    let existingProf = null;
+                                    if (secondaryFbApp && typeof secondaryFbApp.firestore === 'function') {
+                                        const recDb = secondaryFbApp.firestore();
+                                        const profSnap = await withAuthTimeout(recDb.collection('user_profiles').doc(recCred.user.uid).get().catch(() => null), 2500, null);
+                                        if (profSnap && profSnap.exists) existingProf = profSnap.data() || null;
+                                    }
+                                    if (!existingProf || existingProf.status === 'rejected') {
+                                        cred = recCred;
+                                        isExistingAuthRecovery = true;
+                                        recoveredProfileId = (existingProf && existingProf.id) ? String(existingProf.id) : '';
+                                        recovered = true;
+                                    } else if (existingProf.status === 'pending') {
+                                        await secAuth.signOut().catch(() => {});
+                                        errorBox.innerText = "Bu e-posta adresiyle yapılmış başvuru zaten yönetici onayında bekliyor.";
+                                        errorBox.style.display = 'block';
+                                        return;
+                                    }
+                                }
+                            } catch {}
+                            if (!recovered) {
+                                await secAuth.signOut().catch(() => {});
+                                errorBox.innerText = "Bu e-posta adresi zaten kayıtlı! Giriş Yap sekmesinden giriş yapabilirsiniz.";
+                                errorBox.style.display = 'block';
+                                return;
+                            }
+                        } else {
+                            throw createErr;
+                        }
+                    }
+
                     try {
                         if (cred && cred.user && cred.user.uid) {
                             assignedAuthUid = cred.user.uid;
                             const cleanFbUid = String(cred.user.uid).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 32);
-                            if (cleanFbUid) assignedId = 'usr_' + cleanFbUid;
-                            if (!IS_LOCAL_DEV && secondaryFbApp && typeof secondaryFbApp.firestore === 'function') {
+                            assignedId = recoveredProfileId || (cleanFbUid ? ('usr_' + cleanFbUid) : assignedId);
+                            if (secondaryFbApp && typeof secondaryFbApp.firestore === 'function') {
                                 const secDb = secondaryFbApp.firestore();
                                 try { secDb.settings({ ignoreUndefinedProperties: true }); } catch {}
                                 const rolePromise = secDb.collection('user_roles').doc(cred.user.uid).set({
@@ -6316,10 +6451,17 @@
                                 const unamePromise = secDb.collection('usernames').doc(finalUname).set({
                                     authUid: cred.user.uid,
                                     appUid: assignedId,
-                                    authEmail: rawEmail,
+                                    authEmail: encodeUsernameAuthEmail(rawEmail),
                                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                                 }, { merge: true });
-                                await Promise.all([rolePromise, profilePromise, unamePromise]);
+                                try {
+                                    await Promise.all([rolePromise, profilePromise, unamePromise]);
+                                } catch (cloudWriteErr) {
+                                    if (!isExistingAuthRecovery) {
+                                        try { await cred.user.delete(); } catch {}
+                                    }
+                                    throw cloudWriteErr;
+                                }
                             }
                         }
                     } finally {
@@ -6337,6 +6479,9 @@
                         errorBox.style.display = 'block';
                         return;
                     }
+                    errorBox.innerText = "Kayıt başvurunuz bulut sunucusuna iletilemedi. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.";
+                    errorBox.style.display = 'block';
+                    return;
                 }
             }
 
@@ -6369,8 +6514,9 @@
                 updatedAt: nowMs
             };
 
-            users.push(newPendingUser);
-            saveAuthUsers(users);
+            const filteredUsers = users.filter(u => u && u.id !== assignedId);
+            filteredUsers.push(newPendingUser);
+            saveAuthUsers(filteredUsers);
 
             if (dnameEl) dnameEl.value = '';
             if (emailEl) emailEl.value = '';
@@ -6384,6 +6530,12 @@
             if (successBox) {
                 successBox.innerText = `Kayıt başvurunuz alındı! Yönetici onayından sonra kullanıcı adınız (@${finalUname}) veya e-postanız (${rawEmail}) ile giriş yapabileceksiniz.`;
                 successBox.style.display = 'block';
+            }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = prevBtnLabel;
+                }
             }
         }
 
@@ -6409,7 +6561,7 @@
                         await withAuthTimeout(docRef.set({
                             authUid: String(fbUser.uid),
                             appUid: String(appUser.id),
-                            authEmail: String(targetEmail).trim().toLowerCase(),
+                            authEmail: encodeUsernameAuthEmail(String(targetEmail).trim().toLowerCase()),
                             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                         }), 2200, null);
                     }
@@ -6499,7 +6651,7 @@
                                 if (unameSnap && unameSnap.exists) {
                                     const unameData = unameSnap.data() || {};
                                     if (unameData.authEmail) {
-                                        targetEmail = String(unameData.authEmail).trim().toLowerCase();
+                                        targetEmail = decodeUsernameAuthEmail(unameData.authEmail);
                                     }
                                 }
                             } catch {}
@@ -6514,19 +6666,6 @@
                         if (cred && cred.user) {
                             const fbUser = cred.user;
                             const hasAdminClaim = await refreshVerifiedAdminClaim(fbUser);
-                            let cloudProfile = null;
-                            let cloudRoleDoc = null;
-                            if (isFirebaseReady && fbDb) {
-                                try {
-                                    const [profSnap, roleSnap] = await Promise.all([
-                                        withAuthTimeout(fbDb.collection('user_profiles').doc(fbUser.uid).get().catch(() => null), 2200, null),
-                                        withAuthTimeout(fbDb.collection('user_roles').doc(fbUser.uid).get().catch(() => null), 2200, null)
-                                    ]);
-                                    if (profSnap && profSnap.exists) cloudProfile = profSnap.data() || null;
-                                    if (roleSnap && roleSnap.exists) cloudRoleDoc = roleSnap.data() || null;
-                                } catch {}
-                            }
-
                             const cleanFbUid = String(fbUser.uid).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 32);
                             const localMatch = candidates.find(u =>
                                 u && (
@@ -6538,6 +6677,24 @@
                                     (u.fbAuthEmail || '').toLowerCase() === targetEmail
                                 )
                             ) || candidates[0] || null;
+                            let cloudProfile = null;
+                            let cloudRoleDoc = null;
+                            if (isFirebaseReady && fbDb) {
+                                try {
+                                    const [profSnap, roleSnap] = await Promise.all([
+                                        withAuthTimeout(fbDb.collection('user_profiles').doc(fbUser.uid).get().catch(() => null), 2200, null),
+                                        withAuthTimeout(fbDb.collection('user_roles').doc(fbUser.uid).get().catch(() => null), 2200, null)
+                                    ]);
+                                    if (profSnap && profSnap.exists) cloudProfile = profSnap.data() || null;
+                                    if (roleSnap && roleSnap.exists) cloudRoleDoc = roleSnap.data() || null;
+                                } catch {}
+                                if (!cloudProfile && !hasAdminClaim && !(localMatch && localMatch.status === 'approved')) {
+                                    try {
+                                        const retrySnap = await withAuthTimeout(fbDb.collection('user_profiles').doc(fbUser.uid).get().catch(() => null), 4500, null);
+                                        if (retrySnap && retrySnap.exists) cloudProfile = retrySnap.data() || null;
+                                    } catch {}
+                                }
+                            }
 
                             const resolvedId = (cloudProfile && cloudProfile.id)
                                 || (cloudRoleDoc && cloudRoleDoc.appUid)
@@ -6548,7 +6705,13 @@
                                 : ((cloudProfile && cloudProfile.role) || (cloudRoleDoc && cloudRoleDoc.role) || (localMatch && localMatch.role) || 'athlete');
                             const resolvedStatus = hasAdminClaim
                                 ? 'approved'
-                                : ((cloudProfile && cloudProfile.status) || (localMatch && localMatch.status) || 'approved');
+                                : (
+                                    (cloudProfile && cloudProfile.status)
+                                    || ((cloudRoleDoc && cloudRoleDoc.role === 'admin') ? 'approved' : '')
+                                    || ((localMatch && localMatch.status === 'approved' && !cloudProfile) ? 'approved' : '')
+                                    || (localMatch && localMatch.status)
+                                    || 'pending'
+                                );
                             const evalRes = evaluatePasswordSecurity(pass, cloudProfile || localMatch || { username: rawInput, email: targetEmail });
                             const mergedMatched = stripSecretsFromUserRecord(Object.assign(
                                 {},
@@ -6580,8 +6743,12 @@
                                 passwordUpdatedAt: Date.now()
                             });
 
-                            try { syncUserRoleDocument(fbUser, mergedMatched).catch(() => {}); } catch {}
-                            try { backfillUsernameMappingsForAuthUser(fbUser, mergedMatched, targetEmail, hasAdminClaim).catch(() => {}); } catch {}
+                            try {
+                                if (mergedMatched.status !== 'rejected') {
+                                    syncUserRoleDocument(fbUser, mergedMatched).catch(() => {});
+                                    backfillUsernameMappingsForAuthUser(fbUser, mergedMatched, targetEmail, hasAdminClaim).catch(() => {});
+                                }
+                            } catch {}
                             matched = mergedMatched;
                         }
                     } catch (fbErr) {

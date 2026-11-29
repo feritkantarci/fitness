@@ -52,7 +52,7 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
             } else if ('serviceWorker' in navigator && navigator.serviceWorker) {
                 window.addEventListener('load', () => {
                     try {
-                        navigator.serviceWorker.register('./sw.js?v=365')
+                        navigator.serviceWorker.register('./sw.js?v=366')
                             .then(reg => {
                                 if (reg.update) reg.update().catch(() => {});
                                 document.addEventListener('visibilitychange', () => {
@@ -105,11 +105,17 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                 updateSelectedEquipLabel();
                 updateSelectedParamLabel();
                 refreshTopFitnessCardioScoreBars();
-                const hasRestored = restoreActiveWorkoutStateFromStorage();
-                if (hasRestored) {
-                    switchTab('activeWorkoutTab');
+                const isDemoSession = typeof isDemoGuestSession === 'function' && isDemoGuestSession(session);
+                if (isDemoSession) {
+                    window.generatedWorkoutNeedsPreview = false;
+                    if (typeof switchTab === 'function') switchTab('generatorTab');
                 } else {
-                    renderActiveWorkout();
+                    const hasRestored = restoreActiveWorkoutStateFromStorage();
+                    if (hasRestored) {
+                        switchTab('activeWorkoutTab');
+                    } else {
+                        renderActiveWorkout();
+                    }
                 }
             }
         });

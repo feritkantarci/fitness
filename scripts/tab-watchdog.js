@@ -228,11 +228,23 @@ function createAppVmSandbox(moduleSources, dbText) {
     logRpe: 'RPE 8 (İdeal)',
     logLocationType: 'salon'
   };
-  const makeEl = (tag = 'div', id = '') => ({
+  const makeEl = (tag = 'div', id = '') => {
+    const classes = new Set();
+    return {
     id,
     tagName: String(tag).toUpperCase(),
     style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    classList: {
+      add(...cls) { cls.forEach(c => { if (c) classes.add(c); }); },
+      remove(...cls) { cls.forEach(c => classes.delete(c)); },
+      toggle(c, force) {
+        if (force === true) { classes.add(c); return true; }
+        if (force === false) { classes.delete(c); return false; }
+        if (classes.has(c)) { classes.delete(c); return false; }
+        classes.add(c); return true;
+      },
+      contains: (c) => classes.has(c)
+    },
     innerHTML: '',
     innerText: '',
     textContent: '',
@@ -263,7 +275,8 @@ function createAppVmSandbox(moduleSources, dbText) {
     focus() {},
     click() {},
     getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 })
-  });
+    };
+  };
   const getEl = (id) => {
     const k = String(id || '');
     if (!elCache.has(k)) elCache.set(k, makeEl('div', k));
@@ -3951,13 +3964,18 @@ function runAcademicMathSuite(moduleSources, dbText) {
 
         const isOwnerMatch = rulesCode.match(/function isOwner\(uid\)\s*\{([\s\S]*?)\n\s*\}/);
         const userRolesMatch = rulesCode.match(/match \/user_roles\/\{authUid\}\s*\{([\s\S]*?)\n\s*\n\s*\/\/ Kullanıcı Profilleri/);
+        const userProfilesMatch = rulesCode.match(/match \/user_profiles\/\{authUid\}\s*\{([\s\S]*?)\n\s*\}/);
         const emailVerifiedSyntheticOk = Boolean(
           isOwnerMatch &&
+          isOwnerMatch[1].includes("isApprovedAuthUser()") &&
           isOwnerMatch[1].includes("request.auth.token.email_verified == true") &&
           isOwnerMatch[1].includes("@auth.celikkodu.app") &&
+          rulesCode.includes("function isApprovedAuthUser()") &&
           userRolesMatch &&
           userRolesMatch[1].includes("request.auth.token.email_verified == true") &&
-          userRolesMatch[1].includes("@auth.celikkodu.app")
+          userRolesMatch[1].includes("@auth.celikkodu.app") &&
+          userProfilesMatch &&
+          userProfilesMatch[1].includes("resource.data.status == 'rejected' && request.resource.data.status == 'pending'")
         );
 
         const bugReportsMatch = rulesCode.match(/match \/exercise_bug_reports\/\{docId\}\s*\{([\s\S]*?)\n\s*\}/);
@@ -3988,20 +4006,49 @@ function runAcademicMathSuite(moduleSources, dbText) {
           localStorage.removeItem('celik_kodu_active_user_id');
           currentSession = null;
           currentGeneratedWorkout = null;
+          window.generatedWorkoutNeedsPreview = true;
           const usersBefore = initAuthDatabase();
           enterGuestDemoMode();
           const sess = getSession();
           const activeUser = getActiveUser();
+          const startsAtGenerator = Boolean(
+            currentGeneratedWorkout === null &&
+            window.generatedWorkoutNeedsPreview === false &&
+            document.getElementById('generatorTab').classList.contains('active') &&
+            document.getElementById('aiHybridHeroBanner').style.display !== 'none' &&
+            document.getElementById('generatedWorkoutOutput').innerHTML === ''
+          );
+          handleGenerateWorkout('bb_hybrid', '');
           const genExercises = (currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises)) ? currentGeneratedWorkout.exercises.length : 0;
+          const maskedEmail = encodeUsernameAuthEmail('Sporcu.Test@Example.com');
+          const unmaskedEmail = decodeUsernameAuthEmail(maskedEmail);
+          const legacyPlainEmail = decodeUsernameAuthEmail('legacy@example.com');
+          const rejectedDoc = buildUserProfileDocPayload({ id: 'usr_rej1', username: 'rej1', status: 'rejected' }, 'auth_rej1');
           return {
             emptyAuthUsersOk: Array.isArray(usersBefore) && usersBefore.length === 0,
             isDemoGuest: Boolean(sess && sess.isDemoGuest === true && sess.userId === DEMO_GUEST_UID),
             isMisafirSporcu: Boolean(activeUser && activeUser.name === 'Misafir Sporcu'),
+            startsAtGenerator,
             hasGenExercises: genExercises > 0,
             mainShown: document.getElementById('mainAppWrapper').style.display === 'block',
-            notAdmin: !isVerifiedAdminSession()
+            notAdmin: !isVerifiedAdminSession(),
+            usernameEmailMaskedOk: maskedEmail.startsWith('ck1:') && !maskedEmail.includes('@') && unmaskedEmail === 'sporcu.test@example.com' && legacyPlainEmail === 'legacy@example.com',
+            rejectedPayloadOk: rejectedDoc && rejectedDoc.status === 'rejected'
           };
         })()`, localCtx);
+
+        const profileChiefSrc = fs.readFileSync(path.join(ROOT, 'js', 'chiefs', 'profile-chief.js'), 'utf8');
+        const adminPortalSrc = fs.readFileSync(path.join(ROOT, 'js', 'chiefs', 'admin-portal.js'), 'utf8');
+        const resolvedStatusIdx = profileChiefSrc.indexOf('const resolvedStatus = hasAdminClaim');
+        const evalResIdx = resolvedStatusIdx >= 0 ? profileChiefSrc.indexOf('const evalRes = evaluatePasswordSecurity', resolvedStatusIdx) : -1;
+        const registrationSecurityOk = Boolean(
+          resolvedStatusIdx >= 0 &&
+          evalResIdx > resolvedStatusIdx &&
+          /\|\|\s*'pending'/.test(profileChiefSrc.slice(resolvedStatusIdx, evalResIdx)) &&
+          profileChiefSrc.includes('errorBox.innerText = "Kayıt başvurunuz bulut sunucusuna iletilemedi.') &&
+          adminPortalSrc.includes("app_system').doc('email_config')") &&
+          adminPortalSrc.includes("status: 'rejected'")
+        );
 
         const demoModeOk = Object.values(demoRes).every(Boolean);
         const ok = forbiddenHits.length === 0 &&
@@ -4013,7 +4060,8 @@ function runAcademicMathSuite(moduleSources, dbText) {
           bugReportsReadRestricted &&
           swOk &&
           loginContrastOk &&
-          demoModeOk;
+          demoModeOk &&
+          registrationSecurityOk;
 
         return {
           ok,
@@ -4028,7 +4076,8 @@ function runAcademicMathSuite(moduleSources, dbText) {
             bugReportsReadRestricted,
             swOk,
             loginContrastOk,
-            demoRes
+            demoRes,
+            registrationSecurityOk
           })
         };
       }
