@@ -1907,7 +1907,7 @@
   {
     "category": "core",
     "cue": "Gözlerini tavandaki güllenden ayırma! Sırtüstünden ayağa kalkana kadar her eklem adımını sırayla kitle.",
-    "diagram": "assets/diagrams/seq_windmill.svg",
+    "diagram": "assets/exercises/kb_turkish_getup.gif",
     "equipment": "kettlebell",
     "id": "kb_turkish_getup",
     "isComplex": true,
@@ -1917,18 +1917,23 @@
     "positions": [
       {
         "badge": "setup",
-        "desc": "Sırtüstü uzan. Sağ eldeki kettlebell tavana kilitli, sağ diz bükülü, sol kol 45° yerde.",
-        "phase": "1. Yerde Kilitlenme"
+        "desc": "Yan yatıp ağırlığı iki elle göğse al, sırtüstü dönüp tavana bas; aynı taraf diz bükülü, boş kol ve bacak 45° açık.",
+        "phase": "1. Güvenli Alış & Kilit"
       },
       {
         "badge": "action",
-        "desc": "Gözler ağırlıkta; sol dirseğe sonra sol ele yüksel. Kalçayı kaldırıp sol bacağı arkaya alarak diz çök.",
+        "desc": "Gözler ağırlıkta kalırken sırasıyla boş dirseğe ve avuç içine yüksel, kalçayı yerden kaldır.",
         "phase": "2. Dirsek ➔ El ➔ Köprü"
       },
       {
+        "badge": "action",
+        "desc": "Düz bacağı kalça altından geriye çekip diz çök, gövdeyi dikleştirip ayağa kalk.",
+        "phase": "3. Diz Geçişi & Ayağa Kalkış"
+      },
+      {
         "badge": "finish",
-        "desc": "Gövdeyi dikleştirip ayağa kalk. Baş üstü kilidi koruyarak aynı adımlarla yere geri yat.",
-        "phase": "3. Ayağa Kalkış & Geri Dönüş"
+        "desc": "Kol kilidini bozmadan geri adımla diz çök, elini yere koyup bacağı öne çıkar, sırtüstü inip ağırlığı göğüsten yana bırak.",
+        "phase": "4. Kontrollü Geri Yatış"
       }
     ],
     "primaryMuscles": [

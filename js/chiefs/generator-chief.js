@@ -467,7 +467,7 @@
             'kb_goblet_squat': { id: '2993', name: "Kettlebell Goblet Squat", clip: 'assets/opengym/clips/2993.mp4', still: 'assets/opengym/stills/2993.webp' },
             'kb_gorilla_row': { id: '0522', name: "Kettlebell Gorilla Row", clip: 'assets/opengym/clips/0522.mp4', still: 'assets/opengym/stills/0522.webp' },
             'kb_windmill': { id: '0554', name: "Kettlebell Windmill", clip: 'assets/opengym/clips/0554.mp4', still: 'assets/opengym/stills/0554.webp' },
-            'kb_turkish_getup': { id: 'kb_turkish_getup', name: "Kettlebell Turkish Get-Up", clip: 'assets/exercises/kb_turkish_getup.gif', still: 'assets/exercises/kb_turkish_getup.gif' },
+            'kb_turkish_getup': { id: 'kb_turkish_getup', name: "Kettlebell Turkish Get-Up", clip: 'assets/opengym/clips/kb_turkish_getup.mp4?v=3', still: 'assets/opengym/stills/kb_turkish_getup.webp?v=3' },
             'kb_halo': { id: '6077', name: "Kettlebell Halo", clip: 'assets/opengym/clips/6077.mp4', still: 'assets/opengym/stills/6077.webp' },
             'kb_thruster': { id: '0538', name: "Kettlebell Thruster", clip: 'assets/opengym/clips/0538.mp4', still: 'assets/opengym/stills/0538.webp' },
             'bb_bench_press': { id: '0025', name: "Barbell Bench Press", clip: 'assets/opengym/clips/0025.mp4', still: 'assets/opengym/stills/0025.webp' },
@@ -7816,7 +7816,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'bw_mountain_climber': guideLibrary.mountain_climber,
                 'bw_hanging_knee_raise': guideLibrary.hanging_knee_raise,
                 'kb_windmill': guideLibrary.windmill,
-                'kb_turkish_getup': { form: 'assets/exercises/kb_turkish_getup.gif', anatomi: null },
+                'kb_turkish_getup': { form: 'assets/exercises/kb_turkish_getup.gif?v=3', anatomi: null },
 
                 // Kompleks & Fonksiyonel Akışlar (Gerçek Animasyonlu Kılavuzlar)
                 'db_clean_squat_press': { form: 'assets/exercises/db_clean_squat_press.webp', anatomi: null },
