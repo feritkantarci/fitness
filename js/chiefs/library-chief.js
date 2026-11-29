@@ -1970,6 +1970,49 @@
                 </div>
             ` : '');
 
+            const inlineTimingEl = document.getElementById('exDetailInlineTimingBar');
+            if (inlineTimingEl) {
+                if (typeof getExerciseBiomechTimingProfile === 'function') {
+                    const tp = getExerciseBiomechTimingProfile(ex);
+                    if (tp && !tp.excludedFromDurationCalc) {
+                        inlineTimingEl.style.display = 'block';
+                        inlineTimingEl.innerHTML = `
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                                <span style="font-size:11px; font-weight:800; color:#DDD6FE;">Süre Hesabı Ayarı</span>
+                                <span id="exDetailTimingTotalBadge" style="font-size:11.5px; font-weight:800; color:#4ADE80;">1 Set: ${tp.oneSetTotalSec} sn</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; align-items:end;">
+                                <label style="display:flex; flex-direction:column; gap:2px; font-size:10px; color:#94A3B8; font-weight:700;">
+                                    <span>1 Yapış (sn)</span>
+                                    <input type="number" class="timing-modal-input" step="0.5" min="0.5" value="${tp.repSec}" ${tp.mode === 'time_sec' ? 'disabled' : ''} onchange="handleInlineTimingEdit(decodeURIComponent('${encodeURIComponent(ex.id)}'), 'repSec', this.value, 'exDetailTimingTotalBadge')">
+                                </label>
+                                <label style="display:flex; flex-direction:column; gap:2px; font-size:10px; color:#94A3B8; font-weight:700;">
+                                    <span>${tp.mode === 'time_sec' ? 'Süre (sn)' : 'Hedef Tekrar'}</span>
+                                    <input type="number" class="timing-modal-input" step="1" min="1" value="${tp.defaultReps}" onchange="handleInlineTimingEdit(decodeURIComponent('${encodeURIComponent(ex.id)}'), 'defaultReps', this.value, 'exDetailTimingTotalBadge')">
+                                </label>
+                                <label style="display:flex; flex-direction:column; gap:2px; font-size:10px; color:#94A3B8; font-weight:700;">
+                                    <span>Yön</span>
+                                    <select class="timing-modal-select" onchange="handleInlineTimingEdit(decodeURIComponent('${encodeURIComponent(ex.id)}'), 'sideMultiplier', this.value, 'exDetailTimingTotalBadge')">
+                                        <option value="1" ${tp.sideMultiplier === 1 ? 'selected' : ''}>×1</option>
+                                        <option value="1.5" ${tp.sideMultiplier === 1.5 ? 'selected' : ''}>×1.5</option>
+                                        <option value="2" ${tp.sideMultiplier === 2 ? 'selected' : ''}>×2</option>
+                                    </select>
+                                </label>
+                                <label style="display:flex; flex-direction:column; gap:2px; font-size:10px; color:#94A3B8; font-weight:700;">
+                                    <span>Hazırlık (sn)</span>
+                                    <input type="number" class="timing-modal-input" step="1" min="0" value="${tp.setupSec}" onchange="handleInlineTimingEdit(decodeURIComponent('${encodeURIComponent(ex.id)}'), 'setupSec', this.value, 'exDetailTimingTotalBadge')">
+                                </label>
+                            </div>
+                        `;
+                    } else {
+                        inlineTimingEl.style.display = 'none';
+                        inlineTimingEl.innerHTML = '';
+                    }
+                } else {
+                    inlineTimingEl.style.display = 'none';
+                }
+            }
+
             // Check if opened from exercisePickerModal
             const isPickerActive = document.getElementById('exercisePickerModal')?.classList.contains('active');
             const btnAdd = document.getElementById('btnExDetailAdd');

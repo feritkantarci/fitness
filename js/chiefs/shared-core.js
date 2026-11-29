@@ -4283,3 +4283,380 @@
         }
         window.recalculateWorkoutLogMetrics = recalculateWorkoutLogMetrics;
 
+        // ==================== BİYOMEKANİK EGZERSİZ SÜRE MOTORU (161 HAREKET) ====================
+        const EXERCISE_TIMING_OVERRIDES_STORAGE_KEY = 'celik_kodu_exercise_timing_overrides_v1';
+        const DURATION_EXCLUDED_CARDIO_IDS = new Set(['cond_indoor_row', 'cond_walking', 'cond_running']);
+
+        const EXERCISE_TIMING_GROUP_SPECS = [
+            { ids: ['kb_turkish_getup'], group: 'Çok Aşamalı Kalkış', mode: 'reps', repSec: 15, sideMultiplier: 2, defaultReps: 12, setupSec: 10 },
+            { ids: ['db_manmaker', 'bw_inchworm_to_pushup', 'db_renegade_pushup', 'db_bear_plank_pull_walkout'], group: '4 Fazlı Kompleks', mode: 'reps', repSec: 7.5, sideMultiplier: 1, defaultReps: 12, setupSec: 8 },
+            { ids: ['db_clean_squat_press'], group: '3 Fazlı Kompleks', mode: 'reps', repSec: 6.5, sideMultiplier: 1, defaultReps: 12, setupSec: 8 },
+            { ids: ['db_gorilla_row_to_clean', 'db_high_pull_cuban_rotation', 'db_pullover_to_halo', 'bear_crawl_pull_through'], group: '3 Fazlı Kompleks', mode: 'reps', repSec: 6.0, sideMultiplier: 1, defaultReps: 12, setupSec: 8 },
+            { ids: ['db_lunge_to_curl_press', 'db_step_back_lunge_to_knee_drive', 'db_seesaw_lunge', 'db_rotational_lunge_chop'], group: '3 Fazlı Tek Taraflı Kompleks', mode: 'reps', repSec: 5.5, sideMultiplier: 2, defaultReps: 12, setupSec: 8 },
+            { ids: ['bw_burpee'], group: '2 Fazlı Akış Kompleksi', mode: 'reps', repSec: 4.5, sideMultiplier: 1, defaultReps: 12, setupSec: 7 },
+            { ids: ['db_floor_press_to_bridge', 'db_rdl_to_high_pull', 'db_swing_to_goblet_squat', 'db_clean_and_press', 'db_plate_squat_halo'], group: '2 Fazlı Akış Kompleksi', mode: 'reps', repSec: 5.0, sideMultiplier: 1, defaultReps: 12, setupSec: 7 },
+            { ids: ['db_thruster', 'kb_thruster', 'bb_thruster', 'bb_landmine_squat_press'], group: 'Patlayıcı Hibrit İtiş', mode: 'reps', repSec: 4.2, sideMultiplier: 1, defaultReps: 12, setupSec: 10 },
+            { ids: ['step_up_press', 'lunge_with_twist', 'half_kneeling_plate_chop'], group: 'Tek Taraflı Hibrit', mode: 'reps', repSec: 3.8, sideMultiplier: 2, defaultReps: 12, setupSec: 8 },
+            { ids: ['bb_back_squat', 'bb_front_squat', 'bb_zercher_squat', 'bb_deadlift', 'bb_rdl'], group: 'Barbell Ağır Bileşik', mode: 'reps', repSec: 4.0, sideMultiplier: 1, defaultReps: 12, setupSec: 12 },
+            { ids: ['bb_push_press', 'bb_hang_power_clean'], group: 'Barbell Ağır Bileşik', mode: 'reps', repSec: 3.5, sideMultiplier: 1, defaultReps: 12, setupSec: 12 },
+            { ids: ['bb_hip_thrust', 'bb_bench_press', 'bb_incline_bench', 'bb_close_grip_bench', 'bb_overhead_press', 'bb_bent_over_row', 'bb_pendlay_row'], group: 'Barbell Ağır Bileşik', mode: 'reps', repSec: 3.8, sideMultiplier: 1, defaultReps: 12, setupSec: 12 },
+            { ids: ['db_bench_press', 'db_incline_press', 'db_floor_press', 'db_overhead_press', 'db_standing_overhead_press'], group: 'Dambıl/KB Bileşik', mode: 'reps', repSec: 3.5, sideMultiplier: 1, defaultReps: 12, setupSec: 10 },
+            { ids: ['db_arnold_press', 'db_front_squat', 'db_rdl'], group: 'Dambıl/KB Bileşik', mode: 'reps', repSec: 3.8, sideMultiplier: 1, defaultReps: 12, setupSec: 9 },
+            { ids: ['db_glute_bridge_chest_press', 'db_push_press', 'db_goblet_squat', 'kb_goblet_squat', 'db_chest_supported_row', 'db_pullover'], group: 'Dambıl/KB Bileşik', mode: 'reps', repSec: 3.5, sideMultiplier: 1, defaultReps: 12, setupSec: 9 },
+            { ids: ['mach_lat_pulldown', 'mach_cable_row', 'mach_leg_press', 'mach_decline_cable_press', 'mach_decline_chest_press'], group: 'Makine/Kablo Bileşik', mode: 'reps', repSec: 3.5, sideMultiplier: 1, defaultReps: 12, setupSec: 8 },
+            { ids: ['bw_pullup', 'bw_chinup', 'bw_dips', 'bw_hyperextension'], group: 'Vücut Ağırlığı Bileşik', mode: 'reps', repSec: 3.5, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_pushup', 'bw_decline_pushup', 'bw_air_squat'], group: 'Vücut Ağırlığı Bileşik', mode: 'reps', repSec: 2.8, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_inverted_row', 'bw_diamond_pushup', 'bw_bench_dips', 'bw_glute_bridge'], group: 'Vücut Ağırlığı Bileşik', mode: 'reps', repSec: 3.2, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['rb_lat_pulldown', 'rb_seated_row', 'rb_chest_press', 'rb_good_morning', 'mb_banded_squat', 'mb_glute_bridge_abduction'], group: 'Bant Bileşik', mode: 'reps', repSec: 3.2, sideMultiplier: 1, defaultReps: 12, setupSec: 7 },
+            { ids: ['db_bulgarian_squat', 'db_single_leg_rdl'], group: 'Tek Taraflı Bacak', mode: 'reps', repSec: 3.8, sideMultiplier: 2, defaultReps: 12, setupSec: 12 },
+            { ids: ['db_reverse_lunge', 'db_walking_lunge'], group: 'Tek Taraflı Bacak', mode: 'reps', repSec: 3.5, sideMultiplier: 2, defaultReps: 12, setupSec: 12 },
+            { ids: ['kb_windmill'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 4.5, sideMultiplier: 2, defaultReps: 12, setupSec: 10 },
+            { ids: ['db_saw_row'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 3.0, sideMultiplier: 2, defaultReps: 12, setupSec: 10 },
+            { ids: ['db_snatch'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 2.8, sideMultiplier: 2, defaultReps: 12, setupSec: 13 },
+            { ids: ['kb_clean'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 2.8, sideMultiplier: 2, defaultReps: 12, setupSec: 12 },
+            { ids: ['kb_half_snatch'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 3.5, sideMultiplier: 2, defaultReps: 12, setupSec: 10 },
+            { ids: ['kb_press', 'mach_cable_woodchopper'], group: 'Tek Taraflı Üst/KB', mode: 'reps', repSec: 3.2, sideMultiplier: 2, defaultReps: 12, setupSec: 10 },
+            { ids: ['db_single_arm_rear_delt_row', 'db_quadruped_external_rotation', 'mach_single_arm_decline_cable_fly', 'mb_clamshell', 'mb_external_rotation', 'bw_cross_body_crunch', 'db_single_arm_straight_leg_toe_touch', 'db_cross_toe_touch'], group: 'Tek Taraflı İzolasyon/Core', mode: 'reps', repSec: 2.6, sideMultiplier: 2, defaultReps: 12, setupSec: 8 },
+            { ids: ['kb_gorilla_row'], group: 'Sıralı Sağ-Sol Çekiş', mode: 'reps', repSec: 2.5, sideMultiplier: 1.5, defaultReps: 12, setupSec: 8 },
+            { ids: ['db_renegade_row', 'db_rotational_gorilla_row', 'db_plank_pass_through'], group: 'Sıralı Sağ-Sol Çekiş', mode: 'reps', repSec: 3.5, sideMultiplier: 1.5, defaultReps: 12, setupSec: 8 },
+            { ids: ['kb_halo'], group: 'Üst Vücut İzolasyon', mode: 'reps', repSec: 3.0, sideMultiplier: 2, defaultReps: 12, setupSec: 6 },
+            { ids: ['db_incline_curl'], group: 'Üst Vücut İzolasyon', mode: 'reps', repSec: 3.0, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['db_dumbbell_shrug_burnout'], group: 'Üst Vücut İzolasyon', mode: 'reps', repSec: 2.0, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['db_lateral_raise', 'db_triceps_overhead', 'db_skullcrusher', 'db_hammer_curl', 'bb_biceps_curl', 'mach_face_pull', 'mach_cable_crossover', 'mach_pec_deck', 'mach_triceps_pushdown', 'mach_cable_biceps', 'mach_cable_lateral', 'mach_straight_arm_pulldown', 'kneeling_plate_front_raise', 'db_rear_delt_fly', 'rb_pull_apart', 'rb_bicep_curl', 'rb_triceps_pushdown'], group: 'Üst Vücut İzolasyon', mode: 'reps', repSec: 2.7, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_sissy_squat', 'db_lying_leg_curl'], group: 'Alt Vücut İzolasyon', mode: 'reps', repSec: 3.2, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['mach_calf_raise', 'db_standing_calf_raise'], group: 'Alt Vücut İzolasyon', mode: 'reps', repSec: 2.4, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['mach_leg_extension', 'mach_leg_curl', 'mb_monster_walk'], group: 'Alt Vücut İzolasyon', mode: 'reps', repSec: 2.8, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['db_russian_twist'], group: 'Dinamik Core', mode: 'reps', repSec: 2.5, sideMultiplier: 1, defaultReps: 12, setupSec: 10 },
+            { ids: ['bw_dead_bug', 'db_dead_bug', 'db_alternating_twist_situp', 'bw_hanging_knee_raise'], group: 'Dinamik Core', mode: 'reps', repSec: 3.0, sideMultiplier: 1, defaultReps: 12, setupSec: 5 },
+            { ids: ['bw_bicycle_crunch', 'bw_heel_touches'], group: 'Dinamik Core', mode: 'reps', repSec: 2.0, sideMultiplier: 1, defaultReps: 12, setupSec: 5 },
+            { ids: ['bw_reverse_crunch', 'bw_crunch', 'bw_v_up', 'bw_knee_touch_crunch', 'bw_tuck_crunch', 'bw_seated_leg_overs', 'bw_seated_oblique_knee_tucks', 'db_toe_touch_crunch', 'db_jackknife_toe_reach'], group: 'Dinamik Core', mode: 'reps', repSec: 2.5, sideMultiplier: 1, defaultReps: 12, setupSec: 5 },
+            { ids: ['db_swing'], group: 'Balistik / Patlayıcı', mode: 'reps', repSec: 2.0, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['kb_swing'], group: 'Balistik / Patlayıcı', mode: 'reps', repSec: 3.0, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_jump_squat'], group: 'Balistik / Patlayıcı', mode: 'reps', repSec: 2.2, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_squat_thrust'], group: 'Balistik / Patlayıcı', mode: 'reps', repSec: 2.8, sideMultiplier: 1, defaultReps: 12, setupSec: 6 },
+            { ids: ['bw_skater_jumps', 'bw_lateral_shuffle'], group: 'Hızlı Kondisyon', mode: 'reps', repSec: 2.0, sideMultiplier: 1, defaultReps: 12, setupSec: 4 },
+            { ids: ['bw_high_knees', 'bw_jump_rope'], group: 'Hızlı Kondisyon', mode: 'reps', repSec: 1.2, sideMultiplier: 1, defaultReps: 12, setupSec: 4 },
+            { ids: ['bw_mountain_climber', 'bw_jumping_jack', 'bw_plank_jacks'], group: 'Hızlı Kondisyon', mode: 'reps', repSec: 1.5, sideMultiplier: 1, defaultReps: 12, setupSec: 4 },
+            { ids: ['bw_plank'], group: 'Süreli / Taşıma', mode: 'time_sec', repSec: 1, sideMultiplier: 1, defaultReps: 45, setupSec: 5 },
+            { ids: ['bw_hollow_body'], group: 'Süreli / Taşıma', mode: 'time_sec', repSec: 1, sideMultiplier: 1, defaultReps: 30, setupSec: 5 },
+            { ids: ['db_farmers_walk'], group: 'Süreli / Taşıma', mode: 'time_sec', repSec: 1, sideMultiplier: 1, defaultReps: 40, setupSec: 8 },
+            { ids: ['bw_side_plank', 'db_suitcase_carry', 'waiters_carry'], group: 'Süreli / Taşıma', mode: 'time_sec', repSec: 1, sideMultiplier: 2, defaultReps: 30, setupSec: 8 },
+            { ids: ['cross_body_carry'], group: 'Süreli / Taşıma', mode: 'time_sec', repSec: 1, sideMultiplier: 2, defaultReps: 30, setupSec: 10 }
+        ];
+
+        const EXERCISE_TIMING_LOOKUP_MAP = (() => {
+            const map = {};
+            EXERCISE_TIMING_GROUP_SPECS.forEach(spec => {
+                spec.ids.forEach(id => {
+                    map[id] = {
+                        id,
+                        group: spec.group,
+                        mode: spec.mode,
+                        repSec: spec.repSec,
+                        sideMultiplier: spec.sideMultiplier,
+                        defaultReps: spec.defaultReps,
+                        setupSec: spec.setupSec,
+                        excludedFromDurationCalc: false
+                    };
+                });
+            });
+            return map;
+        })();
+
+        function getDefaultExerciseTimingSpec(exOrId) {
+            const exObj = (exOrId && typeof exOrId === 'object') ? resolveCanonicalDbExercise(exOrId) : resolveCanonicalDbExercise(String(exOrId || ''));
+            const exId = (exObj && exObj.id) ? exObj.id : String(typeof exOrId === 'string' ? exOrId : (exOrId && exOrId.id) || '');
+            if (DURATION_EXCLUDED_CARDIO_IDS.has(exId)) {
+                return {
+                    id: exId,
+                    group: 'Açık Kardiyo (Süre Dışı)',
+                    mode: 'cardio_min',
+                    repSec: 60,
+                    sideMultiplier: 1,
+                    defaultReps: 20,
+                    setupSec: 0,
+                    excludedFromDurationCalc: true
+                };
+            }
+            if (exId && EXERCISE_TIMING_LOOKUP_MAP[exId]) {
+                return Object.assign({}, EXERCISE_TIMING_LOOKUP_MAP[exId]);
+            }
+            const metricMode = getExerciseMetricMode(exObj || { id: exId });
+            if (metricMode === 'cardio_min') {
+                return {
+                    id: exId,
+                    group: 'Açık Kardiyo (Süre Dışı)',
+                    mode: 'cardio_min',
+                    repSec: 60,
+                    sideMultiplier: 1,
+                    defaultReps: 20,
+                    setupSec: 0,
+                    excludedFromDurationCalc: true
+                };
+            }
+            if (metricMode === 'time_sec') {
+                const isUni = /side|suitcase|waiter|cross_body|tek/i.test(exId + ' ' + ((exObj && exObj.name) || ''));
+                return {
+                    id: exId,
+                    group: 'Süreli / Taşıma',
+                    mode: 'time_sec',
+                    repSec: 1,
+                    sideMultiplier: isUni ? 2 : 1,
+                    defaultReps: 30,
+                    setupSec: 8,
+                    excludedFromDurationCalc: false
+                };
+            }
+            const eq = (exObj && exObj.equipment) || '';
+            const isComp = Boolean(exObj && exObj.isComplex);
+            const isCompound = Boolean(exObj && exObj.mechanic === 'compound');
+            return {
+                id: exId,
+                group: isComp ? 'Kompleks' : (isCompound ? 'Bileşik' : 'İzolasyon'),
+                mode: 'reps',
+                repSec: isComp ? 5.0 : (isCompound ? 3.5 : 2.7),
+                sideMultiplier: 1,
+                defaultReps: 12,
+                setupSec: eq === 'barbell' ? 12 : (isCompound ? 9 : 6),
+                excludedFromDurationCalc: false
+            };
+        }
+        window.getDefaultExerciseTimingSpec = getDefaultExerciseTimingSpec;
+
+        function getUserExerciseTimingOverrides() {
+            try {
+                const raw = localStorage.getItem(EXERCISE_TIMING_OVERRIDES_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+        window.getUserExerciseTimingOverrides = getUserExerciseTimingOverrides;
+
+        function setUserExerciseTimingOverride(exId, patch) {
+            const cleanId = String(exId || '').trim();
+            if (!cleanId || !patch || typeof patch !== 'object') return false;
+            const overrides = getUserExerciseTimingOverrides();
+            const cur = Object.assign({}, overrides[cleanId] || {});
+            ['repSec', 'defaultReps', 'sideMultiplier', 'setupSec'].forEach(k => {
+                if (patch[k] !== undefined && patch[k] !== null && patch[k] !== '') {
+                    const num = Number(patch[k]);
+                    if (Number.isFinite(num) && num >= 0) {
+                        cur[k] = k === 'repSec' || k === 'sideMultiplier' ? Math.round(num * 10) / 10 : Math.round(num);
+                    }
+                }
+            });
+            overrides[cleanId] = cur;
+            try {
+                localStorage.setItem(EXERCISE_TIMING_OVERRIDES_STORAGE_KEY, JSON.stringify(overrides));
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+        window.setUserExerciseTimingOverride = setUserExerciseTimingOverride;
+
+        function resetUserExerciseTimingOverrides(exId = null) {
+            if (!exId) {
+                try { localStorage.removeItem(EXERCISE_TIMING_OVERRIDES_STORAGE_KEY); } catch (e) {}
+                return true;
+            }
+            const overrides = getUserExerciseTimingOverrides();
+            delete overrides[String(exId)];
+            try {
+                localStorage.setItem(EXERCISE_TIMING_OVERRIDES_STORAGE_KEY, JSON.stringify(overrides));
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+        window.resetUserExerciseTimingOverrides = resetUserExerciseTimingOverrides;
+
+        function getExerciseBiomechTimingProfile(exOrId) {
+            const base = getDefaultExerciseTimingSpec(exOrId);
+            const overrides = getUserExerciseTimingOverrides();
+            const ed = (base.id && overrides[base.id]) ? overrides[base.id] : {};
+            const repSec = (ed.repSec !== undefined && Number(ed.repSec) > 0) ? Number(ed.repSec) : base.repSec;
+            const defaultReps = (ed.defaultReps !== undefined && Number(ed.defaultReps) >= 1) ? Number(ed.defaultReps) : base.defaultReps;
+            const sideMultiplier = (ed.sideMultiplier !== undefined && Number(ed.sideMultiplier) >= 1) ? Number(ed.sideMultiplier) : base.sideMultiplier;
+            const setupSec = (ed.setupSec !== undefined && Number(ed.setupSec) >= 0) ? Number(ed.setupSec) : base.setupSec;
+            const isModified = Boolean(
+                ed.repSec !== undefined && Number(ed.repSec) !== base.repSec ||
+                ed.defaultReps !== undefined && Number(ed.defaultReps) !== base.defaultReps ||
+                ed.sideMultiplier !== undefined && Number(ed.sideMultiplier) !== base.sideMultiplier ||
+                ed.setupSec !== undefined && Number(ed.setupSec) !== base.setupSec
+            );
+            const oneSetActiveSec = base.excludedFromDurationCalc
+                ? 0
+                : Math.round(repSec * defaultReps * sideMultiplier);
+            const oneSetTotalSec = base.excludedFromDurationCalc
+                ? 0
+                : oneSetActiveSec + Math.round(setupSec);
+            return Object.assign({}, base, {
+                repSec,
+                defaultReps,
+                sideMultiplier,
+                setupSec,
+                isModified,
+                oneSetActiveSec,
+                oneSetTotalSec
+            });
+        }
+        window.getExerciseBiomechTimingProfile = getExerciseBiomechTimingProfile;
+
+        function parseTargetRepsCount(repsSpec, fallbackDefaultReps = 12) {
+            if (typeof repsSpec === 'number' && Number.isFinite(repsSpec) && repsSpec > 0) {
+                return repsSpec;
+            }
+            const str = String(repsSpec || '').trim();
+            if (!str) return Number(fallbackDefaultReps) || 12;
+            const rangeMatch = str.match(/(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)/);
+            if (rangeMatch) {
+                const lo = parseFloat(rangeMatch[1]);
+                const hi = parseFloat(rangeMatch[2]);
+                const fb = Number(fallbackDefaultReps) || 12;
+                if (fb >= lo && fb <= hi) return fb;
+                return Math.round(((lo + hi) / 2) * 10) / 10;
+            }
+            const singleMatch = str.match(/(\d+(?:\.\d+)?)/);
+            if (singleMatch) return parseFloat(singleMatch[1]);
+            return Number(fallbackDefaultReps) || 12;
+        }
+        window.parseTargetRepsCount = parseTargetRepsCount;
+
+        function estimateSingleExerciseSetWorkSec(ex, repsSpec = null) {
+            if (!ex) return 0;
+            const profile = getExerciseBiomechTimingProfile(ex);
+            if (profile.excludedFromDurationCalc || profile.mode === 'cardio_min') return 0;
+            const rawReps = (repsSpec !== null && repsSpec !== undefined)
+                ? repsSpec
+                : (ex.targetReps !== undefined ? ex.targetReps : ex.reps);
+            const effectiveTarget = parseTargetRepsCount(rawReps, profile.defaultReps);
+            if (profile.mode === 'time_sec') {
+                return Math.round(effectiveTarget * profile.sideMultiplier) + Math.round(profile.setupSec);
+            }
+            return Math.round(profile.repSec * effectiveTarget * profile.sideMultiplier) + Math.round(profile.setupSec);
+        }
+        window.estimateSingleExerciseSetWorkSec = estimateSingleExerciseSetWorkSec;
+
+        function estimateWorkoutMainDurationSec(exercises, rawStyle = 'superset', scheme = null) {
+            const list = Array.isArray(exercises) ? exercises.filter(Boolean) : [];
+            if (list.length === 0) {
+                return { totalSec: 0, totalMinutes: 0, totalSets: 0, perExerciseSec: [] };
+            }
+            const style = String(rawStyle || 'superset').trim().toLowerCase();
+            const defaultSets = (scheme && Number(scheme.sets)) || 3;
+            const defaultRest = (scheme && Number(scheme.rest)) || 60;
+            const straightRest = (scheme && Number(scheme.straightRest)) || defaultRest || 75;
+            const supersetRest = (scheme && Number(scheme.supersetRest)) || defaultRest || 45;
+
+            let totalSec = 0;
+            let totalSets = 0;
+            const perExerciseSec = [];
+
+            const getSetsCount = (ex) => Math.max(1, Number(ex.targetSets || ex.sets || defaultSets) || 3);
+            const getWorkSec = (ex) => estimateSingleExerciseSetWorkSec(ex, ex.targetReps || ex.reps || (scheme && scheme.reps));
+
+            if (style === 'complex' || style === 'flow') {
+                const rounds = getSetsCount(list[0]);
+                let roundWork = 0;
+                list.forEach((ex, idx) => {
+                    const ws = getWorkSec(ex);
+                    roundWork += ws;
+                    totalSets += getSetsCount(ex);
+                    perExerciseSec.push({ id: ex.id, sets: getSetsCount(ex), setWorkSec: ws, blockSec: ws * rounds });
+                    if (idx < list.length - 1) roundWork += 4;
+                });
+                const restBetweenRounds = Math.max(45, (list[list.length - 1] && Number(list[list.length - 1].customRest)) || 90);
+                totalSec = (rounds * roundWork) + (Math.max(0, rounds - 1) * restBetweenRounds);
+                return {
+                    totalSec: Math.round(totalSec),
+                    totalMinutes: Math.max(1, Math.round(totalSec / 60)),
+                    totalSets,
+                    perExerciseSec
+                };
+            }
+
+            if (style.startsWith('paced')) {
+                list.forEach(ex => {
+                    const sets = getSetsCount(ex);
+                    const ws = getWorkSec(ex);
+                    const rest = (ex.customRest !== undefined && ex.customRest !== null) ? Number(ex.customRest) : defaultRest;
+                    const blockSec = (sets * Math.max(60, ws + rest)) + 15;
+                    totalSec += blockSec;
+                    totalSets += sets;
+                    perExerciseSec.push({ id: ex.id, sets, setWorkSec: ws, blockSec });
+                });
+                return {
+                    totalSec: Math.round(totalSec),
+                    totalMinutes: Math.max(1, Math.round(totalSec / 60)),
+                    totalSets,
+                    perExerciseSec
+                };
+            }
+
+            const hasPreAssignedSupersets = list.some(ex => ex.blockType === 'superset');
+            let i = 0;
+            while (i < list.length) {
+                const cur = list[i];
+                const next = (i + 1 < list.length) ? list[i + 1] : null;
+                let isPairedSuperset = false;
+
+                if (hasPreAssignedSupersets) {
+                    if (cur.blockType === 'superset' && next && next.blockType === 'superset') {
+                        const cLbl = String(cur.blockLabel || '');
+                        const nLbl = String(next.blockLabel || '');
+                        if (!cLbl || !nLbl || cLbl[0] === nLbl[0]) {
+                            isPairedSuperset = true;
+                        }
+                    }
+                } else if (next) {
+                    if (style === 'superset_intense') {
+                        isPairedSuperset = (i % 2 === 0);
+                    } else if (style === 'superset') {
+                        isPairedSuperset = (i === 1 && list.length >= 3) || (i === 4 && list.length >= 6);
+                    } else if (style === 'superset_light') {
+                        isPairedSuperset = (list.length >= 3 && i === list.length - 2);
+                    }
+                }
+
+                if (isPairedSuperset && next) {
+                    const sets1 = getSetsCount(cur);
+                    const sets2 = getSetsCount(next);
+                    const rounds = Math.max(sets1, sets2);
+                    const ws1 = getWorkSec(cur);
+                    const ws2 = getWorkSec(next);
+                    const roundRest = Number(next.customRest !== undefined ? next.customRest : (cur.customRest || supersetRest)) || supersetRest;
+                    const blockTransition = (i + 2 < list.length) ? 25 : 0;
+                    const roundActive = ws1 + 10 + ws2;
+                    const blockSec = (rounds * roundActive) + (Math.max(0, rounds - 1) * roundRest) + blockTransition;
+                    totalSec += blockSec;
+                    totalSets += sets1 + sets2;
+                    perExerciseSec.push({ id: cur.id, sets: sets1, setWorkSec: ws1, blockSec: Math.round(blockSec / 2) });
+                    perExerciseSec.push({ id: next.id, sets: sets2, setWorkSec: ws2, blockSec: Math.round(blockSec / 2) });
+                    i += 2;
+                } else {
+                    const sets = getSetsCount(cur);
+                    const ws = getWorkSec(cur);
+                    const rest = (cur.customRest !== undefined && cur.customRest !== null) ? Number(cur.customRest) : straightRest;
+                    const blockTransition = (i + 1 < list.length) ? 25 : 0;
+                    const blockSec = (sets * ws) + (Math.max(0, sets - 1) * rest) + blockTransition;
+                    totalSec += blockSec;
+                    totalSets += sets;
+                    perExerciseSec.push({ id: cur.id, sets, setWorkSec: ws, blockSec });
+                    i += 1;
+                }
+            }
+
+            return {
+                totalSec: Math.round(totalSec),
+                totalMinutes: Math.max(1, Math.round(totalSec / 60)),
+                totalSets,
+                perExerciseSec
+            };
+        }
+        window.estimateWorkoutMainDurationSec = estimateWorkoutMainDurationSec;
+        window.DURATION_EXCLUDED_CARDIO_IDS = DURATION_EXCLUDED_CARDIO_IDS;
+
+

@@ -3839,6 +3839,8 @@
                 duration: duration,
                 durationFormatted: formatSecondsToHMS(elapsedSecs),
                 durationSecs: elapsedSecs,
+                estimatedDurationMin: Number(activeWorkoutSession.estimatedDurationMin || activeWorkoutSession.duration) || duration,
+                isHighIntensityOverload: !isCardioOnlySession && Boolean(activeWorkoutSession.isHighIntensityOverload || duration >= 65 || totalCompletedSets >= 24),
                 rpe: rpe,
                 notes: notes,
                 totalVolumeKg: isCardioOnlySession ? 0 : (Math.round(totalVolume * 10) / 10),

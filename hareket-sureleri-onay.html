@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hareket Süreleri İnceleme ve Onay Tablosu</title>
+<style>
+  :root {
+    --bg: #0B0A14;
+    --surface: #181530;
+    --surface-inner: #121024;
+    --border: rgba(167, 139, 250, 0.22);
+    --text: #F8FAFC;
+    --text-muted: #94A3B8;
+    --accent: #8B5CF6;
+    --accent-soft: rgba(139, 92, 246, 0.16);
+    --green: #4ADE80;
+    --green-soft: rgba(74, 222, 128, 0.14);
+    --amber: #FCD34D;
+    --amber-soft: rgba(252, 211, 77, 0.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding: 20px 16px 64px;
+  }
+  .container {
+    max-width: 1380px;
+    margin: 0 auto;
+  }
+  .header-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    position: sticky;
+    top: 10px;
+    z-index: 20;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .header-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #FFFFFF;
+  }
+  .subtitle {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+  .stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .stat-pill {
+    background: var(--surface-inner);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-pill strong { color: #C4B5FD; }
+  .stat-pill.approved strong { color: var(--green); }
+  .stat-pill.edited strong { color: var(--amber); }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .search-input, .filter-select {
+    background: var(--surface-inner);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 9px 12px;
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input { flex: 1; min-width: 220px; }
+  .search-input:focus, .filter-select:focus { border-color: var(--accent); }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface-inner);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1080px;
+  }
+  thead th {
+    text-align: left;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-inner);
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background 0.12s ease;
+  }
+  tbody tr:hover { background: rgba(139, 92, 246, 0.06); }
+  tbody tr.is-approved { background: rgba(74, 222, 128, 0.04); }
+  tbody tr.has-note { background: rgba(252, 211, 77, 0.05); }
+  td {
+    padding: 10px;
+    vertical-align: middle;
+    font-size: 13px;
+  }
+  .col-idx { width: 44px; color: var(--text-muted); font-weight: 700; text-align: center; }
+  .ex-name { font-weight: 700; color: #FFFFFF; font-size: 13.5px; }
+  .ex-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .group-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #DDD6FE;
+    background: var(--accent-soft);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    padding: 2px 7px;
+    border-radius: 6px;
+    margin-top: 4px;
+  }
+  .num-input, .side-select, .note-input {
+    background: var(--surface-inner);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 6px 8px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .num-input { width: 70px; text-align: center; font-weight: 700; }
+  .num-input:focus, .side-select:focus, .note-input:focus { border-color: var(--accent); }
+  .side-select { width: 126px; font-weight: 600; }
+  .note-input { width: 100%; min-width: 210px; }
+  .unit-lbl { font-size: 11.5px; color: var(--text-muted); margin-left: 4px; }
+  .set-total-main { font-weight: 800; color: #DDD6FE; font-size: 13.5px; white-space: nowrap; }
+  .set-total-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; }
+  .approve-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-inner);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .approve-wrap.checked {
+    border-color: rgba(74, 222, 128, 0.45);
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .approve-wrap input { accent-color: #22C55E; width: 15px; height: 15px; cursor: pointer; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #1E1B4B;
+    border: 1px solid var(--accent);
+    color: #FFFFFF;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    display: none;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header-card">
+    <div class="header-top">
+      <div>
+        <h1>Hareket Süreleri İnceleme ve Onay Tablosu (161 Hareket)</h1>
+        <p class="subtitle">1 yapış süresi, varsayılan tekrar/süre, yön çarpanı ve hazırlık süresini inceleyin; onay kutusunu işaretleyin veya sağdaki kutuya düzeltme yazın.</p>
+      </div>
+      <div class="stats-row">
+        <div class="stat-pill">Toplam: <strong id="statTotal">161</strong></div>
+        <div class="stat-pill approved">Onaylanan: <strong id="statApproved">0</strong></div>
+        <div class="stat-pill edited">Düzeltme / Not: <strong id="statNotes">0</strong></div>
+      </div>
+    </div>
+    <div class="controls-row">
+      <input type="text" id="searchInput" class="search-input" placeholder="Hareket adı, kas veya ekipman ara..." oninput="renderTable()">
+      <select id="filterSelect" class="filter-select" onchange="renderTable()">
+        <option value="all">Tümü (161)</option>
+        <option value="push">Göğüs, Omuz ve Arka Kol</option>
+        <option value="pull">Sırt ve Ön Kol</option>
+        <option value="legs">Bacak ve Kalça</option>
+        <option value="core">Karın ve Core</option>
+        <option value="complex">Birleşik / Kompleks</option>
+        <option value="unilateral">Tek Taraflı (Sağ + Sol)</option>
+        <option value="timed">Süreli ve Kardiyo</option>
+        <option value="noted">Düzeltme Yazılanlar</option>
+        <option value="approved">Onaylananlar</option>
+        <option value="pending">Onay Bekleyenler</option>
+      </select>
+      <div style="display:inline-flex; align-items:center; gap:6px; background:var(--surface-inner); border:1px solid var(--border); border-radius:10px; padding:4px 8px;">
+        <label for="globalDefaultRepsInput" style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;">Varsayılan Tekrar:</label>
+        <input type="number" id="globalDefaultRepsInput" class="num-input" style="width:54px; padding:5px 6px;" min="1" max="50" step="1" value="12">
+        <button type="button" class="btn" style="padding:5px 10px;" onclick="applyGlobalDefaultReps()">Uygula</button>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="approveAllVisible()">Görünenleri Onayla</button>
+      <button type="button" class="btn" onclick="copyReport()">Değişiklikleri Kopyala</button>
+      <button type="button" class="btn" onclick="downloadReport()">Dosya Olarak İndir</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-idx">#</th>
+          <th>Hareket ve Grup</th>
+          <th>1 Yapış (sn)</th>
+          <th>Varsayılan Hedef</th>
+          <th>Yön Çarpanı</th>
+          <th>Hazırlık (sn)</th>
+          <th>1 Set Toplam Süre</th>
+          <th>Onay</th>
+          <th>Düzeltme / Not</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const BASE_EXERCISES = [{"idx":1,"id":"db_bench_press","name":"Dambıl Bench Press","muscle":"Orta Göğüs","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":2,"id":"db_incline_press","name":"Incline Dambıl Press","muscle":"Üst Göğüs","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":3,"id":"db_floor_press","name":"Dambıl Floor Press","muscle":"Orta Göğüs, Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":4,"id":"db_overhead_press","name":"Oturarak Dambıl Omuz Presi (Seated)","muscle":"Ön Omuz","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":5,"id":"db_standing_overhead_press","name":"Ayakta Dambıl Omuz Presi (Standing)","muscle":"Ön Omuz","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":6,"id":"db_arnold_press","name":"Arnold Press","muscle":"Ön Omuz, Yan Omuz","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":7,"id":"db_lateral_raise","name":"Dambıl Lateral Raise","muscle":"Yan Omuz","category":"push","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":8,"id":"db_triceps_overhead","name":"Dambıl Başüstü Triceps","muscle":"Arka Kol Uzun Baş","category":"push","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":9,"id":"db_skullcrusher","name":"Dambıl Skullcrusher","muscle":"Arka Kol Uzun Baş, Arka Kol Dış Baş","category":"push","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":10,"id":"db_goblet_squat","name":"Dambıl Goblet Squat","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":11,"id":"db_front_squat","name":"Çift Dambıl Ön Squat (Front Squat)","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":12,"id":"db_bulgarian_squat","name":"Bulgar Split Squat","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Bacak","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":2,"setupSec":12},{"idx":13,"id":"db_walking_lunge","name":"Yürüyerek Lunge (Walking Lunge)","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Bacak","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":2,"setupSec":12},{"idx":14,"id":"db_reverse_lunge","name":"Reverse Lunge","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Bacak","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":2,"setupSec":12},{"idx":15,"id":"db_rdl","name":"Dambıl RDL","muscle":"Arka Bacak, Arka Bacak & Kalça Bağı, Ana Kalça","category":"legs_hinge","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":16,"id":"db_single_leg_rdl","name":"Tek Bacak RDL","muscle":"Arka Bacak, Ana Kalça, Yan Kalça","category":"legs_hinge","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Bacak","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":2,"setupSec":12},{"idx":17,"id":"db_saw_row","name":"Dambıl Saw Row","muscle":"Kanatlar","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":18,"id":"db_chest_supported_row","name":"Göğüs Destekli Row","muscle":"Orta Sırt, Kanatlar","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":19,"id":"db_renegade_row","name":"Renegade Row","muscle":"Orta Sırt, Kanatlar, Yan Karın","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Sıralı Sağ-Sol Çekiş","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1.5,"setupSec":8},{"idx":20,"id":"db_pullover","name":"Dambıl Pullover","muscle":"Kanatlar","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":21,"id":"db_hammer_curl","name":"Hammer Curl","muscle":"Ön Kol & Dış Pazı, Pazı Dış Baş","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":22,"id":"db_incline_curl","name":"Incline Dambıl Curl","muscle":"Pazı Dış Baş","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":23,"id":"db_farmers_walk","name":"Çiftçi Yürüyüşü (Farmer's Walk / Carry)","muscle":"Derin İç Karın, Üst Sırt & Trapez, Ön Kol & Dış Pazı","category":"core","equipment":"Dambıl","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":40,"sideMultiplier":1,"setupSec":8},{"idx":24,"id":"db_suitcase_carry","name":"Tek El Çanta Taşıma (Suitcase Carry)","muscle":"Yan Karın, Derin İç Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":30,"sideMultiplier":2,"setupSec":8},{"idx":25,"id":"db_russian_twist","name":"Russian Twist","muscle":"Yan Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":26,"id":"db_snatch","name":"Dambıl Snatch","muscle":"Ana Kalça, Arka Bacak, Ön Omuz","category":"pull","equipment":"Dambıl","isComplex":true,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":2,"setupSec":13},{"idx":27,"id":"db_swing","name":"Dambıl Swing","muscle":"Ana Kalça, Arka Bacak & Kalça Bağı, Arka Bacak","category":"legs_hinge","equipment":"Dambıl","isComplex":false,"group":"Balistik / Patlayıcı","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":28,"id":"kb_swing","name":"Kettlebell Swing","muscle":"Ana Kalça, Arka Bacak & Kalça Bağı, Arka Bacak","category":"legs_hinge","equipment":"Kettlebell","isComplex":false,"group":"Balistik / Patlayıcı","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":29,"id":"kb_clean","name":"Kettlebell Clean","muscle":"Ana Kalça, Arka Bacak, Üst Sırt & Trapez","category":"legs_hinge","equipment":"Kettlebell","isComplex":true,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":2,"setupSec":12},{"idx":30,"id":"kb_press","name":"Kettlebell Press","muscle":"Ön Omuz","category":"push","equipment":"Kettlebell","isComplex":false,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":31,"id":"kb_half_snatch","name":"Kettlebell Snatch","muscle":"Ana Kalça, Arka Bacak, Ön Omuz","category":"pull","equipment":"Kettlebell","isComplex":true,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":32,"id":"kb_goblet_squat","name":"Kettlebell Goblet Squat","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Kettlebell","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":33,"id":"kb_gorilla_row","name":"Gorilla Row","muscle":"Kanatlar, Orta Sırt","category":"pull","equipment":"Kettlebell","isComplex":false,"group":"Sıralı Sağ-Sol Çekiş","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1.5,"setupSec":8},{"idx":34,"id":"kb_windmill","name":"Kettlebell Windmill","muscle":"Yan Karın, Yan Kalça, Derin Kalça","category":"core","equipment":"Kettlebell","isComplex":true,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":4.5,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":35,"id":"kb_turkish_getup","name":"Turkish Get-Up","muscle":"Derin İç Karın, Ön Karın, Yan Karın","category":"core","equipment":"Kettlebell","isComplex":true,"group":"Çok Aşamalı Kalkış","mode":"reps","repSec":15,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":36,"id":"kb_halo","name":"Kettlebell Halo","muscle":"Arka Omuz, Yan Omuz","category":"pull","equipment":"Kettlebell","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":2,"setupSec":6},{"idx":37,"id":"db_plate_squat_halo","name":"Plaka Squat & Halo","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça, Arka Omuz, Yan Omuz, Ön Omuz","category":"legs","equipment":"Dambıl","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":38,"id":"kb_thruster","name":"Kettlebell Thruster","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"push","equipment":"Kettlebell","isComplex":true,"group":"Patlayıcı Hibrit İtiş","mode":"reps","repSec":4.2,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":39,"id":"bb_bench_press","name":"Barbell Bench","muscle":"Orta Göğüs","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":40,"id":"bb_incline_bench","name":"Incline Barbell Bench","muscle":"Üst Göğüs","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":41,"id":"bb_overhead_press","name":"Barbell Omuz Presi","muscle":"Ön Omuz","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":42,"id":"bb_back_squat","name":"Barbell Back Squat","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":4,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":43,"id":"bb_front_squat","name":"Barbell Front Squat","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":4,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":44,"id":"bb_deadlift","name":"Barbell Deadlift","muscle":"Ana Kalça, Arka Bacak, Arka Bacak & Kalça Bağı","category":"legs_hinge","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":4,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":45,"id":"bb_rdl","name":"Barbell RDL","muscle":"Arka Bacak, Arka Bacak & Kalça Bağı, Ana Kalça","category":"legs_hinge","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":4,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":46,"id":"bb_hip_thrust","name":"Barbell Hip Thrust","muscle":"Ana Kalça","category":"legs_hinge","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":47,"id":"bb_bent_over_row","name":"Barbell Row","muscle":"Orta Sırt, Kanatlar","category":"pull","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":48,"id":"bb_pendlay_row","name":"Pendlay Row","muscle":"Orta Sırt, Kanatlar, Üst Sırt & Trapez","category":"pull","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":49,"id":"bb_biceps_curl","name":"Barbell Curl","muscle":"Pazı İç Baş, Pazı Dış Baş","category":"pull","equipment":"Bar & Plaka","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":50,"id":"bb_close_grip_bench","name":"Dar Tutuş Bench","muscle":"Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":51,"id":"mach_lat_pulldown","name":"Lat Pulldown","muscle":"Kanatlar","category":"pull","equipment":"Makine & Kablo","isComplex":false,"group":"Makine/Kablo Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":52,"id":"mach_cable_row","name":"Kablo Row","muscle":"Orta Sırt, Kanatlar","category":"pull","equipment":"Makine & Kablo","isComplex":false,"group":"Makine/Kablo Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":53,"id":"mach_face_pull","name":"Face Pull","muscle":"Arka Omuz","category":"pull","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":54,"id":"mach_cable_crossover","name":"Kablo Crossover","muscle":"Orta Göğüs, Alt Göğüs","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":55,"id":"mach_pec_deck","name":"Pec Deck Kelebek","muscle":"Orta Göğüs","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":56,"id":"mach_triceps_pushdown","name":"Halat Triceps Pushdown","muscle":"Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":57,"id":"mach_cable_biceps","name":"Kablo Biceps Curl","muscle":"Pazı İç Baş, Pazı Dış Baş","category":"pull","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":58,"id":"mach_cable_lateral","name":"Kablo Lateral Raise","muscle":"Yan Omuz","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":59,"id":"mach_leg_press","name":"45° Leg Press","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Makine & Kablo","isComplex":false,"group":"Makine/Kablo Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":60,"id":"mach_leg_extension","name":"Leg Extension","muscle":"Orta Ön Bacak, Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Makine & Kablo","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":61,"id":"mach_leg_curl","name":"Leg Curl","muscle":"Diz Büken Arka Bacak","category":"legs_hinge","equipment":"Makine & Kablo","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":62,"id":"mach_calf_raise","name":"Calf Raise","muscle":"Üst Baldır, Alt Baldır","category":"legs_quad","equipment":"Makine & Kablo","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":2.4,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":63,"id":"mach_cable_woodchopper","name":"Kablo Woodchopper","muscle":"Yan Karın, Derin İç Karın","category":"core","equipment":"Makine & Kablo","isComplex":false,"group":"Tek Taraflı Üst/KB","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":2,"setupSec":10},{"idx":64,"id":"bw_pushup","name":"Şınav (Push-Up)","muscle":"Orta Göğüs","category":"push","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":65,"id":"bw_decline_pushup","name":"Decline Şınav","muscle":"Üst Göğüs","category":"push","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":66,"id":"bw_diamond_pushup","name":"Elmas Şınav","muscle":"Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":67,"id":"bw_dips","name":"Dips","muscle":"Alt Göğüs, Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":68,"id":"bw_bench_dips","name":"Sehpada Dips (Bench Dips)","muscle":"Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":69,"id":"bw_pullup","name":"Barfiks (Pull-Up)","muscle":"Kanatlar","category":"pull","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":70,"id":"bw_chinup","name":"Chin-Up (Ters Barfiks)","muscle":"Kanatlar, Pazı İç Baş, Pazı Dış Baş","category":"pull","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":71,"id":"bw_inverted_row","name":"Yatay Barfiks","muscle":"Orta Sırt, Kanatlar","category":"pull","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":72,"id":"bw_air_squat","name":"Air Squat","muscle":"Dış Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":73,"id":"bw_jump_squat","name":"Jump Squat","muscle":"Dış Ön Bacak, Orta Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Balistik / Patlayıcı","mode":"reps","repSec":2.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":74,"id":"bw_glute_bridge","name":"Glute Bridge","muscle":"Ana Kalça","category":"legs_hinge","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":75,"id":"bw_hanging_knee_raise","name":"Barda Dize Çekme","muscle":"Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":76,"id":"bw_hollow_body","name":"Hollow Body","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":30,"sideMultiplier":1,"setupSec":5},{"idx":77,"id":"bw_plank","name":"Plank","muscle":"Derin İç Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":45,"sideMultiplier":1,"setupSec":5},{"idx":78,"id":"bw_burpee","name":"Burpee","muscle":"Dış Ön Bacak, Ana Kalça, Orta Göğüs","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":4.5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":79,"id":"bw_mountain_climber","name":"Mountain Climber","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":1.5,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":80,"id":"kneeling_plate_front_raise","name":"Diz Üstü Plaka Ön Omuz Kaldırış","muscle":"Ön Omuz","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":81,"id":"half_kneeling_plate_chop","name":"Yarım Diz Üstü Plaka Oduncu (Woodchopper)","muscle":"Yan Karın, Derin İç Karın","category":"core","equipment":"Bar & Plaka","isComplex":true,"group":"Tek Taraflı Hibrit","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":82,"id":"db_thruster","name":"Dambıl Thruster","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"push","equipment":"Dambıl","isComplex":true,"group":"Patlayıcı Hibrit İtiş","mode":"reps","repSec":4.2,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":83,"id":"db_push_press","name":"Dambıl Push Press","muscle":"Ön Omuz","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":84,"id":"db_renegade_pushup","name":"Renegade Row + Şınav","muscle":"Orta Göğüs, Kanatlar, Orta Sırt","category":"push","equipment":"Dambıl","isComplex":true,"group":"4 Fazlı Kompleks","mode":"reps","repSec":7.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":85,"id":"bear_crawl_pull_through","name":"Ayı Emeklemesi Plaka Çekişi","muscle":"Derin İç Karın, Yan Karın","category":"core","equipment":"Bar & Plaka","isComplex":false,"group":"3 Fazlı Kompleks","mode":"reps","repSec":6,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":86,"id":"db_clean_and_press","name":"Dambıl Clean & Press","muscle":"Ana Kalça, Arka Bacak, Ön Omuz","category":"pull","equipment":"Dambıl","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":87,"id":"db_manmaker","name":"Dambıl Manmaker","muscle":"Orta Göğüs, Kanatlar, Dış Ön Bacak","category":"conditioning","equipment":"Dambıl","isComplex":true,"group":"4 Fazlı Kompleks","mode":"reps","repSec":7.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":88,"id":"waiters_carry","name":"Garson Taşıması (Waiter Carry)","muscle":"Yan Karın, Derin İç Karın, Ön Omuz","category":"core","equipment":"Dambıl","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":30,"sideMultiplier":2,"setupSec":8},{"idx":89,"id":"cross_body_carry","name":"Çapraz Taşıma (Cross-Body Carry)","muscle":"Yan Karın, Derin İç Karın, Ön Omuz","category":"core","equipment":"Dambıl","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":30,"sideMultiplier":2,"setupSec":10},{"idx":90,"id":"lunge_with_twist","name":"Lunge + Gövde Rotasyonu","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Bar & Plaka","isComplex":false,"group":"Tek Taraflı Hibrit","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":91,"id":"step_up_press","name":"Step-Up + Omuz Presi","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı Hibrit","mode":"reps","repSec":3.8,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":92,"id":"bb_thruster","name":"Barbell Thruster","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"push","equipment":"Bar & Plaka","isComplex":true,"group":"Patlayıcı Hibrit İtiş","mode":"reps","repSec":4.2,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":93,"id":"bb_hang_power_clean","name":"Barbell Hang Power Clean","muscle":"Ana Kalça, Arka Bacak, Üst Sırt & Trapez","category":"pull","equipment":"Bar & Plaka","isComplex":true,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":94,"id":"bb_push_press","name":"Barbell Push Press","muscle":"Ön Omuz","category":"push","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":95,"id":"bb_zercher_squat","name":"Barbell Zercher Squat","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Bar & Plaka","isComplex":false,"group":"Barbell Ağır Bileşik","mode":"reps","repSec":4,"defaultReps":12,"sideMultiplier":1,"setupSec":12},{"idx":96,"id":"bb_landmine_squat_press","name":"Landmine Squat to Press","muscle":"Dış Ön Bacak, İç Ön Bacak, Ön Omuz","category":"push","equipment":"Bar & Plaka","isComplex":true,"group":"Patlayıcı Hibrit İtiş","mode":"reps","repSec":4.2,"defaultReps":12,"sideMultiplier":1,"setupSec":10},{"idx":97,"id":"db_standing_calf_raise","name":"Dambıl Ayakta Kalf Yükseltme","muscle":"Üst Baldır, Alt Baldır","category":"legs_quad","equipment":"Dambıl","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":2.4,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":98,"id":"db_lying_leg_curl","name":"Dambıl Yatarak Leg Curl","muscle":"Diz Büken Arka Bacak","category":"legs_hinge","equipment":"Dambıl","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":99,"id":"bw_sissy_squat","name":"Sissy Squat (Quad İzolasyonu)","muscle":"Orta Ön Bacak, İç Ön Bacak","category":"legs_quad","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":100,"id":"db_pullover_to_halo","name":"Dambıl Pullover to Halo (Torasik & Omuz Akışı)","muscle":"Kanatlar, Arka Omuz, Yan Omuz","category":"pull","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Kompleks","mode":"reps","repSec":6,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":101,"id":"db_seesaw_lunge","name":"Dambıl Seesaw Lunge (Dinamik İleri-Geri Lunge)","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Tek Taraflı Kompleks","mode":"reps","repSec":5.5,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":102,"id":"db_clean_squat_press","name":"Dambıl Clean to Front Squat to Push Press","muscle":"Dış Ön Bacak, İç Ön Bacak, Ana Kalça","category":"push","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Kompleks","mode":"reps","repSec":6.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":103,"id":"db_rdl_to_high_pull","name":"Dambıl RDL to High Pull (Arka Zincir & Üst Çekiş)","muscle":"Arka Bacak, Ana Kalça, Üst Sırt & Trapez","category":"pull","equipment":"Dambıl","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":104,"id":"db_swing_to_goblet_squat","name":"Dambıl Swing to Goblet Squat (Hinge-Squat Akışı)","muscle":"Ana Kalça, Arka Bacak & Kalça Bağı, Dış Ön Bacak","category":"legs_quad","equipment":"Dambıl","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":105,"id":"db_lunge_to_curl_press","name":"Dambıl Lunge to Biceps Curl to Overhead Press","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"push","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Tek Taraflı Kompleks","mode":"reps","repSec":5.5,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":106,"id":"db_gorilla_row_to_clean","name":"Dambıl Goril Row to Clean (Menteşe & Çekiş Akışı)","muscle":"Kanatlar, Orta Sırt, Üst Sırt & Trapez","category":"pull","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Kompleks","mode":"reps","repSec":6,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":107,"id":"db_floor_press_to_bridge","name":"Dambıl Floor Press to Glute Bridge (Göğüs & Kalça Köprüsü)","muscle":"Orta Göğüs, Ana Kalça, Arka Kol Dış Baş","category":"push","equipment":"Dambıl","isComplex":true,"group":"2 Fazlı Akış Kompleksi","mode":"reps","repSec":5,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":108,"id":"db_step_back_lunge_to_knee_drive","name":"Dambıl Geri Lunge to Diz Çekme & Tek Kol Omuz Pres","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"push","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Tek Taraflı Kompleks","mode":"reps","repSec":5.5,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":109,"id":"bw_inchworm_to_pushup","name":"Vücut Ağırlığı Inchworm to Şınav (Mobilite & İtiş Akışı)","muscle":"Orta Göğüs, Ön Karın, Derin İç Karın","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":true,"group":"4 Fazlı Kompleks","mode":"reps","repSec":7.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":110,"id":"mach_straight_arm_pulldown","name":"Kablo Düz Kol Çekiş (Straight-Arm Pulldown)","muscle":"Kanatlar","category":"pull","equipment":"Makine & Kablo","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":111,"id":"bw_hyperextension","name":"45° Hiperekstansiyon (Back Extension)","muscle":"Alt Sırt & Bel, Ana Kalça","category":"legs_hinge","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Vücut Ağırlığı Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":112,"id":"db_rotational_lunge_chop","name":"Rotasyonel Lunge & Dambıl Savuruş","muscle":"İç Ön Bacak, Dış Ön Bacak, Ana Kalça","category":"legs_quad","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Tek Taraflı Kompleks","mode":"reps","repSec":5.5,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":113,"id":"db_rotational_gorilla_row","name":"Rotasyonel Gorilla Row","muscle":"Kanatlar, Orta Sırt","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Sıralı Sağ-Sol Çekiş","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1.5,"setupSec":8},{"idx":114,"id":"db_single_arm_rear_delt_row","name":"Eğilerek Tek Kol Arka Omuz Çekişi (Parabolik Sweep)","muscle":"Arka Omuz","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":115,"id":"db_rear_delt_fly","name":"Dambıl Rear Delt Fly (Eğilerek Ters Açış)","muscle":"Arka Omuz, Orta Sırt","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":116,"id":"db_high_pull_cuban_rotation","name":"Eğilerek Row & High Pull + Cuban Rotasyon","muscle":"Arka Omuz, Orta Sırt, Üst Sırt & Trapez","category":"pull","equipment":"Dambıl","isComplex":true,"group":"3 Fazlı Kompleks","mode":"reps","repSec":6,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":117,"id":"db_dumbbell_shrug_burnout","name":"Dambıl Trapez Silkme (Burnout)","muscle":"Üst Sırt & Trapez","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":118,"id":"db_quadruped_external_rotation","name":"Dört Ayak Pozisyonunda Yatay Arka Omuz Uçuşu","muscle":"Arka Omuz","category":"pull","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":119,"id":"bw_jumping_jack","name":"Jumping Jack (Yıldız Sıçrama)","muscle":"Üst Baldır, Alt Baldır, Yan Omuz","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":1.5,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":120,"id":"bw_high_knees","name":"High Knees (Dize Çekerek Koşu)","muscle":"Ön Karın, Orta Ön Bacak, Üst Baldır","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":1.2,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":121,"id":"bw_jump_rope","name":"İp Atlama (Gölge İp / Jump Rope)","muscle":"Üst Baldır, Alt Baldır, Ön Kaval & Bilek","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":1.2,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":122,"id":"bw_skater_jumps","name":"Skater Jumps (Paten Sıçraması)","muscle":"Yan Kalça, Ana Kalça, Dış Ön Bacak","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":123,"id":"bw_plank_jacks","name":"Plank Jacks (Plank Bacak Aç-Kapa)","muscle":"Derin İç Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":1.5,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":124,"id":"bw_squat_thrust","name":"Squat Thrust (Yarım Burpee)","muscle":"Dış Ön Bacak, Ana Kalça, Ön Karın","category":"conditioning","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Balistik / Patlayıcı","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":125,"id":"bw_lateral_shuffle","name":"Lateral Shuffle (Kısa Bantlı Yanal Adımlama)","muscle":"Yan Kalça, Dış Ön Bacak, İç Ön Bacak","category":"conditioning","equipment":"Kısa Bant","isComplex":false,"group":"Hızlı Kondisyon","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":4},{"idx":126,"id":"mb_monster_walk","name":"Mini Bant Yan Yürüyüş (Monster Walk)","muscle":"Yan Kalça (Gluteus Medius), Dış Ön Bacak","category":"legs_hinge","equipment":"Kısa Bant","isComplex":false,"group":"Alt Vücut İzolasyon","mode":"reps","repSec":2.8,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":127,"id":"mb_glute_bridge_abduction","name":"Mini Bantlı Kalça Köprüsü & Açış","muscle":"Ana Kalça, Yan Kalça, Arka Bacak","category":"legs_hinge","equipment":"Kısa Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":128,"id":"mb_banded_squat","name":"Mini Bantlı Squat (Diz Açışı)","muscle":"Ön Bacak (Quad), Yan Kalça, Ana Kalça","category":"legs_quad","equipment":"Kısa Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":129,"id":"mb_external_rotation","name":"Mini Bant Omuz Dış Rotasyon","muscle":"Arka Omuz, Yan Omuz, Rotator Cuff","category":"pull","equipment":"Kısa Bant","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":130,"id":"mb_clamshell","name":"Mini Bant Clamshell (İstiridye Açışı)","muscle":"Yan Kalça (Gluteus Medius)","category":"legs_hinge","equipment":"Kısa Bant","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":131,"id":"rb_pull_apart","name":"Uzun Bant Açış (Band Pull-Apart)","muscle":"Arka Omuz, Orta Sırt (Rhomboid)","category":"pull","equipment":"Uzun Bant","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":132,"id":"rb_lat_pulldown","name":"Uzun Bant Üstten Çekiş (Band Pulldown)","muscle":"Kanat (Latissimus), Orta Sırt, Biceps","category":"pull","equipment":"Uzun Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":133,"id":"rb_seated_row","name":"Uzun Bant Oturarak Çekiş (Seated Row)","muscle":"Orta Sırt, Kanat, Biceps","category":"pull","equipment":"Uzun Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":134,"id":"rb_chest_press","name":"Uzun Bant Göğüs İtiş (Band Chest Press)","muscle":"Orta Göğüs, Ön Omuz, Triceps","category":"push","equipment":"Uzun Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":135,"id":"rb_bicep_curl","name":"Uzun Bant Biceps Curl","muscle":"Pazu (Biceps)","category":"pull","equipment":"Uzun Bant","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":136,"id":"rb_triceps_pushdown","name":"Uzun Bant Triceps Pushdown","muscle":"Arka Kol (Triceps Yan & Uzun Baş)","category":"push","equipment":"Uzun Bant","isComplex":false,"group":"Üst Vücut İzolasyon","mode":"reps","repSec":2.7,"defaultReps":12,"sideMultiplier":1,"setupSec":6},{"idx":137,"id":"rb_good_morning","name":"Uzun Bant Good Morning / RDL","muscle":"Arka Bacak (Hamstring), Ana Kalça, Alt Bel","category":"legs_hinge","equipment":"Uzun Bant","isComplex":false,"group":"Bant Bileşik","mode":"reps","repSec":3.2,"defaultReps":12,"sideMultiplier":1,"setupSec":7},{"idx":138,"id":"db_glute_bridge_chest_press","name":"Kalça Köprüsü Dambıl Presi","muscle":"Alt Göğüs, Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Dambıl","isComplex":false,"group":"Dambıl/KB Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":9},{"idx":139,"id":"mach_decline_cable_press","name":"Aşağı Açılı Kablo Göğüs Presi","muscle":"Alt Göğüs, Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Makine/Kablo Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":140,"id":"mach_single_arm_decline_cable_fly","name":"Tek Kol Yüksekten Aşağıya Kablo Çekişi","muscle":"Alt Göğüs, Orta Göğüs","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":141,"id":"mach_decline_chest_press","name":"Makinede Aşağı İtiş (Decline Chest Press)","muscle":"Alt Göğüs, Arka Kol Dış Baş, Arka Kol Alt Baş","category":"push","equipment":"Makine & Kablo","isComplex":false,"group":"Makine/Kablo Bileşik","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":142,"id":"bw_dead_bug","name":"Dead Bug","muscle":"Derin İç Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":143,"id":"bw_bicycle_crunch","name":"Bicycle Crunch (Bisiklet Mekik)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":144,"id":"bw_reverse_crunch","name":"Reverse Crunch (Ters Mekik)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":145,"id":"bw_crunch","name":"Abdominal Crunch (Klasik Mekik)","muscle":"Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":146,"id":"bw_heel_touches","name":"Heel Touches (Topuk Dokunuşu)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":147,"id":"bw_side_plank","name":"Side Plank (Yan Plank)","muscle":"Yan Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Süreli / Taşıma","mode":"time_sec","repSec":1,"defaultReps":30,"sideMultiplier":2,"setupSec":8},{"idx":148,"id":"bw_v_up","name":"V-Up (Çakı)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":149,"id":"bw_knee_touch_crunch","name":"Knee Touch Crunch (Dize Dokunarak Mekik)","muscle":"Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":150,"id":"bw_tuck_crunch","name":"Tuck Crunch (Dizler Havada Mekik)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":151,"id":"bw_cross_body_crunch","name":"Cross-Body Crunch (Çapraz Mekik)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":152,"id":"bw_seated_leg_overs","name":"Seated Leg Overs (Oturarak Bacak Aşırma)","muscle":"Ön Karın, Yan Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":153,"id":"bw_seated_oblique_knee_tucks","name":"Seated Oblique Knee Tucks (Oturarak Yana Diz Çekme)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Vücut Ağırlığı","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":154,"id":"db_dead_bug","name":"Dumbbell Dead Bug (Dambıl Dead Bug)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":155,"id":"db_alternating_twist_situp","name":"Alternating Twist Sit-Up (Dambıllı Döner Mekik)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":3,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":156,"id":"db_bear_plank_pull_walkout","name":"Bear Plank DB Pull-Through Walk-Out (Ayı Duruşu Dambıl Çekiş & Adımlama)","muscle":"Derin İç Karın, Yan Karın, Ön Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"4 Fazlı Kompleks","mode":"reps","repSec":7.5,"defaultReps":12,"sideMultiplier":1,"setupSec":8},{"idx":157,"id":"db_single_arm_straight_leg_toe_touch","name":"Single-Arm Dumbbell Straight-Leg Toe Touch (Tek Kol Dambıl Tek Düz Bacak Uzanış)","muscle":"Ön Karın, Yan Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":158,"id":"db_cross_toe_touch","name":"Cross Toe Touch (Tek El Dambıl Çapraz Ayak Ucu Uzanış)","muscle":"Yan Karın, Ön Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Tek Taraflı İzolasyon/Core","mode":"reps","repSec":2.6,"defaultReps":12,"sideMultiplier":2,"setupSec":8},{"idx":159,"id":"db_toe_touch_crunch","name":"Dumbbell Toe Touch Crunch (Dambıllar Havada Sabit Bacak İndirme)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5},{"idx":160,"id":"db_plank_pass_through","name":"Dumbbell Plank Pass-Through (Plank Altından Dambıl Geçişi)","muscle":"Derin İç Karın, Yan Karın, Ön Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Sıralı Sağ-Sol Çekiş","mode":"reps","repSec":3.5,"defaultReps":12,"sideMultiplier":1.5,"setupSec":8},{"idx":161,"id":"db_jackknife_toe_reach","name":"Dumbbell Jackknife Toe Reach (Dambıl Jackknife / Dinamik Ayak Ucu Crunch)","muscle":"Ön Karın, Derin İç Karın","category":"core","equipment":"Dambıl","isComplex":false,"group":"Dinamik Core","mode":"reps","repSec":2.5,"defaultReps":12,"sideMultiplier":1,"setupSec":5}];
+const STORAGE_KEY = 'celik_hareket_sure_onay_v2';
+
+let userEdits = {};
+try {
+  userEdits = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+} catch (e) {
+  userEdits = {};
+}
+
+function saveEdits() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(userEdits));
+  } catch (e) {}
+  updateStats();
+}
+
+function getMergedRow(base) {
+  const ed = userEdits[base.id] || {};
+  return {
+    ...base,
+    repSec: ed.repSec !== undefined ? Number(ed.repSec) : base.repSec,
+    defaultReps: ed.defaultReps !== undefined ? Number(ed.defaultReps) : base.defaultReps,
+    sideMultiplier: ed.sideMultiplier !== undefined ? Number(ed.sideMultiplier) : base.sideMultiplier,
+    setupSec: ed.setupSec !== undefined ? Number(ed.setupSec) : base.setupSec,
+    approved: Boolean(ed.approved),
+    note: ed.note !== undefined ? String(ed.note) : ''
+  };
+}
+
+function isRowModified(r, base) {
+  return r.repSec !== base.repSec ||
+    r.defaultReps !== base.defaultReps ||
+    r.sideMultiplier !== base.sideMultiplier ||
+    r.setupSec !== base.setupSec ||
+    Boolean(r.note && r.note.trim());
+}
+
+function formatDuration(sec) {
+  const s = Math.round(sec);
+  if (s < 60) return s + ' sn';
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return s + ' sn (' + m + ' dk' + (rem > 0 ? ' ' + rem + ' sn' : '') + ')';
+}
+
+function calcSetTiming(r) {
+  const activeSec = Math.round(r.repSec * r.defaultReps * r.sideMultiplier);
+  const totalSec = activeSec + Math.round(r.setupSec);
+  return { activeSec, totalSec };
+}
+
+function matchesFilter(r, filterVal, q) {
+  if (q) {
+    const hay = (r.name + ' ' + r.muscle + ' ' + r.equipment + ' ' + r.group + ' ' + r.note).toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  if (filterVal === 'all') return true;
+  if (filterVal === 'push') return r.category === 'push';
+  if (filterVal === 'pull') return r.category === 'pull';
+  if (filterVal === 'legs') return r.category.startsWith('legs');
+  if (filterVal === 'core') return r.category === 'core';
+  if (filterVal === 'complex') return r.isComplex;
+  if (filterVal === 'unilateral') return r.sideMultiplier > 1;
+  if (filterVal === 'timed') return r.mode !== 'reps';
+  if (filterVal === 'noted') {
+    const base = BASE_EXERCISES.find(b => b.id === r.id);
+    return isRowModified(r, base);
+  }
+  if (filterVal === 'approved') return r.approved;
+  if (filterVal === 'pending') return !r.approved;
+  return true;
+}
+
+function escHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateStats() {
+  let approvedCount = 0;
+  let noteCount = 0;
+  BASE_EXERCISES.forEach(base => {
+    const r = getMergedRow(base);
+    if (r.approved) approvedCount++;
+    if (isRowModified(r, base)) noteCount++;
+  });
+  document.getElementById('statTotal').textContent = BASE_EXERCISES.length;
+  document.getElementById('statApproved').textContent = approvedCount;
+  document.getElementById('statNotes').textContent = noteCount;
+}
+
+function renderTable() {
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const filterVal = document.getElementById('filterSelect').value;
+  const tbody = document.getElementById('tableBody');
+
+  const visible = BASE_EXERCISES.map(getMergedRow).filter(r => matchesFilter(r, filterVal, q));
+  tbody.innerHTML = visible.map(r => {
+    const base = BASE_EXERCISES.find(b => b.id === r.id);
+    const modified = isRowModified(r, base);
+    const { activeSec, totalSec } = calcSetTiming(r);
+    const unitTxt = r.mode === 'cardio_min' ? 'dk' : (r.mode === 'time_sec' ? 'sn' : 'tekrar');
+    const rowCls = [
+      r.approved ? 'is-approved' : '',
+      modified ? 'has-note' : ''
+    ].filter(Boolean).join(' ');
+
+    return `
+      <tr class="${rowCls}" data-id="${escHtml(r.id)}">
+        <td class="col-idx">${r.idx}</td>
+        <td>
+          <div class="ex-name">${escHtml(r.name)}</div>
+          <div class="ex-meta">${escHtml(r.muscle)} • ${escHtml(r.equipment)}</div>
+          <span class="group-tag">${escHtml(r.group)}</span>
+        </td>
+        <td>
+          <input type="number" class="num-input" step="0.5" min="0.5" value="${r.repSec}"
+            ${r.mode === 'time_sec' ? 'disabled title="Süreli harekette saniye bazlı hesaplanır"' : ''}
+            onchange="updateField('${escHtml(r.id)}', 'repSec', this.value)">
+          <span class="unit-lbl">sn</span>
+        </td>
+        <td>
+          <input type="number" class="num-input" step="1" min="1" value="${r.defaultReps}"
+            onchange="updateField('${escHtml(r.id)}', 'defaultReps', this.value)">
+          <span class="unit-lbl">${unitTxt}</span>
+        </td>
+        <td>
+          <select class="side-select" onchange="updateField('${escHtml(r.id)}', 'sideMultiplier', this.value)">
+            <option value="1" ${r.sideMultiplier === 1 ? 'selected' : ''}>Tek Yön (×1)</option>
+            <option value="1.5" ${r.sideMultiplier === 1.5 ? 'selected' : ''}>Sıralı (×1.5)</option>
+            <option value="2" ${r.sideMultiplier === 2 ? 'selected' : ''}>Sağ+Sol (×2)</option>
+          </select>
+        </td>
+        <td>
+          <input type="number" class="num-input" step="1" min="0" value="${r.setupSec}"
+            onchange="updateField('${escHtml(r.id)}', 'setupSec', this.value)">
+          <span class="unit-lbl">sn</span>
+        </td>
+        <td>
+          <div class="set-total-main" id="total_${escHtml(r.id)}">${formatDuration(totalSec)}</div>
+          <div class="set-total-sub" id="sub_${escHtml(r.id)}">${activeSec} sn efor + ${r.setupSec} sn hazırlık</div>
+        </td>
+        <td>
+          <label class="approve-wrap ${r.approved ? 'checked' : ''}" id="lbl_${escHtml(r.id)}">
+            <input type="checkbox" ${r.approved ? 'checked' : ''} onchange="toggleApprove('${escHtml(r.id)}', this.checked)">
+            <span>${r.approved ? 'Onaylandı' : 'Onayla'}</span>
+          </label>
+        </td>
+        <td>
+          <input type="text" class="note-input" placeholder="Düzeltme veya not yazın..." value="${escHtml(r.note)}"
+            oninput="updateNote('${escHtml(r.id)}', this.value)">
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  updateStats();
+}
+
+function updateField(id, field, rawVal) {
+  const num = Number(rawVal);
+  if (!Number.isFinite(num) || num < 0) return;
+  if (!userEdits[id]) userEdits[id] = {};
+  userEdits[id][field] = num;
+  saveEdits();
+
+  const base = BASE_EXERCISES.find(b => b.id === id);
+  const r = getMergedRow(base);
+  const { activeSec, totalSec } = calcSetTiming(r);
+  const totEl = document.getElementById('total_' + id);
+  const subEl = document.getElementById('sub_' + id);
+  if (totEl) totEl.textContent = formatDuration(totalSec);
+  if (subEl) subEl.textContent = activeSec + ' sn efor + ' + r.setupSec + ' sn hazırlık';
+  const tr = document.querySelector('tr[data-id="' + id + '"]');
+  if (tr) tr.classList.toggle('has-note', isRowModified(r, base));
+}
+
+function toggleApprove(id, checked) {
+  if (!userEdits[id]) userEdits[id] = {};
+  userEdits[id].approved = Boolean(checked);
+  saveEdits();
+  const lbl = document.getElementById('lbl_' + id);
+  if (lbl) {
+    lbl.classList.toggle('checked', checked);
+    const span = lbl.querySelector('span');
+    if (span) span.textContent = checked ? 'Onaylandı' : 'Onayla';
+  }
+  const tr = document.querySelector('tr[data-id="' + id + '"]');
+  if (tr) tr.classList.toggle('is-approved', checked);
+}
+
+function updateNote(id, val) {
+  if (!userEdits[id]) userEdits[id] = {};
+  userEdits[id].note = val;
+  saveEdits();
+  const base = BASE_EXERCISES.find(b => b.id === id);
+  const r = getMergedRow(base);
+  const tr = document.querySelector('tr[data-id="' + id + '"]');
+  if (tr) tr.classList.toggle('has-note', isRowModified(r, base));
+}
+
+function applyGlobalDefaultReps() {
+  const inp = document.getElementById('globalDefaultRepsInput');
+  const val = Math.max(1, Math.min(50, Math.round(Number(inp ? inp.value : 12) || 12)));
+  if (inp) inp.value = String(val);
+  BASE_EXERCISES.forEach(base => {
+    if (base.mode === 'reps') {
+      base.defaultReps = val;
+      if (userEdits[base.id] && userEdits[base.id].defaultReps !== undefined) {
+        delete userEdits[base.id].defaultReps;
+      }
+    }
+  });
+  saveEdits();
+  renderTable();
+  showToast('Tüm tekrarlı hareketler ' + val + ' tekrar üzerinden güncellendi.');
+}
+
+function approveAllVisible() {
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const filterVal = document.getElementById('filterSelect').value;
+  const visible = BASE_EXERCISES.map(getMergedRow).filter(r => matchesFilter(r, filterVal, q));
+  visible.forEach(r => {
+    if (!userEdits[r.id]) userEdits[r.id] = {};
+    userEdits[r.id].approved = true;
+  });
+  saveEdits();
+  renderTable();
+  showToast(visible.length + ' hareket onaylandı.');
+}
+
+function buildReportPayload() {
+  const all = BASE_EXERCISES.map(base => {
+    const r = getMergedRow(base);
+    const { totalSec } = calcSetTiming(r);
+    return {
+      id: r.id,
+      name: r.name,
+      repSec: r.repSec,
+      defaultReps: r.defaultReps,
+      sideMultiplier: r.sideMultiplier,
+      setupSec: r.setupSec,
+      setTotalSec: totalSec,
+      approved: r.approved,
+      modified: isRowModified(r, base),
+      note: r.note || ''
+    };
+  });
+  const changes = all.filter(x => x.modified);
+  return {
+    total: all.length,
+    approvedCount: all.filter(x => x.approved).length,
+    modifiedCount: changes.length,
+    changes,
+    all
+  };
+}
+
+function copyReport() {
+  const payload = buildReportPayload();
+  const lines = [];
+  lines.push('Toplam: ' + payload.total + ' | Onaylanan: ' + payload.approvedCount + ' | Düzeltme: ' + payload.modifiedCount);
+  if (payload.changes.length === 0) {
+    lines.push('Değişiklik veya düzeltme notu yok, mevcut süreler onaylı.');
+  } else {
+    payload.changes.forEach(c => {
+      lines.push('- ' + c.name + ' (' + c.id + '): 1 yapış=' + c.repSec + 'sn, hedef=' + c.defaultReps + ', yön=x' + c.sideMultiplier + ', hazırlık=' + c.setupSec + 'sn (Set=' + c.setTotalSec + 'sn)' + (c.note ? ' | Not: ' + c.note : ''));
+    });
+  }
+  const text = lines.join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('Özet panoya kopyalandı.')).catch(() => downloadReport());
+  } else {
+    downloadReport();
+  }
+}
+
+function downloadReport() {
+  const payload = buildReportPayload();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hareket-sureleri-onay.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Onay dosyası indirildi.');
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTmr);
+  window._toastTmr = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+renderTable();
+</script>
+</body>
+</html>

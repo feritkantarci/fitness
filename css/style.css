@@ -16379,8 +16379,8 @@ html, body {
 
 .gen-dur-pills-grid {
     display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px !important;
 }
 
 .gen-dur-pill {
@@ -16389,13 +16389,83 @@ html, body {
     border: 1.5px solid rgba(167, 139, 250, 0.24) !important;
     border-radius: 12px !important;
     color: #CBD5E1 !important;
-    font-size: 13px !important;
+    font-size: 12.5px !important;
     font-weight: 700 !important;
-    padding: 10px 6px !important;
+    padding: 10px 4px !important;
     min-height: 42px !important;
     cursor: pointer !important;
     transition: all 0.16s ease !important;
     text-align: center !important;
+    white-space: nowrap !important;
+}
+
+.timing-editor-btn {
+    appearance: none;
+    margin-left: auto;
+    background: #181530;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    color: #DDD6FE;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.timing-editor-btn:hover {
+    border-color: #A78BFA;
+    color: #FFFFFF;
+}
+
+#exerciseTimingEditorModal .modal-box {
+    background: #181530;
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    color: #F8FAFC;
+    overscroll-behavior: contain;
+}
+
+.timing-modal-input,
+.timing-modal-select {
+    background: #121024;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 8px;
+    color: #F8FAFC;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    outline: none;
+}
+
+.timing-modal-input:focus,
+.timing-modal-select:focus {
+    border-color: #8B5CF6;
+}
+
+.timing-row-card {
+    background: #121024;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.timing-row-card.is-edited {
+    border-color: rgba(252, 211, 77, 0.45);
+}
+
+.timing-row-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+@media (max-width: 520px) {
+    .timing-row-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .gen-dur-pill:hover {

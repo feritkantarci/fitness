@@ -748,11 +748,37 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         });
         const cardVol = eng.calculateExerciseSetVolume({ id: 'cond_indoor_row', category: 'conditioning' }, 50, 20);
         const sc = eng.calculateWeeklyFitnessAndCardioScores(0);
+
+        // Bug-Memory: Tüm antrenman süresi (durationSec: 2580 = 43 dk) Kettlebell Swing süresini ezmemeli
+        ctx.__seedState({
+          history: [{
+            id: 'h11_kb',
+            date: todayIso,
+            dateFormatted: todayIso,
+            healthSummary: { durationSec: 2580, heartrateAvg: 114, heartrateMax: 148 },
+            exercises: [
+              {
+                id: 'kb_swing',
+                name: 'Kettlebell Swing',
+                category: 'legs_hinge',
+                sets: [
+                  { weight: 16, reps: 15, completed: true },
+                  { weight: 16, reps: 15, completed: true },
+                  { weight: 16, reps: 15, completed: true }
+                ],
+                healthTelemetry: { durationSec: 2580, timeUnderTensionSec: 180, avgHeartrate: 114 }
+              }
+            ]
+          }]
+        });
+        const scKb = eng.calculateWeeklyFitnessAndCardioScores(0);
         const ok = cardVol === 0
           && sc.fitness.totalStrengthSetsDone === 0
           && sc.cardio.totalRawCardioMin === 23
-          && sc.cardio.totalEqCardioMin === 26;
-        return { ok, actual: `cardVol=${cardVol}, strSets=${sc.fitness.totalStrengthSetsDone}, rawMin=${sc.cardio.totalRawCardioMin}, eqMin=${sc.cardio.totalEqCardioMin}` };
+          && sc.cardio.totalEqCardioMin === 26
+          && scKb.cardio.totalRawCardioMin === 3
+          && scKb.cardio.totalEqCardioMin === 3;
+        return { ok, actual: `cardVol=${cardVol}, strSets=${sc.fitness.totalStrengthSetsDone}, rawMin=${sc.cardio.totalRawCardioMin}, eqMin=${sc.cardio.totalEqCardioMin}, kbRaw=${scKb.cardio.totalRawCardioMin}` };
       }
     },
     {
@@ -5166,6 +5192,106 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         })()`, ctx);
         const ok = Boolean(res && res.noFakeTelemetry && res.noFakeHrOk && res.isolationOk);
         return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T71',
+      owner: 'generator-guard',
+      title: '161 Hareket Biyomekanik Süre Motoru, Düzenlenebilir Süre Modali, Süresiz Mod & Aşırı Yoğunluk Koruması',
+      expected: '16 kullanıcı ayarı+3 açık kardiyo hariç tutma tam, override kalıcı/sıfırlanır, 20<30<45<60 dk artan hareket/süre, >=65 dk overload uyarısı ve sonraki seansa +8s uzamış koruma',
+      run: () => {
+        ctx.__seedState();
+        const indexHtml = fs.readFileSync(INDEX_PATH, 'utf8');
+        const htmlHasEditorAndUnlimited = indexHtml.includes('id="exerciseTimingEditorModal"') &&
+          indexHtml.includes('id="btnOpenExerciseTimingModal"') &&
+          indexHtml.includes('data-dur="unlimited"') &&
+          indexHtml.includes('value="unlimited"');
+
+        const res = vm.runInContext(`(() => {
+          const expectedTotals = {
+            db_bench_press: 52, db_incline_press: 52, db_floor_press: 52,
+            db_overhead_press: 52, db_standing_overhead_press: 52,
+            db_russian_twist: 40, db_snatch: 80, kb_swing: 42,
+            kb_clean: 79, kb_half_snatch: 94, kb_gorilla_row: 53,
+            kb_turkish_getup: 370, kb_halo: 78
+          };
+          const editsOk = Object.entries(expectedTotals).every(([id, exp]) => getExerciseBiomechTimingProfile(id).oneSetTotalSec === exp);
+          const cardioExcludedOk = ['cond_indoor_row', 'cond_walking', 'cond_running'].every(id => getExerciseBiomechTimingProfile(id).excludedFromDurationCalc === true);
+
+          setUserExerciseTimingOverride('db_bench_press', { repSec: 4, defaultReps: 10, setupSec: 8 });
+          const ovSec = getExerciseBiomechTimingProfile('db_bench_press').oneSetTotalSec;
+          resetUserExerciseTimingOverrides('db_bench_press');
+          const restSec = getExerciseBiomechTimingProfile('db_bench_press').oneSetTotalSec;
+          const overrideOk = ovSec === 48 && restSec === 52;
+
+          selectedEquipments = ['dumbbell', 'bench', 'kettlebell', 'bodyweight'];
+          selectedSplits = ['full_body'];
+          selectedSplit = 'full_body';
+          const durEl = document.getElementById('paramDuration');
+          const styleEl = document.getElementById('paramStyle');
+          const prevDur = durEl ? durEl.value : '45';
+          const prevStyle = styleEl ? styleEl.value : 'superset';
+
+          const counts = {};
+          const mins = {};
+          let straightUnl = null;
+          try {
+            if (styleEl) styleEl.value = 'superset';
+            ['20', '30', '45', '60'].forEach(d => {
+              if (durEl) durEl.value = d;
+              localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+              handleGenerateWorkout('bb_hybrid', '');
+              counts[d] = currentGeneratedWorkout.exercises.length;
+              mins[d] = currentGeneratedWorkout.estimatedDurationMin;
+            });
+
+            if (styleEl) styleEl.value = 'straight';
+            if (durEl) durEl.value = 'unlimited';
+            localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+            handleGenerateWorkout('bb_hybrid', '');
+            straightUnl = {
+              cnt: currentGeneratedWorkout.exercises.length,
+              estMin: currentGeneratedWorkout.estimatedDurationMin,
+              overload: Boolean(currentGeneratedWorkout.isHighIntensityOverload),
+              hasWarn: Boolean(currentGeneratedWorkout.highIntensityWarning)
+            };
+          } finally {
+            if (durEl) durEl.value = prevDur;
+            if (styleEl) styleEl.value = prevStyle;
+            selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          }
+
+          const nowMs = Date.now();
+          setWorkoutLogs([{
+            id: 't71_ov',
+            date: toIsoDateKeyLocal(new Date(nowMs - 40 * 3600 * 1000)),
+            timestamp: nowMs - 40 * 3600 * 1000,
+            duration: 72,
+            isHighIntensityOverload: true,
+            totalSetsCompleted: 28,
+            exercises: [{
+              id: 'db_bench_press',
+              name: 'Dambıl Bench Press',
+              muscle: 'Göğüs',
+              completedSetsCount: 5,
+              sets: Array.from({ length: 5 }, (_, i) => ({ setNo: i + 1, weight: 25, reps: 12, completed: true }))
+            }]
+          }]);
+          const wkCtx = getRecentAndScheduledMuscleContext({ referenceTimeMs: nowMs });
+          const overloadProtected40h = wkCtx.adjacentPrevDaySubKeys31.has('chest_mid');
+
+          return {
+            editsOk,
+            cardioExcludedOk,
+            overrideOk,
+            scalingOk: counts['20'] >= 4 && counts['30'] >= 5 && counts['45'] >= 6 && counts['60'] >= 8 && mins['20'] < mins['30'] && mins['30'] < mins['45'] && mins['45'] < mins['60'],
+            unlimitedOverloadOk: Boolean(straightUnl && straightUnl.estMin >= 65 && straightUnl.overload && straightUnl.hasWarn),
+            overloadProtected40h
+          };
+        })()`, ctx);
+
+        const ok = htmlHasEditorAndUnlimited && Object.values(res).every(Boolean);
+        return { ok, actual: JSON.stringify({ htmlHasEditorAndUnlimited, ...res }) };
       }
     }
   ];

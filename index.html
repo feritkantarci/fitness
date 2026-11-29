@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=371">
+    <link rel="stylesheet" href="css/style.css?v=372">
     <style>
         /* CRITICAL STYLES TO PREVENT FOUC / UNSTYLED FLASH */
         html, body { background-color: #0B0A14; color: #F8FAFC; color-scheme: dark; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -260,7 +260,7 @@
                         <span class="modern-brand-title" translate="no">Çelik Kodu</span>
                         <div class="modern-brand-subrow">
                             <span id="headerActiveTabLabel">ÜRETİCİ</span>
-                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v371</span>
+                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v372</span>
                         </div>
                     </div>
                 </div>
@@ -292,7 +292,7 @@
                         <div class="header-popup-status-row">
                             <span class="header-popup-status-label">Sistem Durumu</span>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v371</span>
+                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v372</span>
                                 <span class="cloud-sync-badge" id="headerCloudSyncBadge" onclick="if(this.classList.contains('auth-required') && typeof reauthToLoginScreenPreservingLocalData === 'function'){ closeHeaderPopupMenu(); reauthToLoginScreenPreservingLocalData(); }" title="Bulut Eşitleme Durumu">Bulut Aktif</span>
                             </div>
                         </div>
@@ -456,9 +456,10 @@
 
                     <!-- 2. SEÇİM: SÜRE -->
                     <div class="gen-step-panel gen-always-open" id="genStepPanelDuration">
-                        <div class="gen-step-title">
+                        <div class="gen-step-title" style="width:100%;">
                             <span class="gen-step-badge">2</span>
                             <span>SÜRE</span>
+                            <button type="button" id="btnOpenExerciseTimingModal" class="timing-editor-btn" onclick="openExerciseTimingEditorModal()">Hareket Süreleri</button>
                         </div>
                         <div class="gen-collapsible-section" id="durationQuickSection">
                             <div class="gen-dur-pills-grid" id="genDurationQuickGrid" role="group" aria-label="Antrenman Süresi">
@@ -466,6 +467,7 @@
                                 <button type="button" class="gen-dur-pill" data-dur="30" onclick="setGeneratorDurationQuick('30')">30 dk</button>
                                 <button type="button" class="gen-dur-pill active" data-dur="45" onclick="setGeneratorDurationQuick('45')">45 dk</button>
                                 <button type="button" class="gen-dur-pill" data-dur="60" onclick="setGeneratorDurationQuick('60')">60 dk</button>
+                                <button type="button" class="gen-dur-pill" data-dur="unlimited" onclick="setGeneratorDurationQuick('unlimited')">Süresiz</button>
                             </div>
                         </div>
                     </div>
@@ -628,6 +630,7 @@
                                             <option value="30">30 dk</option>
                                             <option value="45" selected>45 dk</option>
                                             <option value="60">60 dk</option>
+                                            <option value="unlimited">Süresiz</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1989,12 +1992,46 @@
                 <!-- Steps & Cue -->
             </div>
 
+            <div id="exDetailInlineTimingBar" style="margin-top:12px; padding:10px; border-radius:10px; background:#121024; border:1px solid rgba(167,139,250,0.22); display:none;"></div>
+
             <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px;">
                 <button class="btn btn-outline" style="flex:1; min-width:80px;" onclick="closeExerciseDetailModal()">Kapat</button>
                 <button class="btn btn-outline" id="btnExDetailToggleHide" style="flex:1; min-width:90px; font-weight:700; transition:all 0.2s;" title="Kişisel havuzunuzdan gizleyin">Gizle</button>
                 <button class="btn btn-outline" id="btnExDetailAlt" style="flex:1.2; min-width:110px; color:var(--cyan); border-color:var(--cyan); font-weight:800;">Alternatifler</button>
                 <button class="btn btn-gold" id="btnExDetailAdd" style="flex:1.5; min-width:130px; font-weight:800;">+ Programa Ekle</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ==================== EXERCISE TIMING EDITOR MODAL ==================== -->
+    <div id="exerciseTimingEditorModal" class="modal-overlay" onclick="if(event.target === this) closeExerciseTimingEditorModal()">
+        <div class="modal-box" style="max-width: 720px; max-height: 92vh; display:flex; flex-direction:column; padding:16px;">
+            <div class="modal-header" style="margin-bottom:10px; align-items:center;">
+                <div>
+                    <h3 class="modal-title" style="font-size:16px; color:#FFFFFF; margin:0;">Hareket Süreleri</h3>
+                    <div id="exerciseTimingEditorSummary" style="font-size:11.5px; color:#94A3B8; margin-top:2px;">161 hareket • 12 tekrar varsayılan</div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Kapat" onclick="closeExerciseTimingEditorModal()" style="color:#CBD5E1;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
+                <input type="text" id="timingEditorSearchInput" class="timing-modal-input" style="flex:1; min-width:160px; font-weight:600;" placeholder="Hareket veya bölge ara..." oninput="renderExerciseTimingEditorRows()">
+                <select id="timingEditorFilterSelect" class="timing-modal-select" onchange="renderExerciseTimingEditorRows()">
+                    <option value="all">Tümü (161)</option>
+                    <option value="edited">Düzenlenenler</option>
+                    <option value="unilateral">Sağ+Sol Çift Yön</option>
+                    <option value="complex">Birleşik / Kompleks</option>
+                    <option value="timed">Süreli / Taşıma</option>
+                </select>
+                <div style="display:inline-flex; align-items:center; gap:5px;">
+                    <span style="font-size:11.5px; color:#94A3B8; font-weight:700;">Tekrar:</span>
+                    <input type="number" id="timingModalGlobalRepsInput" class="timing-modal-input" style="width:50px; text-align:center;" min="1" max="50" value="12">
+                    <button type="button" class="timing-editor-btn" style="margin-left:0; padding:6px 10px;" onclick="applyGlobalDefaultRepsInModal()">Uygula</button>
+                </div>
+                <button type="button" class="timing-editor-btn" style="margin-left:0; padding:6px 10px; color:#FCA5A5; border-color:rgba(248,113,113,0.35);" onclick="resetAllExerciseTimingsInModal()">Tümünü Sıfırla</button>
+            </div>
+
+            <div id="exerciseTimingEditorList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:2px;"></div>
         </div>
     </div>
 
@@ -2509,17 +2546,17 @@
     </script>
 
     <!-- ==================== JAVASCRIPT APPLICATION CORE ==================== -->
-    <script src="js/exercises-db.js?v=371"></script>
-    <script src="js/chiefs/shared-core.js?v=371"></script>
-    <script src="js/chiefs/bridge-customs.js?v=371"></script>
-    <script src="js/chiefs/liaison-subchiefs.js?v=371"></script>
-    <script src="js/chiefs/profile-chief.js?v=371"></script>
-    <script src="js/chiefs/library-chief.js?v=371"></script>
-    <script src="js/chiefs/history-chief.js?v=371"></script>
-    <script src="js/chiefs/analytics-chief.js?v=371"></script>
-    <script src="js/chiefs/generator-chief.js?v=371"></script>
-    <script src="js/chiefs/workout-chief.js?v=371"></script>
-    <script src="js/app.js?v=371"></script>
+    <script src="js/exercises-db.js?v=372"></script>
+    <script src="js/chiefs/shared-core.js?v=372"></script>
+    <script src="js/chiefs/bridge-customs.js?v=372"></script>
+    <script src="js/chiefs/liaison-subchiefs.js?v=372"></script>
+    <script src="js/chiefs/profile-chief.js?v=372"></script>
+    <script src="js/chiefs/library-chief.js?v=372"></script>
+    <script src="js/chiefs/history-chief.js?v=372"></script>
+    <script src="js/chiefs/analytics-chief.js?v=372"></script>
+    <script src="js/chiefs/generator-chief.js?v=372"></script>
+    <script src="js/chiefs/workout-chief.js?v=372"></script>
+    <script src="js/app.js?v=372"></script>
     <script>
         function getNotifStorageKey() {
             const uid = localStorage.getItem('celik_kodu_active_user_id') || 'default';
@@ -2716,6 +2753,6 @@
             </div>
         </div>
     </div>
-    <script src="js/garmin-tredict-bridge.js?v=371" defer></script>
+    <script src="js/garmin-tredict-bridge.js?v=372" defer></script>
 </body>
 </html>
