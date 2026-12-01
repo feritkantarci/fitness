@@ -1,4 +1,4 @@
-const CACHE_NAME = 'celik-kodu-cache-v372';
+const CACHE_NAME = 'celik-kodu-cache-v376';
 const ASSETS = [
   './',
   './index.html',
@@ -279,7 +279,25 @@ const ASSETS = [
   './assets/guides/guide_mach_straight_arm_pulldown_form.jpg',
   './assets/guides/guide_mach_straight_arm_pulldown_anatomi.jpg',
   './assets/guides/guide_bw_hyperextension_form.jpg',
-  './assets/guides/guide_bw_hyperextension_anatomi.jpg'
+  './assets/guides/guide_bw_hyperextension_anatomi.jpg',
+  './assets/opengym/clips/db_alt_dumbbell_swing.mp4',
+  './assets/opengym/stills/db_alt_dumbbell_swing.webp',
+  './assets/exercises/db_alt_dumbbell_swing.gif',
+  './assets/opengym/clips/db_front_squat_knee_drive.mp4',
+  './assets/opengym/stills/db_front_squat_knee_drive.webp',
+  './assets/exercises/db_front_squat_knee_drive.gif',
+  './assets/opengym/clips/db_reverse_lunge_overhead_arc.mp4',
+  './assets/opengym/stills/db_reverse_lunge_overhead_arc.webp',
+  './assets/exercises/db_reverse_lunge_overhead_arc.gif',
+  './assets/opengym/clips/db_hang_clean_to_squat.mp4',
+  './assets/opengym/stills/db_hang_clean_to_squat.webp',
+  './assets/exercises/db_hang_clean_to_squat.gif',
+  './assets/opengym/clips/db_reverse_lunge_bicep_curl.mp4',
+  './assets/opengym/stills/db_reverse_lunge_bicep_curl.webp',
+  './assets/exercises/db_reverse_lunge_bicep_curl.gif',
+  './assets/opengym/clips/db_split_clean_push_press.mp4',
+  './assets/opengym/stills/db_split_clean_push_press.webp',
+  './assets/exercises/db_split_clean_push_press.gif'
 ];
 
 self.addEventListener('install', (event) => {

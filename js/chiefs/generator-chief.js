@@ -80,6 +80,7 @@
             } else {
                 el.innerText = `${labels.join(', ')} (${labels.length} Seçili)`;
             }
+            if (typeof syncAiCoachContextUI === 'function') syncAiCoachContextUI();
         }
 
         function normalizeLegacyWorkoutStyle(rawStyle) {
@@ -92,15 +93,30 @@
         }
         window.normalizeLegacyWorkoutStyle = normalizeLegacyWorkoutStyle;
 
+        const STYLE_DESCRIPTIONS = {
+            superset: 'Ana bileşik hareketler düz set, destek hareketler ikişerli süperset (dinlenmesiz peş peşe) kurulur.',
+            complex: 'Ekipmanı bırakmadan tüm istasyonları peş peşe uygular, tur sonunda tam dinlenirsin.',
+            superset_light: 'Programın çoğu düz set ilerler; yalnızca son iki hareket kapanış süperseti olarak eşleşir.',
+            superset_intense: 'Tüm hareketler ikişerli süperset blokları halinde eşleştirilir; süre kısa, tempo yüksektir.',
+            straight: 'Her hareketin tüm setleri tam dinlenmeyle bitirilir, sonra sıradaki harekete geçilir.',
+            paced_strength: 'Her dakika başı yeni set başlar: yüksek yükle 1–3 patlayıcı tekrar, kalan ~45 sn dinlenme.',
+            paced_hypertrophy: 'Her dakika başı yeni set başlar: orta-yüksek yükle 6–10 kontrollü tekrar, kalan ~30 sn dinlenme.',
+            paced_conditioning: 'Her dakika başı yeni set başlar: hafif-orta yükle 10–12 hızlı tekrar, kalan ~20–25 sn dinlenme.'
+        };
+
         function updateSelectedParamLabel() {
             const el = document.getElementById('selectedParamLabel');
             const styleEl = document.getElementById('paramStyle');
             const goalEl = document.getElementById('paramGoal');
             const durEl = document.getElementById('paramDuration');
+            const styleDescEl = document.getElementById('paramStyleDesc');
             const goalGroup = goalEl ? goalEl.closest('.param-group') : null;
             const normalizedStyle = styleEl ? normalizeLegacyWorkoutStyle(styleEl.value) : '';
             if (styleEl && normalizedStyle && styleEl.value !== normalizedStyle && Array.from(styleEl.options || []).some(o => o.value === normalizedStyle)) {
                 styleEl.value = normalizedStyle;
+            }
+            if (styleDescEl) {
+                styleDescEl.textContent = STYLE_DESCRIPTIONS[normalizedStyle] || STYLE_DESCRIPTIONS.superset;
             }
             const pacedGoalMap = {
                 paced_strength: 'strength',
@@ -111,7 +127,12 @@
             if (isSplitPaced) {
                 if (goalEl) goalEl.value = pacedGoalMap[normalizedStyle];
                 if (goalGroup) goalGroup.style.display = 'none';
+                if (styleEl && styleEl.dataset) styleEl.dataset.prevWasPaced = '1';
             } else {
+                if (goalEl && styleEl && styleEl.dataset && styleEl.dataset.prevWasPaced === '1') {
+                    goalEl.value = 'hypertrophy';
+                    delete styleEl.dataset.prevWasPaced;
+                }
                 if (goalGroup) goalGroup.style.display = '';
             }
 
@@ -124,11 +145,12 @@
             }
 
             if (!el) return;
-            const styleTxt = styleEl ? styleEl.options[styleEl.selectedIndex].text.replace(/^[^\w\sÇĞİÖŞÜçğıöşü]*\s*/, '').split('(')[0].trim() : 'Orta Süperset';
-            const goalTxt = goalEl ? goalEl.options[goalEl.selectedIndex].text.replace(/^[^\w\sÇĞİÖŞÜçğıöşü]*\s*/, '').split('(')[0].trim() : 'Kas';
+            const styleTxt = (styleEl && styleEl.options && styleEl.options[styleEl.selectedIndex])
+                ? styleEl.options[styleEl.selectedIndex].text.replace(/^[^\w\sÇĞİÖŞÜçğıöşü]*\s*/, '').split('(')[0].trim()
+                : 'Orta Süperset';
             const durTxt = durEl ? (durEl.value === 'unlimited' ? 'Süresiz' : durEl.value + ' Dk') : '45 Dk';
 
-            el.innerText = isSplitPaced ? `${styleTxt} • ${durTxt}` : `${styleTxt} • ${goalTxt} • ${durTxt}`;
+            el.innerText = `${styleTxt} • ${durTxt}`;
         }
 
         function setGeneratorDurationQuick(val) {
@@ -144,6 +166,7 @@
                 setAiGeneratorScope('single');
             }
             updateSelectedParamLabel();
+            if (typeof syncAiCoachContextUI === 'function') syncAiCoachContextUI();
         }
         window.setGeneratorDurationQuick = setGeneratorDurationQuick;
 
@@ -457,6 +480,7 @@
             if (typeof renderCustomRoutine === 'function') renderCustomRoutine();
             if (typeof renderStudioExerciseCatalog === 'function') renderStudioExerciseCatalog();
         }
+        window.toggleEquip = toggleEquip;
 
         function setQuickEquip(type) {
             if (type === 'all') {
@@ -474,6 +498,7 @@
             if (typeof renderCustomRoutine === 'function') renderCustomRoutine();
             if (typeof renderStudioExerciseCatalog === 'function') renderStudioExerciseCatalog();
         }
+        window.toggleEquip = toggleEquip;
 
         function renderEquipChips() {
             const chips = document.querySelectorAll('#equipChipsWrap .equip-chip');
@@ -615,6 +640,12 @@
             'db_russian_twist': { id: '3449', name: "Dambıl Russian Twist", clip: 'assets/opengym/clips/3449.mp4', still: 'assets/opengym/stills/3449.webp' },
             'db_snatch': { id: '3888', name: "Dambıl Snatch", clip: 'assets/opengym/clips/3888.mp4', still: 'assets/opengym/stills/3888.webp' },
             'db_swing': { id: '0549', name: "Dambıl Swing", clip: 'assets/opengym/clips/0549.mp4', still: 'assets/opengym/stills/0549.webp' },
+            'db_alt_dumbbell_swing': { id: 'db_alt_dumbbell_swing', name: "El Değiştirmeli Tek Kol Dambıl Swing", clip: 'assets/opengym/clips/db_alt_dumbbell_swing.mp4', still: 'assets/opengym/stills/db_alt_dumbbell_swing.webp' },
+            'db_front_squat_knee_drive': { id: 'db_front_squat_knee_drive', name: "Dambıl Ön Squat & Diz Çekiş", clip: 'assets/opengym/clips/db_front_squat_knee_drive.mp4', still: 'assets/opengym/stills/db_front_squat_knee_drive.webp' },
+            'db_reverse_lunge_overhead_arc': { id: 'db_reverse_lunge_overhead_arc', name: "Dambıl Reverse Lunge & Başüstü Açış", clip: 'assets/opengym/clips/db_reverse_lunge_overhead_arc.mp4', still: 'assets/opengym/stills/db_reverse_lunge_overhead_arc.webp' },
+            'db_hang_clean_to_squat': { id: 'db_hang_clean_to_squat', name: "Dambıl Hang Squat Clean", clip: 'assets/opengym/clips/db_hang_clean_to_squat.mp4', still: 'assets/opengym/stills/db_hang_clean_to_squat.webp' },
+            'db_reverse_lunge_bicep_curl': { id: 'db_reverse_lunge_bicep_curl', name: "Dambıl Reverse Lunge & Biceps Curl", clip: 'assets/opengym/clips/db_reverse_lunge_bicep_curl.mp4', still: 'assets/opengym/stills/db_reverse_lunge_bicep_curl.webp' },
+            'db_split_clean_push_press': { id: 'db_split_clean_push_press', name: "Dambıl Split Lunge Clean & Pres", clip: 'assets/opengym/clips/db_split_clean_push_press.mp4', still: 'assets/opengym/stills/db_split_clean_push_press.webp' },
             'kb_swing': { id: '0549', name: "Kettlebell Swing", clip: 'assets/opengym/clips/0549.mp4', still: 'assets/opengym/stills/0549.webp' },
             'kb_clean': { id: '4543', name: "Kettlebell Clean", clip: 'assets/opengym/clips/4543.mp4', still: 'assets/opengym/stills/4543.webp' },
             'kb_press': { id: '0538', name: "Kettlebell Press", clip: 'assets/opengym/clips/0538.mp4', still: 'assets/opengym/stills/0538.webp' },
@@ -1584,6 +1615,1006 @@
         }
         window.confirmQuickAiPrecheckAndGenerate = confirmQuickAiPrecheckAndGenerate;
 
+        function buildCompactCatalogForAiPrompt(wishParsed = null, maxItems = 180) {
+            if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return [];
+            const excludedIds = (wishParsed && wishParsed.excludedIds) ? wishParsed.excludedIds : new Set();
+            const excludedKws = (wishParsed && Array.isArray(wishParsed.excludedKeywords)) ? wishParsed.excludedKeywords : [];
+            const eligible = EXERCISES_DB.filter(ex => {
+                if (!ex || !ex.id) return false;
+                if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(ex.id)) return false;
+                if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(ex)) return false;
+                if (excludedIds.has(ex.id)) return false;
+                if (excludedKws.length > 0 && typeof normSearchText === 'function') {
+                    const nName = normSearchText(ex.name || '');
+                    const nId = normSearchText(ex.id || '');
+                    if (excludedKws.some(kw => {
+                        const nkw = normSearchText(kw);
+                        return nkw.length >= 2 && (nName.includes(nkw) || nId.includes(nkw));
+                    })) return false;
+                }
+                return true;
+            });
+            if (eligible.length <= maxItems) return eligible;
+            // Kategori dengeli kırpma
+            const buckets = {};
+            eligible.forEach(ex => {
+                const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
+                    ? 'functional'
+                    : (ex.mechanic === 'isolation' ? 'isolation' : String(ex.category || 'other'));
+                if (!buckets[kind]) buckets[kind] = [];
+                buckets[kind].push(ex);
+            });
+            const picked = [];
+            const keys = Object.keys(buckets);
+            let idx = 0;
+            while (picked.length < maxItems && keys.length > 0) {
+                const k = keys[idx % keys.length];
+                if (buckets[k].length > 0) {
+                    picked.push(buckets[k].shift());
+                } else {
+                    keys.splice(idx % keys.length, 1);
+                    continue;
+                }
+                idx++;
+            }
+            return picked;
+        }
+
+        function buildValidatedAiWorkoutFromSelection(aiResult, context = {}) {
+            if (!aiResult || typeof aiResult !== 'object') return null;
+            const db = Array.isArray(context.catalog)
+                ? context.catalog
+                : (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB) ? EXERCISES_DB : []);
+            if (db.length === 0) return null;
+
+            const byId = new Map();
+            db.forEach(ex => {
+                if (ex && ex.id) byId.set(String(ex.id), ex);
+            });
+
+            const rawList = Array.isArray(aiResult.exercises)
+                ? aiResult.exercises
+                : (Array.isArray(aiResult.exerciseIds) ? aiResult.exerciseIds.map(id => ({ id })) : []);
+            if (rawList.length === 0) return null;
+
+            const style = normalizeLegacyWorkoutStyle(context.style || 'superset');
+            const goal = context.goal || 'hypertrophy';
+            const scheme = context.scheme || getRepAndRestScheme(goal, style);
+            const wishParsed = context.wishParsed || { excludedIds: new Set(), excludedKeywords: [], appliedFilters: [] };
+            const usedIds = new Set();
+            const chosenExercises = [];
+
+            for (const item of rawList) {
+                const rawId = typeof item === 'string' ? item : (item && (item.id || item.exerciseId));
+                if (!rawId) continue;
+                const cleanId = String(rawId).trim();
+                const origEx = byId.get(cleanId);
+                if (!origEx) continue;
+                if (usedIds.has(origEx.id)) continue;
+                if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(origEx.id)) continue;
+                if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(origEx)) continue;
+                if (wishParsed.excludedIds && wishParsed.excludedIds.has(origEx.id)) continue;
+                if (Array.isArray(wishParsed.excludedKeywords) && wishParsed.excludedKeywords.length > 0 && typeof normSearchText === 'function') {
+                    const exNameNorm = normSearchText(origEx.name || '');
+                    const exIdNorm = normSearchText(origEx.id || '');
+                    const famNorm = normSearchText((typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(origEx) : '') || '');
+                    const hitsExcluded = wishParsed.excludedKeywords.some(kw => {
+                        const nkw = normSearchText(kw);
+                        return nkw.length >= 2 && (exNameNorm.includes(nkw) || exIdNorm.includes(nkw) || famNorm.includes(nkw));
+                    });
+                    if (hitsExcluded) continue;
+                }
+
+                usedIds.add(origEx.id);
+                const clone = Object.assign({}, origEx);
+                const reqSets = Number(item && (item.targetSets || item.sets));
+                if (Number.isFinite(reqSets) && reqSets >= 1 && reqSets <= 6) {
+                    clone.targetSets = Math.round(reqSets);
+                } else {
+                    clone.targetSets = Number((scheme && scheme.sets) || 3);
+                }
+                const reqReps = item && (item.targetReps || item.reps);
+                clone.targetReps = (reqReps !== undefined && reqReps !== null && String(reqReps).trim() !== '')
+                    ? String(reqReps).trim().slice(0, 24)
+                    : String((scheme && scheme.reps) || '10');
+                const reqRest = Number(item && (item.restSec || item.rest));
+                clone.restSec = (Number.isFinite(reqRest) && reqRest >= 15 && reqRest <= 240)
+                    ? Math.round(reqRest)
+                    : Number((scheme && scheme.rest) || 60);
+                if (item && item.note) {
+                    clone.aiCoachReason = String(item.note).trim().slice(0, 120);
+                }
+                chosenExercises.push(clone);
+            }
+
+            if (chosenExercises.length < 2) return null;
+
+            const structuredExercises = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(chosenExercises, style, scheme)
+                : chosenExercises;
+            const estDurationResult = (typeof estimateWorkoutMainDurationSec === 'function')
+                ? estimateWorkoutMainDurationSec(structuredExercises, style, scheme)
+                : { totalSec: structuredExercises.length * 320, totalMinutes: Math.max(1, Math.round((structuredExercises.length * 320) / 60)), totalSets: structuredExercises.length * 3 };
+
+            const isUnlimitedDuration = Boolean(context.isUnlimitedDuration);
+            const requestedDurationMin = Number(context.requestedDurationMin || 45);
+            const finalWorkoutDurationMin = isUnlimitedDuration ? estDurationResult.totalMinutes : requestedDurationMin;
+
+            const usedFamilies = new Set();
+            structuredExercises.forEach(ex => {
+                if (typeof getExerciseMovementFamily === 'function') {
+                    const fam = getExerciseMovementFamily(ex);
+                    if (fam) usedFamilies.add(fam);
+                }
+            });
+
+            const selectedFinisher = (typeof resolveSafeWorkoutFinisher === 'function')
+                ? resolveSafeWorkoutFinisher(Array.from(usedIds), usedFamilies, wishParsed, new Set())
+                : null;
+
+            const warmups = [
+                { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ve geniş dairelerle ısıt." },
+                { name: "World's Greatest Stretch (Kalça & Torasik Açış)", dur: "60 sn", cue: "Derin lunge pozisyonunda göğsü tavana doğru çevir." },
+                { name: "Kedi - Deve & Kuş Köpeği (Omurga Aktivasyonu)", dur: "60 sn", cue: "Nefes alarak beli çukurlaştır, nefes vererek sırtı kabart." }
+            ];
+
+            const activeDocKey = context.activeDoctrineKey || 'bb_hybrid';
+            const activeDoc = context.activeDoc || (typeof AI_DOCTRINES !== 'undefined' ? (AI_DOCTRINES[activeDocKey] || AI_DOCTRINES.bb_hybrid) : { name: 'Hibrit', shortTag: 'Hibrit', badgeColor: '#8B5CF6' });
+            const activeSplits = Array.isArray(context.splits) && context.splits.length > 0 ? [...context.splits] : ['full_body'];
+            const aiTitle = String(aiResult.title || '').trim().slice(0, 60);
+            const nowIdTs = (typeof window !== 'undefined' && typeof window.__celikNowMs === 'function') ? window.__celikNowMs() : Date.now();
+            const ctxHist = context.activeWeeklyCtx || {};
+
+            return {
+                id: 'gen_' + nowIdTs,
+                title: aiTitle || context.defaultTitle || 'Kişisel Yapay Zekâ Antrenmanı',
+                equipmentWarning: '',
+                fatigueWarning: '',
+                durationCalibrationNote: '',
+                isHighIntensityOverload: false,
+                highIntensityWarning: '',
+                userConfirmedFatiguedSplit: true,
+                split: activeSplits.length === 1 ? activeSplits[0] : 'custom',
+                splits: activeSplits,
+                splitName: aiTitle || context.defaultTitle || 'Kişisel Antrenman',
+                doctrine: activeDocKey,
+                doctrineName: activeDoc.name,
+                doctrineShort: activeDoc.shortTag,
+                doctrineBadgeColor: activeDoc.badgeColor,
+                customWish: context.userWish || '',
+                wishAppliedFilters: Array.isArray(wishParsed.appliedFilters) ? wishParsed.appliedFilters : [],
+                style,
+                goal,
+                duration: finalWorkoutDurationMin,
+                requestedDuration: isUnlimitedDuration ? 'unlimited' : requestedDurationMin,
+                estimatedDurationMin: estDurationResult.totalMinutes,
+                estimatedDurationSec: estDurationResult.totalSec,
+                estimatedTotalSets: estDurationResult.totalSets,
+                scheme,
+                warmups,
+                exercises: structuredExercises,
+                isBlockedEmpty: false,
+                finisher: selectedFinisher,
+                generationSource: 'gemini_ai',
+                aiCoachNote: String(aiResult.coachNote || aiResult.summary || '').trim().slice(0, 260),
+                aiUnavailableNotice: '',
+                historyContext: {
+                    fatiguedMuscles48h: Array.isArray(ctxHist.fatiguedMuscles48h) ? ctxHist.fatiguedMuscles48h : [],
+                    hadSpinalHinge48h: Boolean(ctxHist.hadSpinalHinge48h),
+                    prevDayMuscles: [],
+                    adjacentBlockedSubKeys31: [],
+                    isConsecutiveDay: false,
+                    neglectedMuscles7d: Array.isArray(ctxHist.neglectedMuscles7d) ? ctxHist.neglectedMuscles7d : [],
+                    neglectedMuscles30d: Array.isArray(ctxHist.neglectedMuscles30d) ? ctxHist.neglectedMuscles30d : [],
+                    saturatedMuscles7d: Array.isArray(ctxHist.saturatedMuscles7d) ? ctxHist.saturatedMuscles7d : []
+                },
+                createdAt: nowIdTs
+            };
+        }
+        window.buildValidatedAiWorkoutFromSelection = buildValidatedAiWorkoutFromSelection;
+
+        async function generateWorkoutWithRealGeminiAI(userWish) {
+            const cleanWish = String(userWish || '').trim();
+            if (!cleanWish) return { ok: false, reason: 'empty_wish' };
+
+            const personalKey = typeof getGeminiApiKey === 'function' ? getGeminiApiKey() : '';
+            if (!personalKey) {
+                const bridgeOk = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true)
+                    ? true
+                    : await checkCentralAiBridgeStatus(false);
+                if (!bridgeOk) {
+                    return { ok: false, reason: 'no_ai_connection' };
+                }
+            }
+
+            if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
+            try {
+                const wishParsed = parseUserWishConstraints(cleanWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
+                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180);
+                if (catalog.length < 2) return { ok: false, reason: 'empty_catalog' };
+
+                const styleEl = document.getElementById('paramStyle');
+                const goalEl = document.getElementById('paramGoal');
+                const durEl = document.getElementById('paramDuration');
+                const style = normalizeLegacyWorkoutStyle((styleEl && styleEl.value) ? styleEl.value : 'superset');
+                const goal = (goalEl && goalEl.value) ? goalEl.value : 'hypertrophy';
+                const rawDurVal = durEl ? String(durEl.value || '45').trim() : '45';
+                const isUnlimitedDuration = (rawDurVal === 'unlimited' || rawDurVal === '0');
+                const requestedDurationMin = isUnlimitedDuration ? 0 : (parseInt(rawDurVal, 10) > 0 ? parseInt(rawDurVal, 10) : 45);
+                const scheme = getRepAndRestScheme(goal, style);
+                const activeDocKey = currentSelectedDoctrine || 'bb_hybrid';
+                const activeDoc = AI_DOCTRINES[activeDocKey] || AI_DOCTRINES.bb_hybrid;
+                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
+                const splitsList = (typeof selectedSplits !== 'undefined' && Array.isArray(selectedSplits) && selectedSplits.length > 0)
+                    ? [...selectedSplits]
+                    : [selectedSplit || 'full_body'];
+
+                const catalogLines = catalog.map(ex => {
+                    const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
+                        ? 'fonksiyonel'
+                        : (ex.mechanic === 'isolation' ? 'izole' : 'bileşik');
+                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${ex.equipment || 'bodyweight'}`;
+                }).join('\n');
+
+                const fatiguedInfo = Array.isArray(activeWeeklyCtx.fatiguedMuscles48h) && activeWeeklyCtx.fatiguedMuscles48h.length > 0
+                    ? activeWeeklyCtx.fatiguedMuscles48h.join(', ')
+                    : 'Yok';
+                const durationHint = isUnlimitedDuration ? 'Sınırsız (~50-65 dk ideal)' : `${requestedDurationMin} dakika`;
+
+                const prompt = `Aşağıdaki egzersiz kataloğundan kullanıcının isteğine ve antrenman parametrelerine TAM uyan antrenmanı oluştur.
+KULLANICI NOTU: "${cleanWish}"
+HEDEF BÖLGE: ${splitsList.join(', ')}
+SET DÜZENİ: ${style}
+HEDEF SÜRE: ${durationHint}
+SON 48 SAATTE YORGUN KASLAR: ${fatiguedInfo}
+
+KATALOG (id|ad|kas|tür|ekipman):
+${catalogLines}
+
+KURALLAR:
+1. YALNIZCA yukarıdaki katalogda yer alan gerçek "id" değerlerini seç. Katalog dışı hareket uydurma.
+2. Kullanıcının notunda belirttiği sayı, oran, kas odağı, ekipman, sakatlık veya hareket türü (fonksiyonel / izole / bileşik) kısıtlarına birebir uy.
+3. Toplam hareket sayısı hedef süreye uygun olsun (genelde 4–9 hareket; kullanıcı net sayı verdiyse örn. "2 fonksiyonel 1 izole" ise o sayı/oranı koru).
+4. Sadece aşağıdaki JSON biçiminde yanıt ver:
+\`\`\`json
+{
+  "title": "Kısa Antrenman Başlığı",
+  "coachNote": "Kullanıcı notunun programa nasıl yansıtıldığını 1-2 sade Türkçe cümleyle açıkla.",
+  "exercises": [
+    { "id": "katalogdan_id", "targetSets": 3, "targetReps": "10-12", "restSec": 60 }
+  ]
+}
+\`\`\``;
+
+                const sysPrompt = "Sen Çelik Kodu spor koçusun. Yalnızca verilen katalog kimliklerini kullanarak güvenli, biyomekanik açıdan mantıklı antrenman JSON'ı üretirsin.";
+                const responseText = await callGeminiAPI(prompt, sysPrompt, '', 2500);
+                if (!responseText) return { ok: false, reason: 'empty_ai_response' };
+
+                let parsed = null;
+                const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+                if (jsonMatch) {
+                    parsed = JSON.parse(jsonMatch[1]);
+                } else {
+                    const rawMatch = responseText.match(/\{[\s\S]*\}/);
+                    if (rawMatch) parsed = JSON.parse(rawMatch[0]);
+                }
+
+                const workout = buildValidatedAiWorkoutFromSelection(parsed, {
+                    userWish: cleanWish,
+                    style,
+                    goal,
+                    requestedDurationMin,
+                    isUnlimitedDuration,
+                    scheme,
+                    activeDoctrineKey: activeDocKey,
+                    activeDoc,
+                    splits: splitsList,
+                    wishParsed,
+                    activeWeeklyCtx,
+                    catalog: EXERCISES_DB
+                });
+
+                if (!workout) return { ok: false, reason: 'invalid_ai_selection' };
+
+                currentGeneratedWorkout = workout;
+                window.currentGeneratedWorkout = workout;
+                try {
+                    if (typeof persistLastGeneratedWorkout === 'function') {
+                        const persisted = persistLastGeneratedWorkout(workout);
+                        if (persisted && typeof persisted === 'object') {
+                            currentGeneratedWorkout = persisted;
+                            window.currentGeneratedWorkout = persisted;
+                        }
+                    } else {
+                        const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                        if (_uid) workout.userId = _uid;
+                        localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(workout));
+                    }
+                } catch {}
+
+                window.expandedGeneratedExIndex = null;
+                window.generatedWorkoutViewMode = 'list';
+                window.generatedWorkoutNeedsPreview = true;
+                renderGeneratedWorkout();
+                if (typeof playAlertSound === 'function') playAlertSound();
+                return { ok: true, workout };
+            } catch (err) {
+                console.warn('Gerçek AI antrenman üretimi başarısız:', err);
+                const msg = String(err && err.message || '');
+                if (/anahtar|key|401|403/i.test(msg)) {
+                    return { ok: false, reason: 'no_ai_connection' };
+                }
+                return { ok: false, reason: 'ai_error' };
+            } finally {
+                if (typeof endExcludedExercisesCacheScope === 'function') endExcludedExercisesCacheScope();
+            }
+        }
+        window.generateWorkoutWithRealGeminiAI = generateWorkoutWithRealGeminiAI;
+
+        if (typeof window !== 'undefined' && !window.aiCoachState) {
+            window.aiCoachState = {
+                uiMode: 'ai',
+                status: 'idle',
+                messages: [],
+                questionCount: 0,
+                maxQuestions: 5,
+                pendingOptions: [],
+                busy: false
+            };
+        }
+
+        function setGeneratorUiMode(mode = 'ai') {
+            const nextMode = mode === 'classic' ? 'classic' : 'ai';
+            if (typeof window !== 'undefined' && window.aiCoachState) {
+                window.aiCoachState.uiMode = nextMode;
+            }
+            const aiPanel = document.getElementById('genAiCoachPanel');
+            const classicPanel = document.getElementById('genClassicPanel');
+            const tabAi = document.getElementById('genModeTabAi');
+            const tabClassic = document.getElementById('genModeTabClassic');
+            if (aiPanel) aiPanel.style.display = nextMode === 'ai' ? '' : 'none';
+            if (classicPanel) classicPanel.style.display = nextMode === 'classic' ? '' : 'none';
+            if (tabAi) {
+                tabAi.classList.toggle('active', nextMode === 'ai');
+                tabAi.setAttribute('aria-selected', nextMode === 'ai' ? 'true' : 'false');
+            }
+            if (tabClassic) {
+                tabClassic.classList.toggle('active', nextMode === 'classic');
+                tabClassic.setAttribute('aria-selected', nextMode === 'classic' ? 'true' : 'false');
+            }
+            syncAiCoachContextUI();
+        }
+        window.setGeneratorUiMode = setGeneratorUiMode;
+
+        function autoResizeAiWishInput(el) {
+            const target = el || document.getElementById('aiUnifiedWishInput');
+            if (!target) return;
+            target.style.height = 'auto';
+            const nextH = Math.min(150, Math.max(62, target.scrollHeight || 62));
+            target.style.height = `${nextH}px`;
+        }
+        window.autoResizeAiWishInput = autoResizeAiWishInput;
+
+        function cycleAiCoachDuration() {
+            const order = ['20', '30', '45', '60', 'unlimited'];
+            const durEl = document.getElementById('paramDuration');
+            const cur = durEl ? String(durEl.value || '45') : '45';
+            const idx = order.indexOf(cur);
+            const next = order[(idx + 1) % order.length];
+            setGeneratorDurationQuick(next);
+        }
+        window.cycleAiCoachDuration = cycleAiCoachDuration;
+
+        function toggleAiCoachInlineEquip() {
+            const el = document.getElementById('aiCoachInlineEquipDrawer');
+            const cardioEl = document.getElementById('aiCoachInlineCardioDrawer');
+            if (cardioEl) cardioEl.style.display = 'none';
+            if (!el) return;
+            const willShow = el.style.display === 'none';
+            el.style.display = willShow ? 'flex' : 'none';
+            if (willShow) syncAiCoachContextUI();
+        }
+        window.toggleAiCoachInlineEquip = toggleAiCoachInlineEquip;
+
+        function toggleAiCoachInlineCardio() {
+            const el = document.getElementById('aiCoachInlineCardioDrawer');
+            const eqEl = document.getElementById('aiCoachInlineEquipDrawer');
+            if (eqEl) eqEl.style.display = 'none';
+            if (!el) return;
+            el.style.display = el.style.display === 'none' ? 'flex' : 'none';
+        }
+        window.toggleAiCoachInlineCardio = toggleAiCoachInlineCardio;
+
+        function pickAiCoachScenario(text) {
+            const input = document.getElementById('aiUnifiedWishInput');
+            if (!input) return;
+            input.value = String(text || '');
+            autoResizeAiWishInput(input);
+            input.focus();
+        }
+        window.pickAiCoachScenario = pickAiCoachScenario;
+
+        function syncAiCoachContextUI() {
+            const st = (typeof window !== 'undefined' && window.aiCoachState)
+                ? window.aiCoachState
+                : { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false };
+            const hasKey = Boolean(typeof getGeminiApiKey === 'function' && getGeminiApiKey());
+            const bridgeKnown = (typeof window !== 'undefined') ? window._centralAiBridgeAvailable : null;
+            const hasAi = Boolean(hasKey || bridgeKnown === true);
+
+            const dot = document.getElementById('aiCoachStatusDot');
+            const txt = document.getElementById('aiCoachStatusText');
+            const addKeyBtn = document.getElementById('aiCoachAddKeyBtn');
+            const offlineStrip = document.getElementById('aiCoachOfflineStrip');
+
+            if (!hasKey && bridgeKnown === null && typeof fetch === 'function' && typeof checkCentralAiBridgeStatus === 'function') {
+                checkCentralAiBridgeStatus(false);
+            }
+
+            if (dot) dot.classList.toggle('is-offline', !hasAi);
+            if (txt) {
+                txt.textContent = hasAi ? 'Yapay Zekâ Aktif' : 'Bağlantı Kapalı';
+                txt.classList.toggle('is-offline', !hasAi);
+            }
+            if (addKeyBtn) addKeyBtn.style.display = hasAi ? 'none' : 'inline-block';
+            if (offlineStrip) offlineStrip.style.display = (!hasAi && st.uiMode === 'ai') ? 'flex' : 'none';
+
+            const durEl = document.getElementById('paramDuration');
+            const rawDur = durEl ? String(durEl.value || '45') : '45';
+            const durBtn = document.getElementById('aiCoachDurBtn');
+            if (durBtn) {
+                durBtn.textContent = rawDur === 'unlimited' ? 'Süresiz' : `${rawDur} dk`;
+            }
+
+            const eqList = (typeof selectedEquipments !== 'undefined' && Array.isArray(selectedEquipments)) ? selectedEquipments : [];
+            const eqBtn = document.getElementById('aiCoachEquipBtn');
+            if (eqBtn) {
+                eqBtn.textContent = `${eqList.length} ekipman`;
+            }
+
+            const eqDrawer = document.getElementById('aiCoachInlineEquipDrawer');
+            if (eqDrawer && typeof ALL_EQUIPMENT_KEYS !== 'undefined' && Array.isArray(ALL_EQUIPMENT_KEYS)) {
+                const eqNames = {
+                    dumbbell: 'Dambıl',
+                    bench: 'Sehpa',
+                    kettlebell: 'Kettlebell',
+                    barbell: 'Bar & Plaka',
+                    pullup_bar: 'Barfiks Barı',
+                    dips_bar: 'Dips Barı',
+                    machine: 'Makine',
+                    mini_band: 'Kısa Bant',
+                    resistance_band: 'Uzun Bant',
+                    bodyweight: 'Vücut Ağırlığı'
+                };
+                eqDrawer.innerHTML = ALL_EQUIPMENT_KEYS.map(key => {
+                    const active = eqList.includes(key);
+                    const label = eqNames[key] || key;
+                    return `<button type="button" class="ai-coach-chip ${active ? 'active' : ''}" onclick="toggleEquip(decodeURIComponent('${encodeURIComponent(key)}'))">${escapeHTML(label)}</button>`;
+                }).join('');
+            }
+
+            const readinessEl = document.getElementById('aiCoachReadinessLine');
+            if (readinessEl && typeof getRecentAndScheduledMuscleContext === 'function') {
+                try {
+                    const histCtx = getRecentAndScheduledMuscleContext();
+                    const fatigued = (histCtx && Array.isArray(histCtx.fatiguedMuscles48h)) ? histCtx.fatiguedMuscles48h : [];
+                    readinessEl.textContent = fatigued.length > 0
+                        ? `Son 48s yorgun: ${fatigued.slice(0, 3).join(', ')}`
+                        : 'Son 48s yorgunluk: Yok';
+                } catch {}
+            }
+
+            const resetBtn = document.getElementById('btnResetAiCoachThread');
+            if (resetBtn) {
+                resetBtn.style.display = (Array.isArray(st.messages) && st.messages.length > 0) ? 'inline-block' : 'none';
+            }
+
+            const ctaBtn = document.getElementById('btnUnifiedAiGenerate');
+            if (ctaBtn && !ctaBtn.disabled) {
+                let ctaLabel = 'Program Oluştur';
+                if (st.uiMode === 'ai') {
+                    if (st.status === 'asking') ctaLabel = 'Yanıtla / Oluştur';
+                    else if (st.status === 'generated') ctaLabel = 'Programı Güncelle';
+                    else ctaLabel = 'Koçla Program Oluştur';
+                }
+                ctaBtn.innerHTML = `<svg class="cv-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 1.5L3 9h4.5L6.8 14.5L13 7H8.5L9 1.5Z"/></svg> ${escapeHTML(ctaLabel)}`;
+            }
+        }
+        window.syncAiCoachContextUI = syncAiCoachContextUI;
+
+        function resetAiCoachThread() {
+            if (typeof window !== 'undefined') {
+                window.aiCoachState = {
+                    uiMode: (window.aiCoachState && window.aiCoachState.uiMode) || 'ai',
+                    status: 'idle',
+                    messages: [],
+                    questionCount: 0,
+                    maxQuestions: 5,
+                    pendingOptions: [],
+                    busy: false
+                };
+            }
+            const input = document.getElementById('aiUnifiedWishInput');
+            if (input) {
+                input.value = '';
+                autoResizeAiWishInput(input);
+            }
+            renderAiCoachThread();
+            syncAiCoachContextUI();
+        }
+        window.resetAiCoachThread = resetAiCoachThread;
+
+        function stripCoachEmojis(str) {
+            return String(str || '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s{2,}/g, ' ').trim();
+        }
+
+        function parseAiCoachTurnResponse(rawText, opts = {}) {
+            const forceGenerate = Boolean(opts && opts.forceGenerate);
+            const questionCount = Number((opts && opts.questionCount) || 0);
+            const maxQuestions = Number((opts && opts.maxQuestions) || 5);
+            if (!rawText || typeof rawText !== 'string') return null;
+
+            let parsed = null;
+            try {
+                const jsonMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+                if (jsonMatch) {
+                    parsed = JSON.parse(jsonMatch[1]);
+                } else {
+                    const rawMatch = rawText.match(/\{[\s\S]*\}/);
+                    if (rawMatch) parsed = JSON.parse(rawMatch[0]);
+                }
+            } catch {
+                return null;
+            }
+            if (!parsed || typeof parsed !== 'object') return null;
+
+            const actionRaw = String(parsed.action || '').trim().toLowerCase();
+            const cleanQ = stripCoachEmojis(parsed.question || '');
+            if (actionRaw === 'ask' && !forceGenerate && questionCount < maxQuestions && cleanQ) {
+                const rawOpts = Array.isArray(parsed.quickOptions)
+                    ? parsed.quickOptions
+                    : (Array.isArray(parsed.options) ? parsed.options : []);
+                const quickOptions = rawOpts
+                    .map(o => stripCoachEmojis(o).slice(0, 44))
+                    .filter(Boolean)
+                    .slice(0, 4);
+                return {
+                    action: 'ask',
+                    question: cleanQ.slice(0, 240),
+                    quickOptions
+                };
+            }
+
+            return {
+                action: 'generate',
+                title: stripCoachEmojis(parsed.title || '').slice(0, 60),
+                coachNote: stripCoachEmojis(parsed.coachNote || parsed.summary || '').slice(0, 260),
+                exercises: Array.isArray(parsed.exercises) ? parsed.exercises : [],
+                exerciseIds: Array.isArray(parsed.exerciseIds) ? parsed.exerciseIds : []
+            };
+        }
+        window.parseAiCoachTurnResponse = parseAiCoachTurnResponse;
+
+        function renderAiCoachThread() {
+            const st = (typeof window !== 'undefined' && window.aiCoachState) ? window.aiCoachState : null;
+            const introEl = document.getElementById('aiCoachIntroStage');
+            const listEl = document.getElementById('aiCoachMessagesList');
+            if (!introEl || !listEl || !st) return;
+
+            const msgs = Array.isArray(st.messages) ? st.messages : [];
+            if (msgs.length === 0) {
+                introEl.style.display = '';
+                listEl.style.display = 'none';
+                listEl.innerHTML = '';
+                syncAiCoachContextUI();
+                return;
+            }
+
+            introEl.style.display = 'none';
+            listEl.style.display = 'flex';
+
+            let lastCoachIdx = -1;
+            for (let i = msgs.length - 1; i >= 0; i--) {
+                if (msgs[i].role === 'coach') {
+                    lastCoachIdx = i;
+                    break;
+                }
+            }
+
+            const revOptions = ['Biraz hafiflet', 'Daha kısa olsun', 'Eklem dostu yap', 'Hareket çeşitlendir'];
+
+            listEl.innerHTML = msgs.map((m, idx) => {
+                if (m.role === 'user') {
+                    return `<div class="ai-coach-msg-user">${escapeHTML(m.text)}</div>`;
+                }
+                const isLastCoach = idx === lastCoachIdx;
+                let extrasHtml = '';
+                let metaHtml = '';
+                if (m.kind === 'question') {
+                    const turnNum = Number(m.turnNumber || st.questionCount || 1);
+                    metaHtml = `<div class="ai-coach-turn-meta">NETLEŞTİRME • ${turnNum}/${st.maxQuestions}</div>`;
+                    if (isLastCoach && st.status === 'asking') {
+                        const opts = Array.isArray(m.quickOptions) ? m.quickOptions : [];
+                        const optBtns = opts.map(opt =>
+                            `<button type="button" class="ai-coach-opt-btn" onclick="sendAiCoachMessage(decodeURIComponent('${encodeURIComponent(opt)}'))">${escapeHTML(opt)}</button>`
+                        ).join('');
+                        extrasHtml = `
+                            ${optBtns ? `<div class="ai-coach-options-wrap" id="aiCoachQuickOptions">${optBtns}</div>` : ''}
+                            <button type="button" id="btnAiCoachForceGenerate" class="ai-coach-force-btn" onclick="sendAiCoachMessage('', { forceGenerate: true })">Yeterli, Şimdi Oluştur</button>
+                        `;
+                    }
+                } else if (m.kind === 'generated' && isLastCoach && st.status === 'generated') {
+                    const w = typeof currentGeneratedWorkout !== 'undefined' ? currentGeneratedWorkout : null;
+                    const wInfo = (w && Array.isArray(w.exercises))
+                        ? `<div class="ai-coach-turn-meta">AKTİF PROGRAM • ${escapeHTML(w.title || 'Antrenman')} (${w.exercises.length} hareket • ${w.duration || 45} dk)</div>`
+                        : `<div class="ai-coach-turn-meta">PROGRAM HAZIR</div>`;
+                    metaHtml = wInfo;
+                    const revBtns = revOptions.map(opt =>
+                        `<button type="button" class="ai-coach-opt-btn" onclick="sendAiCoachMessage(decodeURIComponent('${encodeURIComponent(opt)}'))">${escapeHTML(opt)}</button>`
+                    ).join('');
+                    extrasHtml = `<div class="ai-coach-rev-bar" id="aiCoachRevisionBar">${revBtns}</div>`;
+                }
+
+                return `<div class="ai-coach-msg-coach">${metaHtml}<div>${escapeHTML(m.text)}</div>${extrasHtml}</div>`;
+            }).join('');
+
+            listEl.scrollTop = listEl.scrollHeight;
+            syncAiCoachContextUI();
+        }
+        window.renderAiCoachThread = renderAiCoachThread;
+
+        function buildAiCoachDialoguePrompt(contextData) {
+            const {
+                combinedUserWish,
+                style,
+                durationHint,
+                equipNames,
+                fatiguedInfo,
+                catalogLines,
+                messages,
+                questionCount,
+                maxQuestions,
+                forceGenerate,
+                liveWorkout
+            } = contextData;
+
+            const transcriptLines = messages.map(m => {
+                const who = m.role === 'user' ? 'Kullanıcı' : 'Koç';
+                return `${who}: ${m.text}`;
+            }).join('\n');
+
+            const isRevision = Boolean(liveWorkout && Array.isArray(liveWorkout.exercises) && liveWorkout.exercises.length > 0);
+            const liveLines = isRevision
+                ? liveWorkout.exercises.map((ex, i) => `${i + 1}. ${ex.id}|${ex.name}|${ex.targetSets || 3}x${ex.targetReps || '10'}`).join('\n')
+                : '';
+
+            const modeRule = forceGenerate || questionCount >= maxQuestions
+                ? `ZORUNLU KARAR: Kullanıcı veya tur sınırı (${questionCount}/${maxQuestions}) üretimi istedi. ARTIK SORU SORMA; KESİNLİKLE "action": "generate" döndür.`
+                : (isRevision
+                    ? `REVİZYON MODU: Kullanıcı mevcut programı güncellemek istiyor. Ne istediği netse doğrudan güncellenmiş programı ("action": "generate") döndür; belirsizlik varsa en fazla 1 kısa netleştirme sorusu ("action": "ask") sor.`
+                    : `KONUŞMA KURALI:
+- Kendini soru sormaya şartlama. Kullanıcının isteği zaten net ve yeterliyse 0 soruyla doğrudan "action": "generate" döndür.
+- Yalnızca gerçekten kritik bir belirsizlik (ör. odak/ağrı belirsizliği, son 48 saatte yorgun kasla çelişki, netleştirilecek eksik nokta) varsa "action": "ask" döndürüp TEK kısa Türkçe soru + 2-4 kısa dokunmatik seçenek sun.
+- Süre (${durationHint}), seçili ekipman (${equipNames}) ve son 48s yorgunluk bilgilerini ZATEN biliyorsun; kullanıcıya ekipmanını veya süresini gereksiz yere tekrar sorma.
+- Şu ana dek sorulan soru sayısı: ${questionCount} / ${maxQuestions}. Tek cevap bile yetebilir; yettiğinde hemen "action": "generate" döndür.`);
+
+            return `${modeRule}
+
+HAZIR KULLANICI BAĞLAMI:
+- Hedef Süre: ${durationHint}
+- Set Düzeni: ${style}
+- Mevcut Ekipmanlar: ${equipNames}
+- Son 48 Saat Yorgun Kaslar: ${fatiguedInfo}
+${isRevision ? `\nMEVCUT PROGRAM HAREKETLERİ (Revizyonda değişmeyenleri koru):\n${liveLines}\n` : ''}
+KONUŞMA GEÇMİŞİ:
+${transcriptLines}
+
+KATALOG (id|ad|kas|tür|ekipman):
+${catalogLines}
+
+ÇIKTI KURALLARI:
+1. "generate" durumunda YALNIZCA katalogdaki gerçek "id" değerlerini seç; kesinlikle hareket uydurma.
+2. Kullanıcının ilk notundan son mesajına kadar belirttiği tüm kısıt, oran (ör. "2 fonksiyonel 1 izole") ve hassasiyetlere uy.
+3. Sadece aşağıdaki iki JSON biçiminden BİRİNİ döndür:
+
+SORU İÇİN:
+\`\`\`json
+{
+  "action": "ask",
+  "question": "Tek kısa ve net soru cümlesi?",
+  "quickOptions": ["Seçenek 1", "Seçenek 2", "Seçenek 3"]
+}
+\`\`\`
+
+PROGRAM ÜRETİMİ İÇİN:
+\`\`\`json
+{
+  "action": "generate",
+  "title": "Kısa Antrenman Başlığı",
+  "coachNote": "Kullanıcıyla konuşulan tercihlerin programa nasıl yansıdığını 1-2 sade Türkçe cümleyle açıkla.",
+  "exercises": [
+    { "id": "katalogdan_id", "targetSets": 3, "targetReps": "10-12", "restSec": 60 }
+  ]
+}
+\`\`\``;
+        }
+
+        async function sendAiCoachMessage(overrideText = null, opts = {}) {
+            const st = window.aiCoachState || (window.aiCoachState = { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false });
+            if (st.busy) return;
+
+            const forceGenerate = Boolean(opts && opts.forceGenerate);
+            const inputEl = document.getElementById('aiUnifiedWishInput');
+            const rawText = overrideText !== null && overrideText !== undefined
+                ? String(overrideText).trim()
+                : (inputEl ? String(inputEl.value || '').trim() : '');
+
+            if (!rawText && !forceGenerate) {
+                if (inputEl) inputEl.focus();
+                return;
+            }
+
+            const personalKey = typeof getGeminiApiKey === 'function' ? getGeminiApiKey() : '';
+            if (!personalKey) {
+                const bridgeOk = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true)
+                    ? true
+                    : await checkCentralAiBridgeStatus(false);
+                if (!bridgeOk) {
+                    if (typeof handleQuickAiGenerate === 'function') {
+                        await handleQuickAiGenerate();
+                    }
+                    syncAiCoachContextUI();
+                    return;
+                }
+            }
+
+            const wasGeneratedRevision = Boolean(st.status === 'generated' && currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises) && currentGeneratedWorkout.exercises.length > 0);
+            const userTurnText = rawText || 'Yeterli, mevcut bilgilerle programı oluştur.';
+            st.messages.push({ role: 'user', text: userTurnText });
+            if (inputEl && (overrideText === null || String(inputEl.value || '').trim() === rawText)) {
+                inputEl.value = '';
+                autoResizeAiWishInput(inputEl);
+            }
+
+            st.busy = true;
+            renderAiCoachThread();
+
+            const btnEl = document.getElementById('btnUnifiedAiGenerate');
+            const hintEl = document.getElementById('aiQuickPreviewHint');
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:8px;">Koç Düşünüyor...</span>`;
+            }
+            if (hintEl) {
+                hintEl.textContent = 'Yapay zekâ koçu mesajını değerlendiriyor...';
+                hintEl.style.color = '#7DD3FC';
+            }
+
+            if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
+            try {
+                const combinedUserWish = st.messages
+                    .filter(m => m.role === 'user')
+                    .map(m => m.text)
+                    .join(' | ');
+                const wishParsed = parseUserWishConstraints(combinedUserWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
+                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180);
+                if (catalog.length < 2) throw new Error('empty_catalog');
+
+                const styleEl = document.getElementById('paramStyle');
+                const goalEl = document.getElementById('paramGoal');
+                const durEl = document.getElementById('paramDuration');
+                const style = normalizeLegacyWorkoutStyle((styleEl && styleEl.value) ? styleEl.value : 'superset');
+                const goal = (goalEl && goalEl.value) ? goalEl.value : 'hypertrophy';
+                const rawDurVal = durEl ? String(durEl.value || '45').trim() : '45';
+                const isUnlimitedDuration = (rawDurVal === 'unlimited' || rawDurVal === '0');
+                const requestedDurationMin = isUnlimitedDuration ? 0 : (parseInt(rawDurVal, 10) > 0 ? parseInt(rawDurVal, 10) : 45);
+                const scheme = getRepAndRestScheme(goal, style);
+                const activeDocKey = currentSelectedDoctrine || 'bb_hybrid';
+                const activeDoc = AI_DOCTRINES[activeDocKey] || AI_DOCTRINES.bb_hybrid;
+                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
+                const splitsList = (typeof selectedSplits !== 'undefined' && Array.isArray(selectedSplits) && selectedSplits.length > 0)
+                    ? [...selectedSplits]
+                    : [selectedSplit || 'full_body'];
+
+                const eqNames = {
+                    dumbbell: 'Dambıl', bench: 'Sehpa', kettlebell: 'Kettlebell', barbell: 'Bar & Plaka',
+                    pullup_bar: 'Barfiks Barı', dips_bar: 'Dips Barı', machine: 'Makine',
+                    mini_band: 'Kısa Bant', resistance_band: 'Uzun Bant', bodyweight: 'Vücut Ağırlığı'
+                };
+                const equipNames = (typeof selectedEquipments !== 'undefined' && Array.isArray(selectedEquipments) && selectedEquipments.length > 0)
+                    ? selectedEquipments.map(k => eqNames[k] || k).join(', ')
+                    : 'Vücut Ağırlığı';
+                const fatiguedInfo = (Array.isArray(activeWeeklyCtx.fatiguedMuscles48h) && activeWeeklyCtx.fatiguedMuscles48h.length > 0)
+                    ? activeWeeklyCtx.fatiguedMuscles48h.join(', ')
+                    : 'Yok';
+                const durationHint = isUnlimitedDuration ? 'Sınırsız (~50-65 dk)' : `${requestedDurationMin} dk`;
+
+                const catalogLines = catalog.map(ex => {
+                    const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
+                        ? 'fonksiyonel'
+                        : (ex.mechanic === 'isolation' ? 'izole' : 'bileşik');
+                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${ex.equipment || 'bodyweight'}`;
+                }).join('\n');
+
+                const prompt = buildAiCoachDialoguePrompt({
+                    combinedUserWish,
+                    style,
+                    durationHint,
+                    equipNames,
+                    fatiguedInfo,
+                    catalogLines,
+                    messages: st.messages,
+                    questionCount: st.questionCount,
+                    maxQuestions: st.maxQuestions,
+                    forceGenerate: forceGenerate || st.questionCount >= st.maxQuestions,
+                    liveWorkout: wasGeneratedRevision ? currentGeneratedWorkout : null
+                });
+
+                const sysPrompt = "Sen Çelik Kodu spor koçusun. Gereksiz soru sormadan, yalnızca gerçek belirsizlikte en fazla 5 tura kadar kısa teyit alıp hazır katalogdan güvenli JSON antrenman üretirsin.";
+                const responseText = await callGeminiAPI(prompt, sysPrompt, '', 2600);
+                const turnRes = parseAiCoachTurnResponse(responseText, {
+                    forceGenerate: forceGenerate || st.questionCount >= st.maxQuestions,
+                    questionCount: st.questionCount,
+                    maxQuestions: st.maxQuestions
+                });
+
+                if (!turnRes) throw new Error('parse_failed');
+
+                if (turnRes.action === 'ask') {
+                    st.questionCount = Math.min(st.maxQuestions, st.questionCount + 1);
+                    st.status = 'asking';
+                    st.pendingOptions = turnRes.quickOptions || [];
+                    st.messages.push({
+                        role: 'coach',
+                        kind: 'question',
+                        turnNumber: st.questionCount,
+                        text: turnRes.question,
+                        quickOptions: turnRes.quickOptions || []
+                    });
+                    renderAiCoachThread();
+                    if (hintEl) {
+                        hintEl.textContent = 'Koç kısa bir teyit bekliyor';
+                        hintEl.style.color = '#DDD6FE';
+                    }
+                    if (inputEl) inputEl.focus();
+                    return;
+                }
+
+                const workout = buildValidatedAiWorkoutFromSelection(turnRes, {
+                    userWish: combinedUserWish,
+                    style,
+                    goal,
+                    requestedDurationMin,
+                    isUnlimitedDuration,
+                    scheme,
+                    activeDoctrineKey: activeDocKey,
+                    activeDoc,
+                    splits: splitsList,
+                    wishParsed,
+                    activeWeeklyCtx,
+                    catalog: EXERCISES_DB
+                });
+                if (!workout) throw new Error('invalid_ai_selection');
+
+                workout.coachConversationTurns = st.questionCount;
+                st.status = 'generated';
+                st.pendingOptions = [];
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'generated',
+                    text: workout.aiCoachNote || `${workout.title} hazırlandı.`
+                });
+
+                currentGeneratedWorkout = workout;
+                window.currentGeneratedWorkout = workout;
+                try {
+                    if (typeof persistLastGeneratedWorkout === 'function') {
+                        const persisted = persistLastGeneratedWorkout(workout);
+                        if (persisted && typeof persisted === 'object') {
+                            currentGeneratedWorkout = persisted;
+                            window.currentGeneratedWorkout = persisted;
+                        }
+                    } else {
+                        const _uid = typeof getActiveUserId === 'function' ? getActiveUserId() : '';
+                        if (_uid) workout.userId = _uid;
+                        localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(workout));
+                    }
+                } catch {}
+
+                window.expandedGeneratedExIndex = null;
+                window.generatedWorkoutViewMode = 'list';
+                window.generatedWorkoutNeedsPreview = true;
+                renderAiCoachThread();
+                renderGeneratedWorkout();
+                if (typeof playAlertSound === 'function') playAlertSound();
+                if (hintEl) {
+                    hintEl.textContent = 'Yapay zekâ antrenmanı hazırladı';
+                    hintEl.style.color = '#4ADE80';
+                }
+                const outEl = document.getElementById('generatedWorkoutOutput');
+                if (outEl) outEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (err) {
+                console.warn('Konuşmalı AI koç yedek akışa döndü:', err);
+                const fallbackWish = st.messages.filter(m => m.role === 'user').map(m => m.text).join(' | ');
+                handleGenerateWorkout(currentSelectedDoctrine, fallbackWish);
+                if (currentGeneratedWorkout) {
+                    const msg = String(err && err.message || '');
+                    const isNoKey = /anahtar|key|401|403/i.test(msg);
+                    currentGeneratedWorkout.generationSource = isNoKey ? 'rule_fallback_no_ai' : 'rule_fallback_ai_error';
+                    currentGeneratedWorkout.aiUnavailableNotice = isNoKey
+                        ? 'Yapay zekâ bağlantısı kapalı. Standart kural motoru kullanıldı.'
+                        : 'Yapay zekâ yanıt vermedi. Standart kural motoru kullanıldı.';
+                    try {
+                        if (typeof persistLastGeneratedWorkout === 'function') persistLastGeneratedWorkout(currentGeneratedWorkout);
+                    } catch {}
+                    renderGeneratedWorkout();
+                }
+                if (hintEl) {
+                    hintEl.textContent = 'Standart kural motoru ile hazırlandı';
+                    hintEl.style.color = '#FDE68A';
+                }
+            } finally {
+                st.busy = false;
+                if (btnEl) {
+                    btnEl.disabled = false;
+                }
+                syncAiCoachContextUI();
+            }
+        }
+        window.sendAiCoachMessage = sendAiCoachMessage;
+
+        async function handleUnifiedGeneratorCta() {
+            const st = (typeof window !== 'undefined' && window.aiCoachState) ? window.aiCoachState : { uiMode: 'ai', status: 'idle', messages: [] };
+            if (st.uiMode === 'classic') {
+                await handleQuickAiGenerate();
+                return;
+            }
+            const inputEl = document.getElementById('aiUnifiedWishInput');
+            const text = inputEl ? String(inputEl.value || '').trim() : '';
+            if (text) {
+                await sendAiCoachMessage(text);
+                return;
+            }
+            if (st.status === 'asking') {
+                await sendAiCoachMessage('', { forceGenerate: true });
+                return;
+            }
+            if (st.status === 'generated' && st.messages.length > 0) {
+                if (inputEl) inputEl.focus();
+                return;
+            }
+            await handleQuickAiGenerate();
+        }
+        window.handleUnifiedGeneratorCta = handleUnifiedGeneratorCta;
+
+        function openAiCoachRevisionFromWorkout() {
+            const st = window.aiCoachState || (window.aiCoachState = { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false });
+            const w = currentGeneratedWorkout;
+            if (w) {
+                st.status = 'generated';
+                if (!Array.isArray(st.messages) || st.messages.length === 0) {
+                    st.messages = [{
+                        role: 'coach',
+                        kind: 'generated',
+                        text: w.aiCoachNote || `${w.title || 'Antrenman'} (${(w.exercises || []).length} hareket) üzerinde değişiklik yapmaya hazırım. Ne değiştirelim?`
+                    }];
+                }
+            }
+            window.generatedWorkoutNeedsPreview = false;
+            const container = document.getElementById('generatedWorkoutOutput');
+            if (container) container.innerHTML = '';
+            const heroBanner = document.getElementById('aiHybridHeroBanner');
+            if (heroBanner) heroBanner.style.display = '';
+            setGeneratorUiMode('ai');
+            renderAiCoachThread();
+            if (heroBanner && typeof heroBanner.scrollIntoView === 'function') {
+                try { heroBanner.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
+            }
+            const inputEl = document.getElementById('aiUnifiedWishInput');
+            if (inputEl) inputEl.focus();
+        }
+        window.openAiCoachRevisionFromWorkout = openAiCoachRevisionFromWorkout;
+
         async function handleQuickAiGenerate(preferredTplKey = null, skipPrecheck = false) {
             const isDirectSingle = (window.aiGeneratorScope === 'single' && !preferredTplKey);
             const isDirectFlow = (window.aiGeneratorScope === 'flow_complex' && !preferredTplKey);
@@ -1632,8 +2663,39 @@
             const btnEl = document.getElementById('btnUnifiedAiGenerate');
             const originalBtnHtml = btnEl ? btnEl.innerHTML : '';
             const hintEl = document.getElementById('aiQuickPreviewHint');
+            const wantsSingleRealAi = Boolean(userWish && window.aiGeneratorScope === 'single' && !preferredTplKey && selectedSplit !== 'flow_complex' && window.selectedAiWeeklyTemplate !== 'flow_complex_3day');
 
-            if (userWish && typeof parseUserWishWithGemini === 'function') {
+            if (wantsSingleRealAi) {
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:8px;">Yapay Zekâ Programı Hazırlıyor...</span>`;
+                }
+                if (hintEl) {
+                    hintEl.textContent = 'Yapay zekâ isteğinizi değerlendiriyor...';
+                    hintEl.style.color = '#7DD3FC';
+                }
+                let aiGenRes = { ok: false, reason: 'ai_error' };
+                try {
+                    aiGenRes = await generateWorkoutWithRealGeminiAI(userWish);
+                } finally {
+                    if (btnEl) {
+                        btnEl.disabled = false;
+                        btnEl.innerHTML = originalBtnHtml;
+                    }
+                }
+                if (aiGenRes && aiGenRes.ok) {
+                    if (hintEl) {
+                        hintEl.textContent = 'Yapay zekâ antrenmanı hazırladı';
+                        hintEl.style.color = '#4ADE80';
+                    }
+                    const outEl = document.getElementById('generatedWorkoutOutput');
+                    if (outEl) outEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return;
+                }
+                window._pendingAiFallbackReason = (aiGenRes && aiGenRes.reason === 'no_ai_connection')
+                    ? 'no_ai_connection'
+                    : 'ai_error';
+            } else if (userWish && typeof parseUserWishWithGemini === 'function') {
                 if (btnEl) {
                     btnEl.disabled = true;
                     btnEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:8px;">İsteğiniz İnceleniyor...</span>`;
@@ -1715,9 +2777,27 @@
                     }
                 }
                 handleGenerateWorkout(currentSelectedDoctrine, userWish);
+                if (userWish && window._pendingAiFallbackReason && currentGeneratedWorkout) {
+                    const reason = window._pendingAiFallbackReason;
+                    window._pendingAiFallbackReason = null;
+                    currentGeneratedWorkout.generationSource = (reason === 'no_ai_connection')
+                        ? 'rule_fallback_no_ai'
+                        : 'rule_fallback_ai_error';
+                    currentGeneratedWorkout.aiUnavailableNotice = (reason === 'no_ai_connection')
+                        ? 'Yapay zekâ bağlantısı kapalı. Standart kural motoru kullanıldı.'
+                        : 'Yapay zekâ yanıt vermedi. Standart kural motoru kullanıldı.';
+                    try {
+                        if (typeof persistLastGeneratedWorkout === 'function') persistLastGeneratedWorkout(currentGeneratedWorkout);
+                    } catch {}
+                    renderGeneratedWorkout({ preserveScroll: true });
+                } else {
+                    window._pendingAiFallbackReason = null;
+                }
                 if (hintEl) {
-                    hintEl.textContent = 'Antrenman hazırlandı';
-                    hintEl.style.color = '#4ADE80';
+                    hintEl.textContent = (currentGeneratedWorkout && currentGeneratedWorkout.aiUnavailableNotice)
+                        ? 'Standart kural motoru ile hazırlandı'
+                        : 'Antrenman hazırlandı';
+                    hintEl.style.color = (currentGeneratedWorkout && currentGeneratedWorkout.aiUnavailableNotice) ? '#FDE68A' : '#4ADE80';
                 }
                 const outEl = document.getElementById('generatedWorkoutOutput');
                 if (outEl) {
@@ -2874,6 +3954,13 @@ Türkçe, sade, motive edici ve net yaz.`;
                 </button>
             ` : '';
 
+            const hasRunningSession = Boolean(typeof activeWorkoutSession !== 'undefined' && activeWorkoutSession && Array.isArray(activeWorkoutSession.exercises) && activeWorkoutSession.exercises.length > 0);
+            const runningIds = hasRunningSession ? activeWorkoutSession.exercises.map(e => e && e.id).join(',') : '';
+            const currentIds = list.map(e => e && e.id).join(',');
+            const isSameRunning = hasRunningSession && runningIds.length > 0 && runningIds === currentIds;
+            const startLabel = isSameRunning ? 'Seansa Devam Et' : 'Seansı Başlat';
+            const startAction = isSameRunning ? 'resumeActiveWorkoutSession()' : 'startActiveWorkoutFromGenerated()';
+
             const listModeActive = mode === 'generated' && window.generatedWorkoutViewMode === 'list';
             const viewToggleLabel = listModeActive ? 'Kart' : 'Liste';
             const viewToggleTitle = listModeActive ? 'Kart görünümüne geç' : 'Liste görünümüne geç';
@@ -2889,17 +3976,23 @@ Türkçe, sade, motive edici ve net yaz.`;
                         ${finisherCardHtml}
                     </div>`;
             const dockHtml = listModeActive
-                ? `<div class="wk-carousel-dock">
-                        <button type="button" class="wk-dock-start-btn" style="width:100%;" onclick="startActiveWorkoutFromGenerated()">
-                            <span>Seansı Başlat</span>
+                ? `<div class="wk-carousel-dock wk-dock-dual">
+                        <button type="button" class="wk-dock-assign-btn" onclick="promptAssignGeneratedToAnyDay()">
+                            Takvime Ata
+                        </button>
+                        <button type="button" class="wk-dock-start-btn" onclick="${startAction}">
+                            <span>${startLabel}</span>
                         </button>
                     </div>`
                 : `<div class="wk-carousel-dock">
                         <button type="button" class="wk-dock-nav-btn ${currentIdx === 0 ? 'is-disabled' : ''}" id="wkDockPrevBtn" onclick="stepWorkoutCarousel(-1)" aria-label="Önceki Hareket">
                             ‹
                         </button>
-                        <button type="button" class="wk-dock-start-btn" onclick="startActiveWorkoutFromGenerated()">
-                            <span>Seansı Başlat</span>
+                        <button type="button" class="wk-dock-assign-btn" onclick="promptAssignGeneratedToAnyDay()">
+                            Takvime Ata
+                        </button>
+                        <button type="button" class="wk-dock-start-btn" onclick="${startAction}">
+                            <span>${startLabel}</span>
                         </button>
                         <button type="button" class="wk-dock-nav-btn ${currentIdx >= totalCards - 1 ? 'is-disabled' : ''}" id="wkDockNextBtn" onclick="stepWorkoutCarousel(1)" aria-label="Sonraki Hareket">
                             ›
@@ -2914,6 +4007,9 @@ Türkçe, sade, motive edici ve net yaz.`;
                     <div class="wk-carousel-topbar">
                         ${listModeActive ? '' : `<div class="wk-story-bars-wrap" id="wkStoryBarsWrap">${storyBarsHtml}</div>`}
                         <div class="wk-carousel-header-row">
+                            <button type="button" class="wk-carousel-close-btn" onclick="dismissGeneratedWorkoutView()" title="Ayarlara dön" aria-label="Önceki ekrana dön" style="margin-right:4px;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
                             ${listModeActive ? '' : `<span class="wk-carousel-counter-badge" id="wkCarouselCounter">${counterLabel}</span>`}
                             <span class="wk-carousel-title-strip" style="${listModeActive ? 'text-align:left;' : ''}" title="${escapeHTML(cleanWorkoutTitle)}">${escapeHTML(cleanWorkoutTitle)}</span>
                             <div class="wk-carousel-top-actions">
@@ -2951,6 +4047,8 @@ Türkçe, sade, motive edici ve net yaz.`;
                     heroBanner.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 } catch(e) {}
             }
+            if (typeof syncAiCoachContextUI === 'function') syncAiCoachContextUI();
+            if (typeof renderAiCoachThread === 'function') renderAiCoachThread();
         }
         window.dismissGeneratedWorkoutView = dismissGeneratedWorkoutView;
 
@@ -4700,15 +5798,14 @@ Aşağıdaki JSON şemasında çıktı ver:
                     ex.blockType = 'paced';
                     ex.blockLabel = `DK ${idx + 1}`;
                     const pacedTitleMap = {
-                        paced_strength: 'GÜÇ ODAKLI',
-                        paced_hypertrophy: 'KAS GELİŞİMİ',
-                        paced_conditioning: 'NABIZ VE KONDİSYON',
-                        paced: 'SÜREYE GÖRE TUR'
+                        paced_strength: 'SÜRELİ TUR: GÜÇ',
+                        paced_hypertrophy: 'SÜRELİ TUR: KAS GELİŞİMİ',
+                        paced_conditioning: 'SÜRELİ TUR: KONDİSYON',
+                        paced: 'SÜRELİ TUR'
                     };
-                    const pacedTitle = pacedTitleMap[style] || 'SÜREYE GÖRE TUR';
-                    ex.blockHeader = idx === 0
-                        ? `${pacedTitle} <button type="button" onclick="event.stopPropagation(); showPacedRoundInfoModal('${style}')" title="Tur Kuralları" style="margin-left:6px;width:20px;height:20px;border-radius:50%;border:1px solid rgba(56,189,248,0.6);background:rgba(56,189,248,0.15);color:#38bdf8;font-size:11px;font-weight:800;cursor:pointer;vertical-align:middle;line-height:1;">i</button>`
-                        : null;
+                    const pacedTitle = pacedTitleMap[style] || 'SÜRELİ TUR';
+                    ex.blockHeader = idx === 0 ? pacedTitle : null;
+                    ex.pacedInfoStyle = idx === 0 ? style : null;
                     ex.customRest = (baseScheme && baseScheme.rest) || 30;
                 } else if (style === 'complex' || style === 'flow') {
                     ex.blockType = 'complex';
@@ -5533,7 +6630,16 @@ KULLANICI NOTU:
 GÖREVLER:
 1. Kullanıcının KESİNLİKLE İSTEMEDİĞİ, yapamadığı, ağrı/sakatlık veya salon uygunsuzluğu (alan darlığı, yürüyüş koridoru olmaması vb.) nedeniyle PROGRAMDAN ÇIKARILMASI GEREKEN egzersiz isimlerini (excludedExerciseNames) ve anahtar kelimelerini (excludedKeywords) çıkar. Hem Türkçe hem İngilizce eşanlamlılarını (ör. pullup, chinup, barfiks, farmer walk, walking lunge, carry vb.) dahil et.
 2. Kullanıcının özellikle ODAKLANMAK istediği kas gruplarını (focusMuscles: 'göğüs', 'omuz', 'bacak', 'kol', 'sırt', 'core') tespit et. (DİKKAT: Kullanıcı bir hareketi veya kası İSTEMİYORSA, onu asla focusMuscles listesine EKLEME!).
-3. Kullanıcıya hitaben 1-2 cümlelik net, zeki ve profesyonel bir antrenör özeti (summary) yaz.
+3. Kullanıcı antrenman tarzı belirttiyse preferredDoctrine alanını seç (belirtmediyse null):
+   - "func_hybrid": fonksiyonel fitness ağırlıklı, atletik, crossfit, kettlebell ağırlıklı, kondisyon ağırlıklı
+   - "func_pure": tamamen/saf fonksiyonel veya saf kondisyon
+   - "balanced_hybrid": dengeli, yarı yarıya kas ve fonksiyonel
+   - "bb_pure": saf kas, bodybuilding, izole hipertrofi odaklı
+   - null: özel tarz tercihi yoksa
+4. Kullanıcı sayısal hareket dağılımı veya oranı belirttiyse (ör. "2 fonksiyonel fitness 1 izole hareket olsun", "3 sırt 2 kol", "2 bileşik 1 izole") exerciseMix dizisini çıkar:
+   - Her öğe: { "count": <pozitif tamsayı 1-12>, "bucket": "functional"|"isolation"|"compound"|"conditioning"|"chest"|"back"|"shoulders"|"arms"|"biceps"|"triceps"|"legs"|"core" }
+   - Sayısal dağılım yoksa [] döndür.
+5. Kullanıcıya hitaben 1-2 cümlelik net, zeki ve profesyonel bir antrenör özeti (summary) yaz.
 
 Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 \`\`\`json
@@ -5541,6 +6647,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
   "excludedExerciseNames": ["Barfiks", "Pull-Up", "Chin-Up", "Farmer's Walk", "Walking Lunge"],
   "excludedKeywords": ["barfiks", "pullup", "chinup", "farmer", "walk", "carry", "yürüyüş"],
   "focusMuscles": [],
+  "preferredDoctrine": null,
+  "exerciseMix": [],
   "summary": "Barfiks varyasyonları ve yürüyüş mesafesi gerektiren Farmer's Walk türevleri programdan tamamen çıkarıldı."
 }
 \`\`\``;
@@ -5562,10 +6670,21 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
 
                 if (parsed && typeof parsed === 'object') {
+                    const validBuckets = new Set(['functional', 'isolation', 'compound', 'conditioning', 'chest', 'back', 'shoulders', 'arms', 'biceps', 'triceps', 'legs', 'core']);
+                    const prefDoc = (typeof parsed.preferredDoctrine === 'string' && AI_DOCTRINES[parsed.preferredDoctrine])
+                        ? parsed.preferredDoctrine
+                        : null;
+                    const parsedMix = Array.isArray(parsed.exerciseMix)
+                        ? parsed.exerciseMix
+                            .filter(m => m && validBuckets.has(String(m.bucket || '').trim()) && parseInt(m.count, 10) >= 1 && parseInt(m.count, 10) <= 12)
+                            .map(m => ({ bucket: String(m.bucket).trim(), count: parseInt(m.count, 10) }))
+                        : [];
                     const result = {
                         excludedExerciseNames: Array.isArray(parsed.excludedExerciseNames) ? parsed.excludedExerciseNames : [],
                         excludedKeywords: Array.isArray(parsed.excludedKeywords) ? parsed.excludedKeywords.map(k => String(k).toLocaleLowerCase('tr-TR').trim()).filter(Boolean) : [],
                         focusMuscles: Array.isArray(parsed.focusMuscles) ? parsed.focusMuscles.map(m => String(m).toLocaleLowerCase('tr-TR').trim()).filter(Boolean) : [],
+                        preferredDoctrine: prefDoc,
+                        exerciseMix: parsedMix,
                         summary: parsed.summary || 'Özel istekleriniz yapay zeka tarafından analiz edilerek programa yansıtıldı.'
                     };
                     window._cachedGeminiWishText = trimmed;
@@ -5582,7 +6701,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         function parseUserWishConstraints(wishText, catalog = null, aiAnalysis = null) {
             if (!wishText || !wishText.trim()) {
-                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [] };
+                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [], preferredDoctrine: null, exerciseMix: [] };
             }
 
             const trimmed = wishText.trim();
@@ -5593,6 +6712,29 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             const excludedKeywords = [];
             const focusMuscles = [];
             const appliedFilters = [];
+            let preferredDoctrine = (activeAi && typeof activeAi.preferredDoctrine === 'string' && AI_DOCTRINES[activeAi.preferredDoctrine])
+                ? activeAi.preferredDoctrine
+                : null;
+            const validMixBuckets = new Set(['functional', 'isolation', 'compound', 'conditioning', 'chest', 'back', 'shoulders', 'arms', 'biceps', 'triceps', 'legs', 'core']);
+            const mixBucketLabels = {
+                functional: 'Fonksiyonel',
+                isolation: 'İzole',
+                compound: 'Bileşik',
+                conditioning: 'Kondisyon',
+                chest: 'Göğüs',
+                back: 'Sırt',
+                shoulders: 'Omuz',
+                arms: 'Kol',
+                biceps: 'Biceps',
+                triceps: 'Triceps',
+                legs: 'Bacak',
+                core: 'Karın'
+            };
+            let exerciseMix = (activeAi && Array.isArray(activeAi.exerciseMix))
+                ? activeAi.exerciseMix
+                    .filter(m => m && validMixBuckets.has(String(m.bucket || '').trim()) && parseInt(m.count, 10) >= 1 && parseInt(m.count, 10) <= 12)
+                    .map(m => ({ bucket: String(m.bucket).trim(), count: parseInt(m.count, 10), label: mixBucketLabels[String(m.bucket).trim()] || String(m.bucket).trim() }))
+                : [];
             const db = Array.isArray(catalog) && catalog.length > 0 ? catalog : (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : []);
 
             // 0. Doğrudan Gemini AI Analizini Entegre Et
@@ -5770,7 +6912,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 });
             }
 
-            // 3. Pozitif Odak Kas Grupları (Kullanıcı istemiyorum dediyse asla ekleme)
+            // 3. Pozitif Odak Kas Grupları & Tarz Tercihi (Kullanıcı istemiyorum dediyse asla ekleme)
             const isExcludedOrNegated = (term) => excludedKeywords.includes(term) || new RegExp(`${term}.*(istemiyorum|ağrı|yapamıyorum|olmasın|önerme)`).test(raw);
             if (!focusMuscles.includes('sırt') && /sırt|kanat|çekiş/.test(raw) && !isExcludedOrNegated('sırt')) focusMuscles.push('sırt');
             if (!focusMuscles.includes('kol') && /kol|biceps|triceps|pazu/.test(raw) && !isExcludedOrNegated('kol')) focusMuscles.push('kol');
@@ -5779,11 +6921,72 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             if (!focusMuscles.includes('bacak') && /bacak|kalça|quad|glute/.test(raw) && !isExcludedOrNegated('bacak')) focusMuscles.push('bacak');
             if (!focusMuscles.includes('core') && /karın|core|abs/.test(raw) && !isExcludedOrNegated('core')) focusMuscles.push('core');
 
+            const funcWishNegated = /(fonksiyonel|functional|atletik|crossfit).*(istemiyorum|olmasın|önerme)/.test(raw);
+            if (!funcWishNegated && /fonksiyonel|functional|atletik|crossfit|metcon|kettlebell\s+a[ğg][ıi]rl[ıi]kl[ıi]/i.test(raw)) {
+                preferredDoctrine = /(sadece|tamamen|saf)\s+(fonksiyonel|functional)/i.test(raw) ? 'func_pure' : 'func_hybrid';
+                appliedFilters.push('Fonksiyonel fitness ağırlıklı hareket seçimi uygulandı');
+            } else if (!preferredDoctrine && /kondisyon\s*(a[ğg][ıi]rl[ıi]kl[ıi]|odakl[ıi])|hiit|nab[ıi]z\s*y[üu]ksek|metabolik/i.test(raw) && !/(kondisyon|hiit).*(istemiyorum|olmasın|önerme)/.test(raw)) {
+                preferredDoctrine = 'func_hybrid';
+                appliedFilters.push('Kondisyon ağırlıklı hareket seçimi uygulandı');
+            } else if (!preferredDoctrine && /dengeli|yar[ıi]\s*yar[ıi]ya|hem\s*kas\s*hem\s*(kondisyon|fonksiyonel)/i.test(raw)) {
+                preferredDoctrine = 'balanced_hybrid';
+                appliedFilters.push('Dengeli kas ve fonksiyonel dağılım uygulandı');
+            } else if (!preferredDoctrine && /saf\s*kas|bodybuilding|v[üu]cut\s*geli[şs]tirme|hipertrofi\s*odakl[ıi]/i.test(raw)) {
+                preferredDoctrine = 'bb_pure';
+                appliedFilters.push('Saf kas geliştirme hareket seçimi uygulandı');
+            }
+
+            // 4. Sayısal Oran / Hareket Dağılımı Ayrıştırma ("2 fonksiyonel fitness 1 izole hareket olsun", "2 sırt 1 kol")
+            const wordNumMap = { bir: '1', iki: '2', 'üç': '3', uc: '3', 'dört': '4', dort: '4', 'beş': '5', bes: '5', 'altı': '6', alti: '6' };
+            const mixBucketSpecs = [
+                { bucket: 'functional', label: 'Fonksiyonel', pat: 'fonksiyonel(?:\\s+fitness)?|functional(?:\\s+fitness)?|atletik|crossfit|metcon' },
+                { bucket: 'isolation', label: 'İzole', pat: 'izole|izolasyon|isolation' },
+                { bucket: 'compound', label: 'Bileşik', pat: 'bileşik|bilesik|compound|temel\\s+hareket|ana\\s+hareket' },
+                { bucket: 'conditioning', label: 'Kondisyon', pat: 'kondisyon|kardiyo|hiit|metabolik' },
+                { bucket: 'chest', label: 'Göğüs', pat: 'göğüs|gogus|chest' },
+                { bucket: 'back', label: 'Sırt', pat: 'sırt|sirt|kanat|back' },
+                { bucket: 'shoulders', label: 'Omuz', pat: 'omuz|deltoid|shoulder' },
+                { bucket: 'biceps', label: 'Biceps', pat: 'biceps|pazu|ön\\s*kol' },
+                { bucket: 'triceps', label: 'Triceps', pat: 'triceps|arka\\s*kol' },
+                { bucket: 'arms', label: 'Kol', pat: 'kol|arms?' },
+                { bucket: 'legs', label: 'Bacak', pat: 'bacak|kalça|kalca|quad|hamstring|glute|legs?' },
+                { bucket: 'core', label: 'Karın', pat: 'karın|karin|core|abs' }
+            ];
+            const allMixPat = mixBucketSpecs.map(s => s.pat).join('|');
+            const normMixText = raw.replace(
+                new RegExp(`\\b(bir|iki|üç|uc|dört|dort|beş|bes|altı|alti)\\b(?=\\s+(?:tane\\s+|adet\\s+)?(?:${allMixPat})\\b)`, 'gi'),
+                m => wordNumMap[m.toLowerCase()] || m
+            );
+            const localMixMap = new Map();
+            const mixRegex = new RegExp(`(\\d+)\\s*(?:tane|adet)?\\s+(${allMixPat})(?:\\s+hareket(?:i|leri)?)?(?=\\s|$|[,.;+])`, 'gi');
+            let mixMatch;
+            while ((mixMatch = mixRegex.exec(normMixText)) !== null) {
+                const cnt = parseInt(mixMatch[1], 10);
+                if (!Number.isFinite(cnt) || cnt < 1 || cnt > 12) continue;
+                const token = String(mixMatch[2] || '').trim();
+                const afterSnippet = normMixText.slice(mixMatch.index, Math.min(normMixText.length, mixMatch.index + mixMatch[0].length + 24));
+                if (/(olmasın|istemiyorum|hariç|çıkar|kaldır)/.test(afterSnippet)) continue;
+                const matchedSpec = mixBucketSpecs.find(sp => new RegExp(`^(?:${sp.pat})$`, 'i').test(token));
+                if (matchedSpec) {
+                    const prev = localMixMap.get(matchedSpec.bucket);
+                    if (prev) prev.count = Math.min(12, prev.count + cnt);
+                    else localMixMap.set(matchedSpec.bucket, { bucket: matchedSpec.bucket, count: cnt, label: matchedSpec.label });
+                }
+            }
+            if (localMixMap.size > 0) {
+                exerciseMix = Array.from(localMixMap.values());
+            }
+            if (exerciseMix.length > 0) {
+                appliedFilters.push(`Özel oran: ${exerciseMix.map(m => `${m.count} ${m.label}`).join(' + ')}`);
+            }
+
             return {
                 excludedIds,
                 excludedKeywords: [...new Set(excludedKeywords)],
                 focusMuscles: [...new Set(focusMuscles)],
-                appliedFilters: [...new Set(appliedFilters)]
+                appliedFilters: [...new Set(appliedFilters)],
+                preferredDoctrine,
+                exerciseMix
             };
         }
         window.parseUserWishConstraints = parseUserWishConstraints;
@@ -5791,9 +6994,6 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
         function handleGenerateWorkout(doctrineOverride = null, customWish = null, weeklyContext = null) {
             if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
             try {
-            const activeDoctrineKey = doctrineOverride || currentSelectedDoctrine || 'bb_hybrid';
-            const activeDoc = AI_DOCTRINES[activeDoctrineKey] || AI_DOCTRINES.bb_hybrid;
-
             if (customWish === null && !weeklyContext) {
                 const unifiedWishEl = document.getElementById('aiUnifiedWishInput');
                 const modalWishEl = document.getElementById('aiModalUserWishInput');
@@ -5806,6 +7006,11 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             customWish = customWish || '';
 
             const wishParsed = parseUserWishConstraints(customWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), window.lastGeminiWishAnalysis);
+
+            const activeDoctrineKey = (wishParsed && wishParsed.preferredDoctrine && AI_DOCTRINES[wishParsed.preferredDoctrine])
+                ? wishParsed.preferredDoctrine
+                : (doctrineOverride || currentSelectedDoctrine || 'bb_hybrid');
+            const activeDoc = AI_DOCTRINES[activeDoctrineKey] || AI_DOCTRINES.bb_hybrid;
 
             const styleEl = document.getElementById('paramStyle');
             const goalEl = document.getElementById('paramGoal');
@@ -6617,6 +7822,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     }
                 }
 
+                const isFuncDoctrine = (activeDoctrineKey === 'func_hybrid' || activeDoctrineKey === 'func_pure');
+                if (isFuncDoctrine && Array.isArray(finalPool) && finalPool.length > 1) {
+                    const funcPreferred = finalPool.filter(e => isExerciseFunctionalCategory(e));
+                    if (funcPreferred.length > 0) finalPool = funcPreferred;
+                }
+
                 if (!isUnlimitedDuration && chosenExercises.length >= 2 && Array.isArray(finalPool) && finalPool.length > 1) {
                     const withinBudget = finalPool.filter(cand => getLiveEstSec([...chosenExercises, cand]) <= targetDurationSec * 1.18);
                     if (withinBudget.length > 0) finalPool = withinBudget;
@@ -6627,6 +7838,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         preferWeeklyFreshExercises(applyDoctrineModeFilter(basePool, filterMode, requireCompound)),
                         hasAdjacentDaySubMuscleRule
                     );
+                    if (isFuncDoctrine) {
+                        const funcModeBase = modeBase.filter(e => isExerciseFunctionalCategory(e));
+                        if (funcModeBase.length > 0) modeBase = funcModeBase;
+                    }
                     if (!hasConditioningNeed) {
                         const nonCondMode = modeBase.filter(e => !isConditioningMovementExercise(e));
                         if (nonCondMode.length > 0) modeBase = nonCondMode;
@@ -6824,7 +8039,11 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         { subKeys: ['core_front'], cat: ['core', 'conditioning'], mode: 'functional', allowComplex: true }
                     ];
                 } else {
-                    // FULL BODY (TÜM VÜCUT): Dengeli Push:Pull (<= 1.50) & Doğrudan Kol Set Eşitliği
+                    // FULL BODY (TÜM VÜCUT): Fonksiyonel baskınsa doğrudan fonksiyonel akış şablonunu kullan
+                    if (isFuncDom) {
+                        return getAnatomicalSlotsForSplit('functional', doctrineKey);
+                    }
+                    // Dengeli Push:Pull (<= 1.50) & Doğrudan Kol Set Eşitliği
                     const shouldersTaxedInFull = fatiguedSubKeys48h.has('shoulders_front') ||
                         fatiguedSubKeys48h.has('shoulders_side') ||
                         Boolean(activeWeeklyCtx && activeWeeklyCtx.lastSessionMuscleSets && Number(activeWeeklyCtx.lastSessionMuscleSets['Omuz']) >= 6 && (activeWeeklyCtx.lastSessionHoursAgo === null || activeWeeklyCtx.lastSessionHoursAgo <= 60));
@@ -6850,7 +8069,154 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
             }
 
-            if (selectedSplits.length > 1) {
+            const wishMix = (wishParsed && Array.isArray(wishParsed.exerciseMix) && wishParsed.exerciseMix.length > 0) ? wishParsed.exerciseMix : [];
+            const hasExplicitWishMix = wishMix.length > 0;
+
+            const matchesWishBucket = (ex, bucket) => {
+                if (!ex || !bucket) return false;
+                const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
+                const effCat = (typeof getEffectiveExerciseCategory === 'function') ? getEffectiveExerciseCategory(ex) : ex.category;
+                switch (bucket) {
+                    case 'functional':
+                        return isExerciseFunctionalCategory(ex);
+                    case 'isolation':
+                        return ex.mechanic === 'isolation' && !isExerciseFunctionalCategory(ex);
+                    case 'compound':
+                        return ex.mechanic === 'compound' && !isExerciseFunctionalCategory(ex);
+                    case 'conditioning':
+                        return effCat === 'conditioning' || ex.category === 'conditioning';
+                    case 'chest':
+                        return pk.some(k => k.startsWith('chest_'));
+                    case 'back':
+                        return pk.some(k => k.startsWith('back_')) && !(pk.length > 0 && pk.every(k => k === 'traps'));
+                    case 'shoulders':
+                        return pk.some(k => k.startsWith('shoulders_'));
+                    case 'biceps':
+                        return pk.includes('biceps');
+                    case 'triceps':
+                        return pk.some(k => k.startsWith('triceps_'));
+                    case 'arms':
+                        return pk.some(k => k === 'biceps' || k.startsWith('triceps_'));
+                    case 'legs':
+                        return pk.some(k => k.startsWith('legs_'));
+                    case 'core':
+                        return pk.some(k => k.startsWith('core_'));
+                    default:
+                        return false;
+                }
+            };
+
+            const isBucketCandidateSafe = (ex, bucket, strictMode = true) => {
+                if (!ex || !matchesWishBucket(ex, bucket)) return false;
+                if (isExerciseExcludedByUser(ex.id) || !isExerciseEquipmentAvailable(ex)) return false;
+                if (ex.id === 'db_floor_press' && typeof selectedEquipments !== 'undefined' && selectedEquipments.includes('bench')) return false;
+                if (usedIds.includes(ex.id)) return false;
+                if (wishParsed.excludedIds.has(ex.id)) return false;
+                const exNameNorm = normSearchText(ex.name || '');
+                const exIdNorm = normSearchText(ex.id || '');
+                const famNorm = normSearchText(getExerciseMovementFamily(ex) || '');
+                if (wishParsed.excludedKeywords.some(kw => {
+                    const nkw = normSearchText(kw);
+                    return nkw.length >= 2 && (exNameNorm.includes(nkw) || exIdNorm.includes(nkw) || famNorm.includes(nkw));
+                })) return false;
+                const fam = getExerciseMovementFamily(ex);
+                if (fam && usedFamilies.has(fam)) return false;
+                const mediaId = getExerciseMediaId(ex);
+                if (mediaId && usedMediaIds.has(mediaId)) return false;
+                if (hasBiomechAngleAndMuscleConflict(ex, chosenExercises)) return false;
+                if (hasAdjacentDaySubMuscleRule && hasAdjacentDayPrimarySubMuscleOverlap(ex)) return false;
+                if (strictMode) {
+                    const allowComplex = (bucket === 'functional' || bucket === 'conditioning' || hasLowerOrFullOrFuncSplit);
+                    if (!isCandidateBiochemicallyCompatible(ex, allowComplex)) return false;
+                }
+                return true;
+            };
+
+            const pickForWishBucket = (bucket) => {
+                if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return null;
+                let pool = preferWeeklyFreshExercises(EXERCISES_DB.filter(ex => isBucketCandidateSafe(ex, bucket, true)));
+                if (pool.length === 0) {
+                    pool = preferWeeklyFreshExercises(EXERCISES_DB.filter(ex => isBucketCandidateSafe(ex, bucket, false)));
+                }
+                if (pool.length === 0) return null;
+                const usedMusclesInSess = new Set(chosenExercises.map(ce => String(ce.muscle || '').toLowerCase().split(',')[0].trim()).filter(Boolean));
+                pool.sort((a, b) => {
+                    const aMusc = String(a.muscle || '').toLowerCase().split(',')[0].trim();
+                    const bMusc = String(b.muscle || '').toLowerCase().split(',')[0].trim();
+                    const aNovel = usedMusclesInSess.has(aMusc) ? 1 : 0;
+                    const bNovel = usedMusclesInSess.has(bMusc) ? 1 : 0;
+                    if (aNovel !== bNovel) return aNovel - bNovel;
+                    return scoreCandidateBy31SubMuscles(a) - scoreCandidateBy31SubMuscles(b);
+                });
+                const topSlice = pool.slice(0, Math.min(2, pool.length));
+                const picked = pickRandom(topSlice) || pool[0];
+                if (!picked) return null;
+                const clone = Object.assign({}, picked, {
+                    isWishFocus: true,
+                    _wishBucket: bucket
+                });
+                const alreadyInWeekly = weeklyUsedIds.has(clone.id);
+                const alreadyInThisWeek = thisWeekUsedIds.has(clone.id);
+                recordChosenExercise(clone);
+                return { id: clone.id, alreadyInWeekly, alreadyInThisWeek };
+            };
+
+            if (hasExplicitWishMix) {
+                const baseUnitCount = wishMix.reduce((acc, item) => acc + item.count, 0);
+                const maxMixCap = Math.max(maxCandidateCap, baseUnitCount);
+                for (let round = 1; round <= 4; round++) {
+                    if (round > 1) {
+                        if (!isUnlimitedDuration && getLiveEstSec() >= targetDurationSec * 0.85) break;
+                        if (chosenExercises.length + baseUnitCount > maxMixCap) break;
+                    }
+                    const prevEstSec = getLiveEstSec();
+                    const snap = {
+                        chosenLen: chosenExercises.length,
+                        usedIdsLen: usedIds.length,
+                        usedCooldownRepeat,
+                        usedFamilies: new Set(usedFamilies),
+                        usedMediaIds: new Set(usedMediaIds),
+                        subKeyCounts: Object.assign({}, subKeyCounts),
+                        sessionSubKey31Counts: Object.assign({}, sessionSubKey31Counts),
+                        addedMeta: []
+                    };
+                    let roundComplete = true;
+                    for (const item of wishMix) {
+                        for (let c = 0; c < item.count; c++) {
+                            const res = pickForWishBucket(item.bucket);
+                            if (!res) {
+                                roundComplete = false;
+                                break;
+                            }
+                            snap.addedMeta.push(res);
+                        }
+                        if (!roundComplete) break;
+                    }
+                    if (round === 1) continue;
+                    const newEstSec = getLiveEstSec();
+                    const closerToTarget = !isUnlimitedDuration && targetDurationSec > 0
+                        && (newEstSec <= targetDurationSec * 1.25 || Math.abs(newEstSec - targetDurationSec) < Math.abs(prevEstSec - targetDurationSec));
+                    const keepRound = roundComplete && (isUnlimitedDuration || closerToTarget);
+                    if (!keepRound) {
+                        chosenExercises.length = snap.chosenLen;
+                        usedIds.length = snap.usedIdsLen;
+                        usedCooldownRepeat = snap.usedCooldownRepeat;
+                        usedFamilies.clear();
+                        snap.usedFamilies.forEach(x => usedFamilies.add(x));
+                        usedMediaIds.clear();
+                        snap.usedMediaIds.forEach(x => usedMediaIds.add(x));
+                        Object.keys(subKeyCounts).forEach(k => delete subKeyCounts[k]);
+                        Object.assign(subKeyCounts, snap.subKeyCounts);
+                        Object.keys(sessionSubKey31Counts).forEach(k => delete sessionSubKey31Counts[k]);
+                        Object.assign(sessionSubKey31Counts, snap.sessionSubKey31Counts);
+                        snap.addedMeta.forEach(m => {
+                            if (!m.alreadyInWeekly) weeklyUsedIds.delete(m.id);
+                            if (!m.alreadyInThisWeek) thisWeekUsedIds.delete(m.id);
+                        });
+                        break;
+                    }
+                }
+            } else if (selectedSplits.length > 1) {
                 // ÇOKLU BÖLGE SEÇİMİ: Seçilen bölgelerin anatomik slot şablonlarından sırayla (Round-Robin) çek
                 const splitBlueprints = selectedSplits.map(sk => getAnatomicalSlotsForSplit(sk, activeDoctrineKey));
                 let roundIndex = 0;
@@ -7028,7 +8394,9 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 return true;
             };
 
-            runTopUpAndFatigueRelaxation();
+            if (!hasExplicitWishMix) {
+                runTopUpAndFatigueRelaxation();
+            }
 
             // Özel İstek + Geçmiş Haftalık/Aylık Eksik Bölge Telafisi & Eklem Hassasiyeti Uyarlaması
             const wishLower = (customWish || '').toLocaleLowerCase('tr-TR');
@@ -7069,6 +8437,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
 
                 // 2. Zayıf bölge / özel kas odaklarını ve geçmiş haftalarda eksik kalan 10 ana kası seans bölgesiyle uyumlu şekilde önceliklendir
+                if (!hasExplicitWishMix) {
                 const currentSplitPrimary = selectedSplits[0] || 'full_body';
                 const isUpperCompatibleSplit = selectedSplits.some(sp => ['full_body', 'upper', 'upper_push', 'upper_pull', 'functional', 'iso_back', 'iso_chest', 'iso_shoulders', 'iso_arms'].includes(sp));
                 const isLowerCompatibleSplit = selectedSplits.some(sp => ['full_body', 'lower', 'functional', 'iso_legs'].includes(sp));
@@ -7259,16 +8628,17 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         if (synLbl) ex.synergyBadge = synLbl;
                     });
                 }
+                }
             }
 
-            if (shouldAddMoreExercises()) {
+            if (!hasExplicitWishMix && shouldAddMoreExercises()) {
                 runTopUpAndFatigueRelaxation();
             }
 
             // SÜRE KALİBRASYONU: Dar bölge/kısıtlı ekipmanda süre altı kaldıysa açı varyasyonu veya set artışı uygula; aşırı süre taşmasını buda
             let durationCalibrationNote = '';
             if (chosenExercises.length > 0) {
-                const allowRelaxedFamilyPool = chosenExercises.length < maxCandidateCap && (isUnlimitedDuration || getLiveEstSec() < targetDurationSec * 0.85);
+                const allowRelaxedFamilyPool = !hasExplicitWishMix && chosenExercises.length < maxCandidateCap && (isUnlimitedDuration || getLiveEstSec() < targetDurationSec * 0.85);
                 if (allowRelaxedFamilyPool && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) {
                     const allowAdj = userConfirmedFatiguedSplit;
                     while (chosenExercises.length < maxCandidateCap && (isUnlimitedDuration || getLiveEstSec() < targetDurationSec * 0.88)) {
@@ -7310,7 +8680,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                                 curEstSec = getLiveEstSec();
                             }
                         }
-                        while (chosenExercises.length > minTargetCount && curEstSec > targetDurationSec * 1.22) {
+                        while (!hasExplicitWishMix && chosenExercises.length > minTargetCount && curEstSec > targetDurationSec * 1.22) {
                             const lastEx = chosenExercises[chosenExercises.length - 1];
                             if (lastEx && lastEx.isWishFocus) break;
                             chosenExercises.pop();
@@ -7333,6 +8703,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                             isExerciseEquipmentAvailable(cand) &&
                             !usedIds.includes(cand.id) &&
                             !wishParsed.excludedIds.has(cand.id) &&
+                            (!curEx._wishBucket || matchesWishBucket(cand, curEx._wishBucket)) &&
                             getEffectiveExerciseCategory(cand) === curCat &&
                             !otherList.some(o => getExerciseMovementFamily(o) === getExerciseMovementFamily(cand)) &&
                             !hasBiomechAngleAndMuscleConflict(cand, otherList)
@@ -7343,6 +8714,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     if (altPick) {
                         const altClone = Object.assign({}, altPick, {
                             isWishFocus: curEx.isWishFocus,
+                            _wishBucket: curEx._wishBucket,
                             synergyBadge: curEx.synergyBadge
                         });
                         usedIds.push(altClone.id);
@@ -7658,6 +9030,27 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 .trim() || 'Tüm Vücut Antrenmanı';
             w.title = cleanWorkoutTitle;
 
+            const hasAiForRev = Boolean((typeof getGeminiApiKey === 'function' && getGeminiApiKey()) || (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true));
+            const coachEditBtnHtml = `<button type="button" id="btnOpenAiCoachRevision" onclick="openAiCoachRevisionFromWorkout()" style="background:#181530;border:1px solid rgba(167,139,250,0.4);color:#E9D5FF;border-radius:8px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">Koçla Düzenle</button>`;
+            const aiNoticeHtml = (w.generationSource === 'gemini_ai')
+                ? `<div id="aiGenerationBanner" style="margin:0 0 10px 0;padding:10px 12px;border-radius:12px;background:#121024;border:1px solid rgba(56,189,248,0.35);color:#E0F2FE;font-size:12px;font-weight:600;line-height:1.45;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                        <span style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;color:#7DD3FC;">YAPAY ZEKÂ KOÇ NOTU</span>
+                        ${coachEditBtnHtml}
+                    </div>
+                    ${w.aiCoachNote ? `<span>${escapeHTML(w.aiCoachNote)}</span>` : ''}
+                </div>`
+                : (w.aiUnavailableNotice
+                    ? `<div id="aiGenerationBanner" style="margin:0 0 10px 0;padding:10px 12px;border-radius:12px;background:#181530;border:1px solid rgba(253,230,138,0.4);color:#FDE68A;font-size:12px;font-weight:600;line-height:1.45;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                        <span>${escapeHTML(w.aiUnavailableNotice)}</span>
+                        <button type="button" onclick="openProfileAiKeySettings()" style="background:#451A03;border:1px solid rgba(253,230,138,0.45);color:#FDE68A;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">Anahtar Ekle</button>
+                    </div>`
+                    : (hasAiForRev
+                        ? `<div id="aiGenerationBanner" style="margin:0 0 10px 0;padding:8px 12px;border-radius:12px;background:#121024;border:1px solid rgba(167,139,250,0.24);color:#CBD5E1;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                            <span>Programı yapay zekâ koçuyla konuşarak güncelleyebilirsin.</span>
+                            ${coachEditBtnHtml}
+                        </div>`
+                        : ''));
             const warnHtml = w.equipmentWarning
                 ? `<div style="margin:0 0 10px 0;padding:8px 12px;border-radius:12px;background:#181530;border:1px solid rgba(167,139,250,0.22);color:#FDE68A;font-size:12px;font-weight:600;line-height:1.4;">${escapeHTML(w.equipmentWarning)}</div>`
                 : '';
@@ -7668,8 +9061,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 </div>`
                 : '';
             container.innerHTML = hasExercises
-                ? (warnHtml + overloadWarnHtml + buildWorkoutCardsCarouselHtml(w, 'generated'))
-                : (warnHtml || `<div style="padding:12px;border-radius:12px;background:#181530;border:1px solid rgba(167,139,250,0.22);color:#FDE68A;font-size:12.5px;font-weight:600;">Uygun hareket bulunamadı</div>`);
+                ? (aiNoticeHtml + warnHtml + overloadWarnHtml + buildWorkoutCardsCarouselHtml(w, 'generated'))
+                : (aiNoticeHtml + warnHtml || `<div style="padding:12px;border-radius:12px;background:#181530;border:1px solid rgba(167,139,250,0.22);color:#FDE68A;font-size:12.5px;font-weight:600;">Uygun hareket bulunamadı</div>`);
 
             // Restore or reset carousel card index only when card view is active
             if (window.generatedWorkoutViewMode === 'cards') {
@@ -8192,7 +9585,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'db_cross_toe_touch': { form: 'assets/opengym/stills/db_cross_toe_touch.webp', anatomi: null },
                 'db_toe_touch_crunch': { form: 'assets/opengym/stills/db_toe_touch_crunch.webp', anatomi: null },
                 'db_plank_pass_through': { form: 'assets/opengym/stills/5497.webp', anatomi: null },
-                'db_jackknife_toe_reach': { form: 'assets/opengym/stills/db_jackknife_toe_reach.webp', anatomi: null }
+                'db_jackknife_toe_reach': { form: 'assets/opengym/stills/db_jackknife_toe_reach.webp', anatomi: null },
+                'db_alt_dumbbell_swing': { form: 'assets/exercises/db_alt_dumbbell_swing.gif', anatomi: null },
+                'db_front_squat_knee_drive': { form: 'assets/exercises/db_front_squat_knee_drive.gif', anatomi: null },
+                'db_reverse_lunge_overhead_arc': { form: 'assets/exercises/db_reverse_lunge_overhead_arc.gif', anatomi: null },
+                'db_hang_clean_to_squat': { form: 'assets/exercises/db_hang_clean_to_squat.gif', anatomi: null },
+                'db_reverse_lunge_bicep_curl': { form: 'assets/exercises/db_reverse_lunge_bicep_curl.gif', anatomi: null },
+                'db_split_clean_push_press': { form: 'assets/exercises/db_split_clean_push_press.gif', anatomi: null }
             };
         window.guideLibrary = guideLibrary;
         window.exerciseGuideMap = exerciseGuideMap;
@@ -8701,6 +10100,89 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             updateGeminiAiModalUI(curEx);
         }
 
+        if (typeof window !== 'undefined' && window._centralAiBridgeAvailable === undefined) {
+            window._centralAiBridgeAvailable = null;
+        }
+
+        function getCentralAiBridgeBaseTargets() {
+            const targets = [];
+            try {
+                const savedCentralUrl = String(localStorage.getItem('celik_kodu_central_bridge_url') || 'https://celik-kodu.vercel.app').trim().replace(/\/+$/, '');
+                const locOrigin = typeof window !== 'undefined' ? String(window.location.origin || '') : '';
+                const locHost = typeof window !== 'undefined' ? String(window.location.hostname || '') : '';
+                const locPort = typeof window !== 'undefined' && window.location ? String(window.location.port || '') : '';
+                const isLocalBackend = (locHost === 'localhost' || locHost === '127.0.0.1') && (!locPort || locPort === '3000');
+                if (isLocalBackend || (locOrigin.startsWith('https://') && locHost !== 'fitness.kantarci.io')) {
+                    targets.push('');
+                }
+                if (savedCentralUrl && /^https:\/\//i.test(savedCentralUrl) && !targets.includes(savedCentralUrl)) {
+                    targets.push(savedCentralUrl);
+                }
+            } catch {}
+            return targets;
+        }
+
+        async function checkCentralAiBridgeStatus(force = false) {
+            if (!force && typeof window !== 'undefined' && window._centralAiBridgeAvailable !== null) {
+                return Boolean(window._centralAiBridgeAvailable);
+            }
+            if (typeof window !== 'undefined' && window._centralAiBridgeChecking) {
+                return Boolean(window._centralAiBridgeAvailable);
+            }
+            if (typeof fetch !== 'function' || (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+                if (typeof window !== 'undefined') window._centralAiBridgeAvailable = false;
+                return false;
+            }
+            if (typeof window !== 'undefined') window._centralAiBridgeChecking = true;
+            let configured = false;
+            try {
+                const bases = getCentralAiBridgeBaseTargets();
+                for (const base of bases) {
+                    try {
+                        const resp = await fetch(`${base}/api/tredict/ai-status`, { method: 'GET' });
+                        const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+                        if (resp.ok && ct.includes('application/json')) {
+                            const data = await resp.json();
+                            if (data && data.ok && data.configured === true) {
+                                configured = true;
+                                break;
+                            }
+                        }
+                    } catch {}
+                }
+            } finally {
+                if (typeof window !== 'undefined') {
+                    window._centralAiBridgeChecking = false;
+                    window._centralAiBridgeAvailable = configured;
+                }
+                updateProfileGeminiStatusUI();
+            }
+            return configured;
+        }
+        window.checkCentralAiBridgeStatus = checkCentralAiBridgeStatus;
+
+        function openProfileAiKeySettings() {
+            if (typeof switchTab === 'function') switchTab('profileTab');
+            setTimeout(() => {
+                const card = document.getElementById('profileGeminiConfigCard');
+                const body = document.getElementById('profileGeminiKeyDrawerBody');
+                const toggleBtn = document.getElementById('profileGeminiKeyDrawerToggleBtn');
+                const input = document.getElementById('profileGeminiApiKeyInput');
+                if (body) body.style.display = 'block';
+                if (toggleBtn) {
+                    const span = toggleBtn.querySelector('span:last-child');
+                    if (span) span.innerText = '▲ Gizle';
+                }
+                if (card && typeof card.scrollIntoView === 'function') {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                if (input && typeof input.focus === 'function') {
+                    input.focus();
+                }
+            }, 60);
+        }
+        window.openProfileAiKeySettings = openProfileAiKeySettings;
+
         function updateProfileGeminiStatusUI() {
             const badge = document.getElementById('profileGeminiStatusBadge');
             const input = document.getElementById('profileGeminiApiKeyInput');
@@ -8722,12 +10204,30 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 input.placeholder = key ? '•••••••• (Bu Cihazda Kayıtlı)' : 'Kişisel anahtar (isteğe bağlı)';
             }
 
-            if (badge) {
-                badge.innerText = key ? 'Kişisel Anahtar Aktif' : 'Akıllı Koç Hazır';
-                badge.style.background = '#14532D';
-                badge.style.color = '#BBF7D0';
-                badge.style.border = '1px solid rgba(187, 247, 208, 0.35)';
+            const bridgeKnown = (typeof window !== 'undefined') ? window._centralAiBridgeAvailable : null;
+            if (!key && bridgeKnown === null && typeof fetch === 'function') {
+                checkCentralAiBridgeStatus(false);
             }
+
+            if (badge) {
+                if (key) {
+                    badge.innerText = 'Kişisel Yapay Zekâ Aktif';
+                    badge.style.background = '#14532D';
+                    badge.style.color = '#BBF7D0';
+                    badge.style.border = '1px solid rgba(187, 247, 208, 0.35)';
+                } else if (bridgeKnown === true) {
+                    badge.innerText = 'Bulut Yapay Zekâ Aktif';
+                    badge.style.background = '#14532D';
+                    badge.style.color = '#BBF7D0';
+                    badge.style.border = '1px solid rgba(187, 247, 208, 0.35)';
+                } else {
+                    badge.innerText = 'Bağlantı Kapalı';
+                    badge.style.background = '#451A03';
+                    badge.style.color = '#FDE68A';
+                    badge.style.border = '1px solid rgba(253, 230, 138, 0.35)';
+                }
+            }
+            if (typeof syncAiCoachContextUI === 'function') syncAiCoachContextUI();
         }
 
         async function testAndSaveGeminiKeyFromProfile() {
@@ -8805,19 +10305,14 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         async function callGeminiAPI(prompt, systemInstruction = '', overrideKey = '', maxTokens = 3500) {
             const cleanOverride = String(overrideKey || '').trim();
-            if (!cleanOverride) {
+            const hasPersonalKey = Boolean(getGeminiApiKey());
+            const bridgeKnown = (typeof window !== 'undefined') ? window._centralAiBridgeAvailable : null;
+            if (!cleanOverride && (!hasPersonalKey || bridgeKnown === true)) {
+                let bridgeSucceeded = false;
                 try {
-                    const savedCentralUrl = String(localStorage.getItem('celik_kodu_central_bridge_url') || 'https://celik-kodu.vercel.app').trim().replace(/\/+$/, '');
-                    const locOrigin = typeof window !== 'undefined' ? String(window.location.origin || '') : '';
-                    const locHost = typeof window !== 'undefined' ? String(window.location.hostname || '') : '';
-                    const bridgeTargets = [];
-                    if (locHost === 'localhost' || locHost === '127.0.0.1' || (locOrigin.startsWith('https://') && locHost !== 'fitness.kantarci.io')) {
-                        bridgeTargets.push('/api/tredict/ai-generate');
-                    }
-                    if (savedCentralUrl && /^https:\/\//i.test(savedCentralUrl) && !bridgeTargets.includes(`${savedCentralUrl}/api/tredict/ai-generate`)) {
-                        bridgeTargets.push(`${savedCentralUrl}/api/tredict/ai-generate`);
-                    }
-                    for (const bridgeUrl of bridgeTargets) {
+                    const bases = getCentralAiBridgeBaseTargets();
+                    for (const base of bases) {
+                        const bridgeUrl = `${base}/api/tredict/ai-generate`;
                         const bridgeResp = await fetch(bridgeUrl, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -8827,11 +10322,17 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         if (bridgeResp.ok && ct.includes('application/json')) {
                             const bridgeData = await bridgeResp.json();
                             if (bridgeData && bridgeData.ok && bridgeData.text) {
+                                if (typeof window !== 'undefined') window._centralAiBridgeAvailable = true;
+                                bridgeSucceeded = true;
                                 return bridgeData.text;
                             }
                         }
                     }
                 } catch {}
+                if (!bridgeSucceeded && typeof window !== 'undefined') {
+                    window._centralAiBridgeAvailable = false;
+                    updateProfileGeminiStatusUI();
+                }
             }
 
             let apiKey = cleanOverride || getGeminiApiKey();
@@ -8871,7 +10372,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                             .filter(name => !/tts|image|vision|embedding|aqa|audio|robotics|computer-use|learnlm|gemma/i.test(name));
                         
                         // Gerçek ve kararlı Flash modellerini en öne al; omni/preview/exp modelleri sona bırak
-                        const preferredFlash = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.8-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+                        const preferredFlash = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
                         const prioritized = preferredFlash.filter(name => supported.includes(name));
                         const stableOtherFlash = supported.filter(m =>
                             m.includes('flash') && !preferredFlash.includes(m) && !/omni|preview|exp/i.test(m)
@@ -11240,6 +12741,7 @@ KESİN KURALLAR:
                     blockType: currentEx.blockType,
                     blockLabel: currentEx.blockLabel,
                     blockHeader: currentEx.blockHeader,
+                    pacedInfoStyle: currentEx.pacedInfoStyle || null,
                     customRest: currentEx.customRest
                 });
                 recordRecentGeneratedIds([replacement.id]);

@@ -6,6 +6,7 @@
 
         // Daylight Two-Zone Studio State
         let isDaylightRestActive = false;
+        window.isActiveWorkoutMinimized = false;
         let selectedDaylightHubDayIdx = new Date().getDay();
         let selectedDaylightHubDateStr = null;
         let currentPlateExerciseId = null;
@@ -13,32 +14,101 @@
         let quickWorkoutSelectedIds = new Set();
         let quickWorkoutActiveCategory = 'all';
 
+        function returnToPreviousScreenFromActiveWorkout() {
+            saveActiveWorkoutStateToStorage();
+            if (activeWorkoutSession && activeWorkoutSession.source === 'generated' && currentGeneratedWorkout) {
+                window.generatedWorkoutNeedsPreview = true;
+                switchTab('generatorTab');
+                if (typeof renderGeneratedWorkout === 'function') {
+                    renderGeneratedWorkout({ preserveScroll: true });
+                }
+                return;
+            }
+            window.isActiveWorkoutMinimized = true;
+            renderActiveWorkout();
+        }
+        window.returnToPreviousScreenFromActiveWorkout = returnToPreviousScreenFromActiveWorkout;
+
+        function resumeActiveWorkoutSession() {
+            window.isActiveWorkoutMinimized = false;
+            switchTab('activeWorkoutTab');
+        }
+        window.resumeActiveWorkoutSession = resumeActiveWorkoutSession;
+
+        function findNextIncompleteExerciseIndex(exercises, startIdx = 0) {
+            if (!Array.isArray(exercises) || exercises.length === 0) return -1;
+            const hasIncomplete = (exItem) => {
+                if (!exItem || !exItem.id) return false;
+                const exSets = activeWorkoutSetsData[exItem.id] || [];
+                return exSets.some(st => st && !st.completed);
+            };
+            for (let i = Math.max(0, startIdx); i < exercises.length; i++) {
+                if (hasIncomplete(exercises[i])) return i;
+            }
+            for (let i = 0; i < Math.min(Math.max(0, startIdx), exercises.length); i++) {
+                if (hasIncomplete(exercises[i])) return i;
+            }
+            return -1;
+        }
+
+        function advanceFocusAfterRest() {
+            if (!activeWorkoutSession || !Array.isArray(activeWorkoutSession.exercises)) return;
+            const exercises = activeWorkoutSession.exercises;
+            const curEx = exercises[activeFocusExIndex];
+            if (!curEx) return;
+            const pair = getSupersetPairInfo(exercises, activeFocusExIndex);
+            if (pair && curEx.supersetRole === 1) {
+                activeFocusExIndex = pair.secondIdx;
+                activeFocusSetIndex = null;
+                return;
+            }
+            if (pair && curEx.supersetRole === 2) {
+                const firstSets = activeWorkoutSetsData[pair.firstEx.id] || [];
+                const nextFirstIdx = firstSets.findIndex(st => !st.completed);
+                if (nextFirstIdx !== -1) {
+                    activeFocusExIndex = pair.firstIdx;
+                    activeFocusSetIndex = nextFirstIdx;
+                    return;
+                }
+                const secondSets = activeWorkoutSetsData[pair.secondEx.id] || [];
+                const nextSecondIdx = secondSets.findIndex(st => !st.completed);
+                if (nextSecondIdx !== -1) {
+                    activeFocusSetIndex = nextSecondIdx;
+                    return;
+                }
+                const nextAfterPair = findNextIncompleteExerciseIndex(exercises, pair.secondIdx + 1);
+                if (nextAfterPair !== -1) {
+                    activeFocusExIndex = nextAfterPair;
+                }
+                activeFocusSetIndex = null;
+                return;
+            }
+            const curSets = activeWorkoutSetsData[curEx.id] || [];
+            const hasMoreSetsInCur = curSets.some(st => !st.completed);
+            if (!hasMoreSetsInCur) {
+                const nextIdx = findNextIncompleteExerciseIndex(exercises, activeFocusExIndex + 1);
+                if (nextIdx !== -1) {
+                    activeFocusExIndex = nextIdx;
+                }
+            }
+            activeFocusSetIndex = null;
+        }
+
         function dismissDaylightRest() {
+            const savedScrollY = window.scrollY;
             clearInterval(timerInterval);
             isTimerRunning = false;
             timerRemaining = 0;
             isDaylightRestActive = false;
             window.isDaylightRestActive = false;
-            if (activeWorkoutSession && Array.isArray(activeWorkoutSession.exercises)) {
-                const curEx = activeWorkoutSession.exercises[activeFocusExIndex];
-                const pair = getSupersetPairInfo(activeWorkoutSession.exercises, activeFocusExIndex);
-                if (pair && curEx && curEx.supersetRole === 1) {
-                    activeFocusExIndex = pair.secondIdx;
-                    activeFocusSetIndex = null;
-                } else if (pair && curEx && curEx.supersetRole === 2) {
-                    const firstSets = activeWorkoutSetsData[pair.firstEx.id] || [];
-                    const nextFirstIdx = firstSets.findIndex(st => !st.completed);
-                    if (nextFirstIdx !== -1) {
-                        activeFocusExIndex = pair.firstIdx;
-                        activeFocusSetIndex = nextFirstIdx;
-                    }
-                } else {
-                    activeFocusSetIndex = null;
-                }
-            }
+            advanceFocusAfterRest();
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
-            window.scrollTo({ top: 0, behavior: 'instant' });
+            if (activeWorkoutViewMode === 'focus') {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            } else {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
         }
         window.dismissDaylightRest = dismissDaylightRest;
 
@@ -291,11 +361,15 @@
         function applyGhostToSet(exId, setIdx, weight, reps) {
             const sets = activeWorkoutSetsData[exId];
             if (!sets || !sets[setIdx]) return;
+            const savedScrollY = window.scrollY;
             sets[setIdx].weight = weight;
             sets[setIdx].reps = reps;
             isDaylightRestActive = false;
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'list') {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
             if (typeof showToast === 'function') showToast(`Set ${setIdx + 1}'e ${weight}kg × ${reps}tk uygulandı.`);
         }
 
@@ -322,15 +396,19 @@
         function copyLastPerformanceToCurrent(exId, weight, reps) {
             const sets = activeWorkoutSetsData[exId];
             if (!sets) return;
+            const savedScrollY = window.scrollY;
             sets.forEach(st => {
                 if (!st.completed) {
                     st.weight = weight;
                     st.reps = reps;
                 }
             });
-            isDaylightRestActive = true;
+            isDaylightRestActive = false;
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'list') {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
             playAlertSound();
         }
 
@@ -503,8 +581,12 @@
                 }
             }
 
+            const savedScrollY = window.scrollY;
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'list') {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
             closeListboxPicker();
 
             if (navigator.vibrate) navigator.vibrate(35);
@@ -710,7 +792,14 @@
             if (!confirmOverwriteActiveWorkoutIfNeeded(currentGeneratedWorkout.title || 'Fitness Seansı')) {
                 return;
             }
+            if (typeof resetAiCoachThread === 'function') {
+                resetAiCoachThread();
+            }
             activeWorkoutSession = JSON.parse(JSON.stringify(currentGeneratedWorkout));
+            activeWorkoutSession.source = (activeWorkoutSession.scheduledDayIdx !== undefined && activeWorkoutSession.scheduledDayIdx !== null) || activeWorkoutSession.scheduledDateStr
+                ? 'calendar'
+                : 'generated';
+            window.isActiveWorkoutMinimized = false;
             activeWorkoutStartTime = Date.now();
             activeWorkoutIsPaused = false;
             activeWorkoutPausedAt = null;
@@ -1042,10 +1131,16 @@
                 }
             } catch(e) {}
 
-            const sorted = [...history].reverse();
+            const sorted = [...history].filter(Boolean).sort((a, b) => {
+                const ta = new Date(a.date || a.timestamp || 0).getTime() || Number(a.timestamp) || 0;
+                const tb = new Date(b.date || b.timestamp || 0).getTime() || Number(b.timestamp) || 0;
+                return tb !== ta ? (tb - ta) : ((Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+            });
             const points = [];
             const trMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-            const targetNorm = String(exId || exName || '').toLowerCase().trim();
+            const canonicalReq = (typeof _findCanonicalDbExerciseRaw === 'function') ? _findCanonicalDbExerciseRaw(exId || exName) : null;
+            const targetIdNorm = String((canonicalReq && canonicalReq.id) || exId || '').toLowerCase().trim();
+            const targetNameNorm = String((canonicalReq && canonicalReq.name) || exName || '').toLowerCase().trim();
 
             for (const log of sorted) {
                 if (points.length >= 4) break;
@@ -1053,9 +1148,9 @@
                 if (!Array.isArray(exList)) continue;
                 const found = exList.find(e => {
                     if (!e) return false;
-                    const idStr = String(e.id || '').toLowerCase();
-                    const nmStr = String(e.name || '').toLowerCase();
-                    return idStr === targetNorm || nmStr === targetNorm;
+                    const idStr = String(e.id || '').toLowerCase().trim();
+                    const nmStr = String(e.name || '').toLowerCase().trim();
+                    return (targetIdNorm && idStr === targetIdNorm) || (targetNameNorm && nmStr === targetNameNorm);
                 });
                 if (!found) continue;
 
@@ -1068,6 +1163,7 @@
                         if (!st) return;
                         const w = parseFloat(st.weight) || 0;
                         const r = parseInt(st.reps, 10) || 0;
+                        if (!st.completed && w <= 0 && r <= 0) return;
                         if (w > bestWeight) {
                             bestWeight = w;
                             bestReps = r;
@@ -1098,7 +1194,7 @@
                     });
                 }
             }
-            return points;
+            return points.reverse();
         }
 
         function renderDaylightAdaptiveChartSvg(points, curWeightOrVal, curRepsOrUnit, unitModeParam, exNameParam = '') {
@@ -1154,15 +1250,8 @@
             const today1 = isCardio ? (Number(curReps || curWeight) || 20) : (isBw ? (Number(curReps) || 10) : (Number(curWeight) || 0));
             const today2 = isCardio ? 145 : (isBw ? (Number(curWeight) || 0) : (Number(curReps) || 10));
 
-            wPts.push({ dateLabel: 'Bugün', value: today1, isToday: true });
-            rPts.push({ dateLabel: 'Bugün', value: today2, isToday: true });
-
-            if (wPts.length === 1) {
-                const base1 = Math.max(1, Math.round(today1 * 0.9)) || (isBw ? 8 : 7);
-                const base2 = Math.max(1, Math.round(today2 * 0.9)) || (isBw ? 0 : 8);
-                wPts.unshift({ dateLabel: 'Önceki', value: base1, isToday: false });
-                rPts.unshift({ dateLabel: 'Önceki', value: base2, isToday: false });
-            }
+            wPts.push({ dateLabel: wPts.length === 0 ? 'İlk Kayıt • Bugün' : 'Bugün', value: today1, isToday: true });
+            rPts.push({ dateLabel: rPts.length === 0 ? 'İlk Kayıt • Bugün' : 'Bugün', value: today2, isToday: true });
 
             function buildTrack(pts, topY, botY, color, unit) {
                 const vals = pts.map(p => p.value);
@@ -1171,15 +1260,19 @@
                 const range = (maxVal - minVal) || 1;
 
                 const coords = pts.map((p, i) => {
-                    const x = padL + (i / Math.max(pts.length - 1, 1)) * (W - padL - padR);
+                    const x = pts.length === 1
+                        ? (padL + (W - padL - padR) / 2)
+                        : (padL + (i / Math.max(pts.length - 1, 1)) * (W - padL - padR));
                     const y = topY + (1 - (p.value - minVal) / range) * (botY - topY);
                     return { x, y, p };
                 });
 
                 let pathD = '';
-                coords.forEach((pt, i) => {
-                    pathD += (i === 0 ? 'M ' : ' L ') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1);
-                });
+                if (coords.length > 1) {
+                    coords.forEach((pt, i) => {
+                        pathD += (i === 0 ? 'M ' : ' L ') + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1);
+                    });
+                }
 
                 let circles = '';
                 coords.forEach(pt => {
@@ -1645,6 +1738,9 @@
                                 ${storyBarsHtml}
                             </div>
                             <div class="wk-carousel-header-row">
+                                <button type="button" class="wk-carousel-close-btn" onclick="returnToPreviousScreenFromActiveWorkout()" title="Önceki ekrana dön (seans korunur)" aria-label="Önceki ekrana dön" style="margin-right:2px;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                                </button>
                                 <span class="wk-carousel-counter-badge">Hareket ${cardIdx + 1} / ${s.exercises.length}</span>
                                 <span class="wk-carousel-title-strip" title="${escapeHTML(s.title || 'Canlı Antrenman')}">${escapeHTML(s.title || 'Canlı Antrenman')}</span>
                                 <div class="wk-carousel-top-actions">
@@ -1778,7 +1874,10 @@
 
             const sets = activeWorkoutSetsData[cardEx.id] || [];
             const nextIncomplete = sets.find(st => !st.completed);
-            const lastCompleted = [...sets].reverse().find(st => st.completed);
+            const completedSetsList = sets.filter(st => st && st.completed);
+            const lastCompleted = completedSetsList.length > 0
+                ? completedSetsList.reduce((latest, cur) => ((Number(cur.completedAt) || 0) >= (Number(latest.completedAt) || 0) ? cur : latest), completedSetsList[completedSetsList.length - 1])
+                : null;
             const nextEx = (s && Array.isArray(s.exercises) && cardIdx < s.exercises.length - 1) ? s.exercises[cardIdx + 1] : null;
             const nextMedia = nextEx ? getDaylightExerciseMedia(nextEx) : null;
 
@@ -1880,10 +1979,15 @@
             return `
                 <div class="daylight-studio-wrap">
                     <div class="daylight-rest-card">
+                        <div class="daylight-rest-topbar">
+                            <button type="button" class="daylight-rest-back-btn" onclick="returnToPreviousScreenFromActiveWorkout()" aria-label="Önceki ekrana dön">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                                <span>Geri</span>
+                            </button>
+                            <span class="daylight-rest-topbar-label">DİNLENME SAYACI</span>
+                            <button type="button" class="daylight-rest-back-btn" onclick="setActiveWorkoutViewMode('list')">Liste</button>
+                        </div>
                         <div class="daylight-rest-timer-box">
-                            <div style="font-size:10.5px; font-weight:900; color:#94A3B8; letter-spacing:0.6px; text-transform:uppercase; margin-bottom:2px;">
-                                DİNLENME SAYACI
-                            </div>
                             <div class="daylight-rest-timer-val" id="daylightTimerDisplay">${timerStr}</div>
                             <div class="daylight-rest-timer-actions">
                                 <button type="button" class="daylight-rest-adj-btn" onclick="adjustTimerSecs(-15)">−15 sn</button>
@@ -1949,7 +2053,7 @@
             const studioSec = document.getElementById('studioSectionInWorkout');
             const calSec = document.getElementById('embeddedCalendarSection');
 
-            if (!activeWorkoutSession || !container) {
+            if (!activeWorkoutSession || window.isActiveWorkoutMinimized || !container) {
                 if (liveTrackerBar) liveTrackerBar.style.display = 'none';
                 if (hud) hud.style.display = 'none';
                 if (dock) dock.style.display = 'none';
@@ -1962,6 +2066,15 @@
                 if (calSec) calSec.style.display = 'block';
                 if (container) {
                     try {
+                        const resumeBarHtml = (activeWorkoutSession && window.isActiveWorkoutMinimized)
+                            ? `<div class="active-minimized-resume-bar">
+                                    <div style="min-width:0; flex:1;">
+                                        <div style="font-size:10px; font-weight:800; color:#A78BFA; letter-spacing:0.4px; text-transform:uppercase;">Devam Eden Seans</div>
+                                        <div style="font-size:13.5px; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(activeWorkoutSession.title || 'Canlı Antrenman')}</div>
+                                    </div>
+                                    <button type="button" class="wk-dock-start-btn" style="flex:0 0 auto; width:auto; height:36px; padding:0 14px; font-size:12.5px;" onclick="resumeActiveWorkoutSession()">Devam Et</button>
+                               </div>`
+                            : '';
                         const user = getActiveUser();
                         const uid = (user && user.id) ? user.id : getActiveUserId();
 
@@ -2016,6 +2129,7 @@
                             : '';
 
                         const topBannersHtml = [
+                            resumeBarHtml,
                             getCelikIncomingProgramHtml(uid),
                             getCoachStationDirectiveHtml(uid),
                             heroBannerHtml,
@@ -2231,9 +2345,16 @@
                                 return { repsLabel: /sn|dk|metre|tur|ad[ıi]m|tekrar/i.test(String(fbR)) ? String(fbR) : `${fbR} Tekrar` };
                             })();
                         const targetMetricStr = dispTarget.repsLabel;
-                        const blockHdrHtml = ex.blockHeader ? `
-                            <div class="block-header" style="${ex.blockType === 'superset' ? 'border-left:3px solid #f59e0b; background:rgba(245,158,11,0.08); color:#B45309;' : 'border-left:3px solid #38bdf8; background:rgba(56,189,248,0.08); color:#0369A1;'} padding:6px 10px; border-radius:6px; margin-bottom:8px;">
-                                ${escapeHTML(ex.blockHeader)}
+                        const cleanBlockHeader = ex.blockHeader ? String(ex.blockHeader).replace(/<[^>]*>/g, '').trim() : '';
+                        const pacedInfoStyle = ex.pacedInfoStyle || (ex.blockType === 'paced' && idx === 0 ? (s.style || 'paced_hypertrophy') : null);
+                        const infoIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+                        const blockHdrHtml = cleanBlockHeader ? `
+                            <div class="block-header stitch-list-block-hdr">
+                                <span style="display:inline-flex;align-items:center;gap:7px;">
+                                    <span style="width:7px;height:7px;border-radius:50%;background:${ex.blockType === 'superset' ? '#F59E0B' : '#8B5CF6'};flex-shrink:0;"></span>
+                                    <span>${escapeHTML(cleanBlockHeader)}</span>
+                                </span>
+                                ${pacedInfoStyle ? `<button type="button" class="wk-header-info-btn" style="background:transparent;border:none;color:#94A3B8;padding:0;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" onclick="event.stopPropagation(); showPacedRoundInfoModal(decodeURIComponent('${encodeURIComponent(pacedInfoStyle)}'))" title="Tur Kuralları" aria-label="Tur Kuralları">${infoIconSvg}</button>` : ''}
                             </div>
                         ` : '';
                         const partnerBadgeHtml = pair
@@ -2462,6 +2583,7 @@
             const curIdx = curExObj ? activeWorkoutSession.exercises.indexOf(curExObj) : -1;
             const pair = curIdx >= 0 ? getSupersetPairInfo(activeWorkoutSession.exercises, curIdx) : null;
 
+            const savedScrollY = window.scrollY;
             isDaylightRestActive = true;
             saveActiveWorkoutStateToStorage();
 
@@ -2481,7 +2603,7 @@
                 isDaylightRestActive = true;
                 saveActiveWorkoutStateToStorage();
                 renderActiveWorkout();
-                window.scrollTo({ top: 0, behavior: 'instant' });
+                window.scrollTo({ top: activeWorkoutViewMode === 'focus' ? 0 : savedScrollY, behavior: 'instant' });
                 const lblA = pair.firstEx.blockLabel || 'A1';
                 const lblB = pair.secondEx.blockLabel || 'A2';
                 if (typeof showToast === 'function') showToast(`${lblA} tamamlandı! (${interRest}sn) ➔ Sıradaki: ${lblB} (${pair.secondEx.name})`);
@@ -2505,7 +2627,7 @@
                 isDaylightRestActive = true;
                 saveActiveWorkoutStateToStorage();
                 renderActiveWorkout();
-                window.scrollTo({ top: 0, behavior: 'instant' });
+                window.scrollTo({ top: activeWorkoutViewMode === 'focus' ? 0 : savedScrollY, behavior: 'instant' });
                 if (nextFirstIdx !== -1) {
                     if (typeof showToast === 'function') showToast(`Tur ${setIdx + 1} bitti (${roundRest}sn dinlenme) • Sıradaki: ${lblA} (${pair.firstEx.name}) Set ${nextFirstIdx + 1}`);
                 } else if (nextSecondIdx !== -1) {
@@ -2533,8 +2655,28 @@
                 isDaylightRestActive = false;
             }
 
+            const curExAllDone = sets.every(s => s && s.completed);
+            const exercisesArr = (activeWorkoutSession && Array.isArray(activeWorkoutSession.exercises)) ? activeWorkoutSession.exercises : [];
+            const nextListExIdx = (curExAllDone && curIdx >= 0) ? findNextIncompleteExerciseIndex(exercisesArr, curIdx + 1) : -1;
+
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'focus') {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            } else if (curExAllDone && nextListExIdx !== -1 && exercisesArr[nextListExIdx]) {
+                activeFocusExIndex = nextListExIdx;
+                const nextCard = document.querySelector(`#activeWorkoutContainer .hevy-exercise-card[data-exercise-id="${exercisesArr[nextListExIdx].id}"]`);
+                if (nextCard) {
+                    const hudEl = document.getElementById('activeWorkoutHUD');
+                    const hudH = (hudEl && hudEl.offsetHeight) ? hudEl.offsetHeight : 110;
+                    const targetTop = Math.max(0, nextCard.getBoundingClientRect().top + window.scrollY - hudH - 12);
+                    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+                } else {
+                    window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+                }
+            } else {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
 
             // Ekran kilidini canlı tut
             requestWakeLock();
@@ -2543,15 +2685,20 @@
         function toggleSetStatus(exId, setIdx) {
             const sets = activeWorkoutSetsData[exId];
             if (!sets || !sets[setIdx]) return;
+            const savedScrollY = window.scrollY;
             sets[setIdx].completed = !sets[setIdx].completed;
             sets[setIdx].completedAt = sets[setIdx].completed ? Date.now() : null;
             isDaylightRestActive = false;
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'list') {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
         }
 
         function addSetToExercise(exId) {
             const sets = activeWorkoutSetsData[exId] || [];
+            const savedScrollY = window.scrollY;
             let ex = null;
             if (activeWorkoutSession && Array.isArray(activeWorkoutSession.exercises)) {
                 ex = activeWorkoutSession.exercises.find(e => e.id === exId);
@@ -2573,17 +2720,24 @@
                 completedAt: null
             });
             activeWorkoutSetsData[exId] = sets;
-            isDaylightRestActive = true;
+            isDaylightRestActive = false;
             saveActiveWorkoutStateToStorage();
             renderActiveWorkout();
+            if (activeWorkoutViewMode === 'list') {
+                window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+            }
         }
 
         function removeSetFromExercise(exId) {
             const sets = activeWorkoutSetsData[exId] || [];
             if (sets.length > 1) {
+                const savedScrollY = window.scrollY;
                 sets.pop();
                 saveActiveWorkoutStateToStorage();
                 renderActiveWorkout();
+                if (activeWorkoutViewMode === 'list') {
+                    window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+                }
             }
         }
 
@@ -3115,6 +3269,7 @@
                     else if (timerRemaining === 1) playCountdownBeep(660);
 
                 } else {
+                    const savedScrollY = window.scrollY;
                     clearInterval(timerInterval);
                     isTimerRunning = false;
                     isDaylightRestActive = false;
@@ -3125,27 +3280,15 @@
                     playAlertSound();
                     if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100]);
 
-                    if (activeWorkoutSession && Array.isArray(activeWorkoutSession.exercises)) {
-                        const curEx = activeWorkoutSession.exercises[activeFocusExIndex];
-                        const pair = getSupersetPairInfo(activeWorkoutSession.exercises, activeFocusExIndex);
-                        if (pair && curEx && curEx.supersetRole === 1) {
-                            activeFocusExIndex = pair.secondIdx;
-                            activeFocusSetIndex = null;
-                        } else if (pair && curEx && curEx.supersetRole === 2) {
-                            const firstSets = activeWorkoutSetsData[pair.firstEx.id] || [];
-                            const nextFirstIdx = firstSets.findIndex(st => !st.completed);
-                            if (nextFirstIdx !== -1) {
-                                activeFocusExIndex = pair.firstIdx;
-                                activeFocusSetIndex = nextFirstIdx;
-                            }
-                        } else {
-                            activeFocusSetIndex = null;
-                        }
-                    }
+                    advanceFocusAfterRest();
 
                     saveActiveWorkoutStateToStorage();
                     renderActiveWorkout();
-                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    if (activeWorkoutViewMode === 'focus') {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                    } else {
+                        window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+                    }
                 }
             }, 1000);
         }
@@ -3452,6 +3595,7 @@
             if (typeof workoutTimerInterval !== 'undefined') clearInterval(workoutTimerInterval);
             if (typeof timerInterval !== 'undefined') clearInterval(timerInterval);
             activeWorkoutSession = null;
+            window.isActiveWorkoutMinimized = false;
             activeWorkoutStartTime = null;
             activeWorkoutIsPaused = false;
             activeWorkoutPausedAt = null;
@@ -3869,6 +4013,7 @@
             clearInterval(workoutTimerInterval);
             clearInterval(timerInterval);
             activeWorkoutSession = null;
+            window.isActiveWorkoutMinimized = false;
             activeWorkoutStartTime = null;
             activeWorkoutSetsData = {};
             activeFocusExIndex = 0;
@@ -10239,6 +10384,7 @@ KURALLAR:
             const sessionObj = {
                 id: 'custom_' + Date.now(),
                 title: title,
+                source: 'studio',
                 split: selectedTargetMuscles.join('_') || 'custom',
                 splitName: title,
                 style: 'classic',
@@ -10254,6 +10400,7 @@ KURALLAR:
             };
 
             activeWorkoutSession = sessionObj;
+            window.isActiveWorkoutMinimized = false;
             activeWorkoutStartTime = Date.now();
             activeWorkoutIsPaused = false;
             activeWorkoutPausedAt = null;

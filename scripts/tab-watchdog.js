@@ -515,8 +515,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
     {
       id: 'T6',
       owner: 'library-guard',
-      title: '3-Mod DB Denetimi (3 Cardio/7 Time/154 Rep), Emekli Katalog Koruması & Miras Hollow Body',
-      expected: 'cardio=3, time=7, reps=154, func=75, retired(bw_butt_kicks)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
+      title: '3-Mod DB Denetimi (3 Cardio/7 Time/160 Rep), Emekli Katalog Koruması & Miras Hollow Body',
+      expected: 'cardio=3, time=7, reps=160, func=81, retired(bw_butt_kicks)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
       run: () => {
         ctx.__seedState();
         const counts = vm.runInContext(`(() => {
@@ -602,16 +602,16 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             libModeCounts
           };
         })()`, ctx);
-        const ok = counts.cardio_min === 3 && counts.time_sec === 7 && counts.reps === 154
+        const ok = counts.cardio_min === 3 && counts.time_sec === 7 && counts.reps === 160
           && latShuffle.retiredPurged === true
           && latShuffle.equip === 'mini_band'
           && latShuffle.reqs.includes('mini_band')
           && latShuffle.availWithoutBand === false
           && latShuffle.availWithBand === true
-          && latShuffle.funcCount === 75
+          && latShuffle.funcCount === 81
           && latShuffle.funcNoCond === true
           && latShuffle.hasAllNew8 === true
-          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 86 && latShuffle.libModeCounts.functional === 75 && latShuffle.libModeCounts.cardio === 3
+          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 86 && latShuffle.libModeCounts.functional === 81 && latShuffle.libModeCounts.cardio === 3
           && hMode === 'time_sec'
           && Boolean(h1 && h1.category === 'normal_fatigue' && String(h1.setChainText).includes('sn') && !String(h1.adviceText).includes('kiloya'))
           && Boolean(h2 && h2.category === 'early_drop' && String(h2.badgeText).includes('Süre Düşüşü'));
@@ -3169,8 +3169,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
     {
       id: 'T53',
       owner: 'generator-guard',
-      title: 'Üretici Sekmesi Tam Koyu Kabuk, 3 Sade Seçim, Birleşik Akordeon, Kutu İçi Kutu İptali & Sıfır Emoji',
-      expected: 'Program Oluştur başlığı, tutarlı 1-2-3 rozetler, kapalı Gelişmiş Ayarlar, paralel modal yok, satır içi Program Dengesi ve Hazırlık Özeti + tek openManualBuilderInWorkout(), emojisiz koyu yüzey',
+      title: 'Üretici Sekmesi Tam Koyu Kabuk, 3 Sade Seçim, Yalın Gelişmiş Ayarlar, Tek Süre & Sıfır Emoji',
+      expected: 'Program Oluştur başlığı, 1-2-3 rozetler, kapalı Gelişmiş Ayarlar, Program Dengesi/Kendi Programını Kur kaldırılmış, tek gizli paramDuration, canlı #paramStyleDesc, Süreli Tur seçenekleri',
       run: () => {
         const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
         const cssCode = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
@@ -3193,15 +3193,25 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           !indexHtml.includes('id="daylightQuickWorkoutModal"') &&
           !genHtml.includes('openAiHybridArchitectModal()') &&
           !genHtml.includes('openQuickWorkoutModal()') &&
-          genHtml.includes('Program Dengesi ve Hazırlık Özeti') &&
-          genHtml.includes('id="doctrineSelectionGrid"') &&
-          genHtml.includes('Hazırlık Özeti') &&
-          genHtml.includes('toggleAiTelemetryAccordion()') &&
+          !genHtml.includes('id="doctrineReadinessSection"') &&
+          !genHtml.includes('id="doctrineSelectionGrid"') &&
+          genHtml.includes('id="paramStyleDesc"') &&
+          genHtml.includes('<input type="hidden" id="paramDuration"') &&
+          !genHtml.includes('<select id="paramDuration"') &&
+          genHtml.includes('<input type="hidden" id="paramGoal"') &&
+          !genHtml.includes('<select id="paramGoal"') &&
+          genHtml.includes('>Set Düzeni<') &&
+          genHtml.includes('Süreli Tur: Güç') &&
+          genHtml.includes('Süreli Tur: Kas') &&
+          genHtml.includes('Süreli Tur: Kondisyon') &&
           genHtml.includes('value="paced_strength"') &&
           genHtml.includes('value="paced_hypertrophy"') &&
           genHtml.includes('value="paced_conditioning"') &&
-          manualCalls.length === 1;
-        const noWishSvgIcon = /<label for="aiUnifiedWishInput" class="ai-unified-wish-label">ÖZEL ODAK VEYA HASSASİYET \(OPSİYONEL\)<\/label>/.test(genHtml);
+          genHtml.includes('id="genModeTabAi"') &&
+          genHtml.includes('id="genModeTabClassic"') &&
+          genHtml.includes('id="genClassicPanel"') &&
+          manualCalls.length === 0;
+        const noWishSvgIcon = /<label for="aiUnifiedWishInput" class="ai-unified-wish-label">KOÇA İSTEĞİNİ YAZ<\/label>/.test(genHtml);
         const htmlEmojis = genHtml.match(/\p{Extended_Pictographic}/gu) || [];
 
         const ctx = createAppVmSandbox(moduleSources, dbText);
@@ -5132,19 +5142,18 @@ async function runAcademicMathSuite(moduleSources, dbText) {
       run: () => {
         ctx.__seedState({ history: [], scale: [], measurements: [] });
         const res = vm.runInContext(`(() => {
-          // 1. Sıfır geçmişli yeni kullanıcıda Hazırlık Özeti asla sahte %82/%18/8.0 üretmemeli
+          // 1. Sıfır geçmişli yeni kullanıcıda Telemetri asla sahte %82/%18/8.0 üretmemeli + renderInlineReadinessSummary null-safe olmalı
           const tel = getAiDoctrineTelemetry();
-          renderInlineReadinessSummary(tel);
-          const gridHtml = String(document.getElementById('aiTelemetryGrid')?.innerHTML || '');
+          let renderNullSafeOk = true;
+          try { renderInlineReadinessSummary(tel); } catch (e) { renderNullSafeOk = false; }
           const noFakeTelemetry = (
+            renderNullSafeOk &&
             tel.hasExerciseHistory === false &&
             tel.bbRatio === null &&
             tel.funcRatio === null &&
             tel.hasRpeHistory === false &&
             tel.avgRpe === null &&
-            !gridHtml.includes('82') &&
-            !gridHtml.includes('8.0') &&
-            gridHtml.includes('Veri yok')
+            tel.totalLogsCount === 0
           );
 
           // 2. Saatsiz kullanıcı kondisyon yaptığında sahte 128/148 bpm üretilmemeli
@@ -5204,8 +5213,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const indexHtml = fs.readFileSync(INDEX_PATH, 'utf8');
         const htmlHasEditorAndUnlimited = indexHtml.includes('id="exerciseTimingEditorModal"') &&
           indexHtml.includes('id="btnOpenExerciseTimingModal"') &&
-          indexHtml.includes('data-dur="unlimited"') &&
-          indexHtml.includes('value="unlimited"');
+          indexHtml.includes('data-dur="unlimited"');
 
         const res = vm.runInContext(`(() => {
           const expectedTotals = {
@@ -5292,6 +5300,376 @@ async function runAcademicMathSuite(moduleSources, dbText) {
 
         const ok = htmlHasEditorAndUnlimited && Object.values(res).every(Boolean);
         return { ok, actual: JSON.stringify({ htmlHasEditorAndUnlimited, ...res }) };
+      }
+    },
+    {
+      id: 'T72',
+      owner: 'workout-guard',
+      title: 'Hata Hafızası Sicili: Canlı Set Düzeni Açıklaması, Fonksiyonel Not, Takvime Ata, Geri Dönüş, Liste Teması, Dinlenme Grafiği & Otomatik Geçiş',
+      expected: '8 stil açıklaması benzersiz, fonksiyonel not >=50% fonksiyonel, Liste/Kartta Takvime Ata, ham <button yok, otomatik sonraki harekete geçiş, geri dönüş seansı korur, grafik en yeni 4+sahte Önceki yok',
+      run: () => {
+        ctx.__seedState({ history: [] });
+        const cssCode = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+        const darkListCssOk = cssCode.includes('#activeWorkoutTab .hevy-exercise-card') &&
+          cssCode.includes('#activeWorkoutTab .stitch-list-block-hdr') &&
+          cssCode.includes('.wk-dock-assign-btn');
+
+        const res = vm.runInContext(`(() => {
+          // 1. 8 stil açıklaması benzersiz ve boş olmayan Türkçe
+          const styleEl = document.getElementById('paramStyle');
+          const descEl = document.getElementById('paramStyleDesc');
+          const styles8 = ['superset', 'complex', 'superset_light', 'superset_intense', 'straight', 'paced_strength', 'paced_hypertrophy', 'paced_conditioning'];
+          const descs = new Set();
+          styles8.forEach(st => {
+            if (styleEl) styleEl.value = st;
+            updateSelectedParamLabel();
+            if (descEl && descEl.textContent.trim().length > 12) descs.add(descEl.textContent.trim());
+          });
+          const styleDescsOk = descs.size === 8;
+
+          // 2. Özel Not fonksiyonel fitness algılaması
+          const wishRes = parseUserWishConstraints('bu antremanı fonksiyonel fitness ağırlıklı düzenle', EXERCISES_DB, null);
+          selectedSplits = ['full_body'];
+          selectedSplit = 'full_body';
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          if (styleEl) styleEl.value = 'superset';
+          localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+          handleGenerateWorkout('bb_hybrid', 'bu antremanı fonksiyonel fitness ağırlıklı düzenle');
+          const genList = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const funcRatioOk = genList.length >= 4 && (genList.filter(e => isExerciseFunctionalCategory(e)).length / genList.length) >= 0.5;
+          const wishFuncOk = wishRes.preferredDoctrine === 'func_hybrid' && funcRatioOk;
+
+          // 3. Liste ve Kart görünümlerinde Takvime Ata + Seansı Başlat
+          window.generatedWorkoutViewMode = 'list';
+          const listHtml = buildWorkoutCardsCarouselHtml(currentGeneratedWorkout, 'generated');
+          window.generatedWorkoutViewMode = 'cards';
+          const cardsHtml = buildWorkoutCardsCarouselHtml(currentGeneratedWorkout, 'generated');
+          const assignButtonsOk = listHtml.includes('promptAssignGeneratedToAnyDay()') &&
+            listHtml.includes('Seansı Başlat') &&
+            cardsHtml.includes('promptAssignGeneratedToAnyDay()') &&
+            cardsHtml.includes('Seansı Başlat');
+
+          // 4. paced_hypertrophy blockHeader ham <button sızdırmaz
+          if (styleEl) styleEl.value = 'paced_hypertrophy';
+          handleGenerateWorkout('bb_hybrid', '');
+          const pacedW = currentGeneratedWorkout;
+          const noRawBtnInData = pacedW.exercises.every(e => !String(e.blockHeader || '').includes('<button'));
+          activeWorkoutSession = JSON.parse(JSON.stringify(pacedW));
+          activeWorkoutSession.source = 'generated';
+          activeWorkoutSetsData = {};
+          activeWorkoutViewMode = 'list';
+          activeFocusExIndex = 0;
+          renderActiveWorkout();
+          const listDomHtml = String(document.getElementById('activeWorkoutContainer')?.innerHTML || '');
+          const noEscapedBtnInDom = !listDomHtml.includes('&lt;button') && listDomHtml.includes('showPacedRoundInfoModal');
+
+          // 5. Odak modunda son set bitince sonraki harekete otomatik geçiş & geri dönüş seansı korur
+          activeWorkoutViewMode = 'focus';
+          activeFocusExIndex = 0;
+          const ex0 = activeWorkoutSession.exercises[0];
+          const ex0Sets = activeWorkoutSetsData[ex0.id] || [];
+          ex0Sets.forEach((_, sIdx) => { completeSetAndStartRest(ex0.id, sIdx); });
+          dismissDaylightRest();
+          const autoAdvancedOk = activeFocusExIndex === 1;
+
+          returnToPreviousScreenFromActiveWorkout();
+          const sameRunHtml = buildWorkoutCardsCarouselHtml(pacedW, 'generated');
+          const diffW = Object.assign({}, pacedW, { exercises: [{ id: 'db_goblet_squat', name: 'Dambıl Goblet Squat' }] });
+          const diffRunHtml = buildWorkoutCardsCarouselHtml(diffW, 'generated');
+          const backPreservesSessionOk = Boolean(activeWorkoutSession && activeWorkoutSession.exercises.length > 0 && window.generatedWorkoutNeedsPreview === true && sameRunHtml.includes('Seansa Devam Et') && diffRunHtml.includes('Seansı Başlat'));
+
+          // 6. Grafik en yeni 4 kaydı kronolojik döndürür ve 0 geçmişte sahte Önceki üretmez
+          const fakeLogs = [];
+          for (let d = 1; d <= 6; d++) {
+            const iso = '2026-10-0' + d;
+            fakeLogs.push({
+              id: 't72_log_' + d,
+              date: iso,
+              timestamp: new Date(iso + 'T10:00:00Z').getTime(),
+              exercises: [{ id: 'bb_bench_press', name: 'Barbell Bench', sets: [{ setNo: 1, weight: 20 + d * 2.5, reps: 8, completed: true }] }]
+            });
+          }
+          setWorkoutLogs(fakeLogs);
+          const pts4 = getAdaptiveHistoryDataForExercise('bb_bench_press', 'Barbell Bench', 'reps');
+          const newest4ChronoOk = pts4.length === 4 && pts4[0].weight === 27.5 && pts4[3].weight === 35;
+          const zeroHistSvg = renderDaylightAdaptiveChartSvg([], 27.5, 6, 'reps', 'Yeni Hareket');
+          const noFakePrevOk = !zeroHistSvg.includes('Önceki');
+
+          return {
+            styleDescsOk,
+            wishFuncOk,
+            assignButtonsOk,
+            noRawBtnInData,
+            noEscapedBtnInDom,
+            autoAdvancedOk,
+            backPreservesSessionOk,
+            newest4ChronoOk,
+            noFakePrevOk
+          };
+        })()`, ctx);
+
+        const ok = darkListCssOk && Object.values(res).every(Boolean);
+        return { ok, actual: JSON.stringify({ darkListCssOk, ...res }) };
+      }
+    },
+    {
+      id: 'T73',
+      owner: 'generator-guard',
+      title: 'Hata Hafızası Sicili: Program Sonrası Sol Üst Geri Oku & Evrensel Oran-Ölçekli Özel Not Karışım Motoru',
+      expected: 'Liste+Kartta geri oku & sağ üst X birlikte, "2 fonksiyonel fitness 1 izole" 20dk=2+1 & 45dk=4+2 (2:1), "2 sırt 1 kol" 45dk=4+2 (2:1)',
+      run: () => {
+        ctx.__seedState({ history: [] });
+        const res = vm.runInContext(`(() => {
+          selectedSplits = ['full_body'];
+          selectedSplit = 'full_body';
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          const styleEl = document.getElementById('paramStyle');
+          const durEl = document.getElementById('paramDuration');
+          if (styleEl) styleEl.value = 'superset';
+
+          // 1. 20 dk -> tam 2 fonksiyonel + 1 izole (3 hareket)
+          if (durEl) durEl.value = '20';
+          localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+          handleGenerateWorkout('bb_hybrid', '2 fonksiyonel fitness 1 izole hareket olsun');
+          const w20 = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const f20 = w20.filter(e => isExerciseFunctionalCategory(e)).length;
+          const i20 = w20.filter(e => !isExerciseFunctionalCategory(e) && e.mechanic === 'isolation').length;
+          const mix20Ok = w20.length === 3 && f20 === 2 && i20 === 1;
+
+          // 2. 45 dk -> 2:1 oran korunarak ölçeklenir (4+2 veya 6+3 gibi tam 2:1 paket)
+          if (durEl) durEl.value = '45';
+          localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+          handleGenerateWorkout('bb_hybrid', '2 fonksiyonel fitness 1 izole hareket olsun');
+          const w45 = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const f45 = w45.filter(e => isExerciseFunctionalCategory(e)).length;
+          const i45 = w45.filter(e => !isExerciseFunctionalCategory(e) && e.mechanic === 'isolation').length;
+          const mix45Ok = w45.length >= 6 && f45 >= 4 && i45 >= 2 && f45 === i45 * 2 && (f45 + i45) === w45.length;
+
+          // 3. Evrensel kas oranı: "2 sırt 1 kol" 45 dk -> 2:1 sırt:kol oranı
+          localStorage.removeItem('celik_recent_generated_ids_usr_exam');
+          handleGenerateWorkout('bb_hybrid', '2 sırt 1 kol');
+          const wBackArm = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const backCnt = wBackArm.filter(e => e._wishBucket === 'back').length;
+          const armCnt = wBackArm.filter(e => e._wishBucket === 'arms').length;
+          const backArmValid = wBackArm.every(e => e._wishBucket === 'back'
+            ? getExercisePrimaryMuscleKeys(e).some(k => k.startsWith('back_'))
+            : getExercisePrimaryMuscleKeys(e).some(k => k === 'biceps' || k.startsWith('triceps_')));
+          const backArmRatioOk = backCnt >= 4 && armCnt >= 2 && backCnt === armCnt * 2 && backArmValid;
+
+          // 4. Program sonrası sol üst geri oku ve sağ üst X birlikte var (Liste + Kart)
+          window.generatedWorkoutViewMode = 'list';
+          const listHtml = buildWorkoutCardsCarouselHtml(currentGeneratedWorkout, 'generated');
+          window.generatedWorkoutViewMode = 'cards';
+          const cardsHtml = buildWorkoutCardsCarouselHtml(currentGeneratedWorkout, 'generated');
+          const hasBackAndClose = (h) => (h.match(/dismissGeneratedWorkoutView\(\)/g) || []).length >= 2 && h.includes('aria-label="Önceki ekrana dön"') && h.includes('aria-label="Kapat"');
+          const backButtonsOk = hasBackAndClose(listHtml) && hasBackAndClose(cardsHtml);
+
+          return { mix20Ok, mix45Ok, backArmRatioOk, backButtonsOk, f20, i20, f45, i45, backCnt, armCnt };
+        })()`, ctx);
+
+        const ok = res.mix20Ok && res.mix45Ok && res.backArmRatioOk && res.backButtonsOk;
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T74',
+      owner: 'generator-guard',
+      title: 'Hata Hafızası Sicili: Gerçek Yapay Zekâ Program Doğrulama Kapısı & Dürüst Bağlantı Durumu',
+      expected: 'sahte/gizli/yasaklı ID elenir, <2 harekette null döner, aiCoachNote veya aiUnavailableNotice + Anahtar Ekle render edilir, Profil rozeti Bağlantı Kapalı <-> Kişisel Yapay Zekâ Aktif olur',
+      run: () => {
+        ctx.__seedState({ history: [] });
+        const res = vm.runInContext(`(() => {
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          const validIds = EXERCISES_DB.slice(0, 4).map(e => e.id);
+          // 1. Sahte/katalog dışı ID + gizli hareket + yasaklı kelime filtreleme kapısı
+          const hiddenId = validIds[1];
+          const excludedByWishId = validIds[2];
+          toggleExcludeExercise(hiddenId, { silent: true });
+          const aiBuilt = buildValidatedAiWorkoutFromSelection({
+            title: 'AI Özel Akış',
+            coachNote: 'Eklem notunuza göre seçildi.',
+            exercises: [
+              { id: 'sahte_uydurma_id_999', targetSets: 3, targetReps: '10', restSec: 60 },
+              { id: hiddenId, targetSets: 3, targetReps: '10', restSec: 60 },
+              { id: excludedByWishId, targetSets: 3, targetReps: '10', restSec: 60 },
+              { id: validIds[0], targetSets: 4, targetReps: '8-10', restSec: 75 },
+              { id: validIds[3], targetSets: 3, targetReps: '12', restSec: 60 }
+            ]
+          }, {
+            userWish: 'özel akış',
+            style: 'superset',
+            goal: 'hypertrophy',
+            wishParsed: { excludedIds: new Set([excludedByWishId]), excludedKeywords: [], appliedFilters: [] },
+            catalog: EXERCISES_DB
+          });
+          toggleExcludeExercise(hiddenId, { silent: true });
+
+          const builtIds = aiBuilt ? aiBuilt.exercises.map(e => e.id) : [];
+          const gateFilteredOk = Boolean(
+            aiBuilt &&
+            aiBuilt.generationSource === 'gemini_ai' &&
+            aiBuilt.aiCoachNote === 'Eklem notunuza göre seçildi.' &&
+            builtIds.includes(validIds[0]) &&
+            builtIds.includes(validIds[3]) &&
+            !builtIds.includes('sahte_uydurma_id_999') &&
+            !builtIds.includes(hiddenId) &&
+            !builtIds.includes(excludedByWishId) &&
+            builtIds.length === 2
+          );
+
+          // 2. Yetersiz geçerli hareket kalırsa null döner
+          const tooFew = buildValidatedAiWorkoutFromSelection({
+            exercises: [{ id: 'yok_1' }, { id: validIds[0] }]
+          }, { catalog: EXERCISES_DB });
+          const minGateOk = tooFew === null;
+
+          // 3. Şeffaf banner: AI koç notu vs dürüst fallback uyarısı + Anahtar Ekle
+          window.currentGeneratedWorkout = aiBuilt;
+          currentGeneratedWorkout = aiBuilt;
+          renderGeneratedWorkout();
+          const outEl = document.getElementById('generatedWorkoutOutput');
+          const aiBannerOk = Boolean(outEl && outEl.innerHTML.includes('Eklem notunuza göre seçildi.') && outEl.innerHTML.includes('YAPAY ZEKÂ KOÇ NOTU'));
+
+          const fallbackW = Object.assign({}, aiBuilt, {
+            generationSource: 'rule_fallback_no_ai',
+            aiCoachNote: '',
+            aiUnavailableNotice: 'Yapay zekâ bağlantısı kapalı. Standart kural motoru kullanıldı.'
+          });
+          window.currentGeneratedWorkout = fallbackW;
+          currentGeneratedWorkout = fallbackW;
+          renderGeneratedWorkout();
+          const fallbackBannerOk = Boolean(outEl && outEl.innerHTML.includes('Yapay zekâ bağlantısı kapalı') && outEl.innerHTML.includes('openProfileAiKeySettings()') && outEl.innerHTML.includes('Anahtar Ekle'));
+
+          // 4. Profil AI durum rozeti dürüstlüğü
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = false;
+          updateProfileGeminiStatusUI();
+          const badge = document.getElementById('profileGeminiStatusBadge');
+          const offlineBadgeText = badge ? badge.innerText.trim() : '';
+          setGeminiApiKey('AIzaTestKey123456', false);
+          updateProfileGeminiStatusUI();
+          const keyBadgeText = badge ? badge.innerText.trim() : '';
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = null;
+
+          return {
+            gateFilteredOk,
+            minGateOk,
+            aiBannerOk,
+            fallbackBannerOk,
+            offlineBadgeOk: offlineBadgeText === 'Bağlantı Kapalı',
+            keyBadgeOk: keyBadgeText === 'Kişisel Yapay Zekâ Aktif',
+            offlineBadgeText,
+            keyBadgeText
+          };
+        })()`, ctx);
+
+        const ok = res.gateFilteredOk && res.minGateOk && res.aiBannerOk && res.fallbackBannerOk && res.offlineBadgeOk && res.keyBadgeOk;
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T75',
+      owner: 'generator-guard',
+      title: 'Hata Hafızası Sicili: İki Sekmeli Konuşmalı Yapay Zekâ Koçu (0–5 Tur Teyit & Canlı Revize)',
+      expected: 'Yapay Zekâ Koçu / Klasik Seçim geçişi çalışır, soru turu max 5 ile sınırlanır ve forceGenerate üretimi zorlar, Koçla Düzenle sohbeti ve programı koruyarak revizyona açar, bağlantısızken dürüst uyarı verir',
+      run: () => {
+        ctx.__seedState({ history: [] });
+        const res = vm.runInContext(`(() => {
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          if (typeof resetAiCoachThread === 'function') resetAiCoachThread();
+
+          // 1. Mod geçişi (ai <-> classic) & bağlam senkronu
+          setGeneratorUiMode('classic');
+          const classicVisible = document.getElementById('genClassicPanel').style.display !== 'none' &&
+            document.getElementById('genAiCoachPanel').style.display === 'none';
+          setGeneratorUiMode('ai');
+          const aiVisible = document.getElementById('genAiCoachPanel').style.display !== 'none' &&
+            document.getElementById('genClassicPanel').style.display === 'none';
+          setGeneratorDurationQuick('30');
+          const durTextOk = document.getElementById('aiCoachDurBtn').textContent.trim() === '30 dk';
+          const eqTextOk = document.getElementById('aiCoachEquipBtn').textContent.includes(String(ALL_EQUIPMENT_KEYS.length));
+
+          // 2. Bağlantısız durumda dürüst kapalı şeridi
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = false;
+          syncAiCoachContextUI();
+          const offlineStripOk = document.getElementById('aiCoachOfflineStrip').style.display !== 'none' &&
+            document.getElementById('aiCoachStatusText').textContent.trim() === 'Bağlantı Kapalı';
+
+          // 3. 0-5 tur ayrıştırma + 5/5 ve forceGenerate sert üretim sınırı
+          const qAsk = parseAiCoachTurnResponse(JSON.stringify({
+            action: 'ask',
+            question: 'Omuz veya bilek hassasiyetin var mı?',
+            quickOptions: ['Omuz hassas', 'Bilek hassas', 'İkisi de iyi']
+          }), { questionCount: 0, maxQuestions: 5, forceGenerate: false });
+          const askOk = qAsk && qAsk.action === 'ask' && qAsk.quickOptions.length === 3;
+
+          const qCap5 = parseAiCoachTurnResponse(JSON.stringify({
+            action: 'ask',
+            question: '6. soru deneniyor',
+            quickOptions: ['A', 'B']
+          }), { questionCount: 5, maxQuestions: 5, forceGenerate: false });
+          const cap5Ok = qCap5 && qCap5.action === 'generate';
+
+          const qForce = parseAiCoachTurnResponse(JSON.stringify({
+            action: 'ask',
+            question: 'Hala soru sormak istiyor',
+            quickOptions: ['A', 'B']
+          }), { questionCount: 1, maxQuestions: 5, forceGenerate: true });
+          const forceOk = qForce && qForce.action === 'generate';
+
+          // 4. Program sonrası Koçla Düzenle butonu + revizyon korunumu + sıfırlama
+          setGeminiApiKey('AIzaTestKey123456', false);
+          const validIds = EXERCISES_DB.slice(0, 3).map(e => e.id);
+          const aiW = buildValidatedAiWorkoutFromSelection({
+            title: 'Koç Programı',
+            coachNote: 'İsteğine göre dengeli kuruldu.',
+            exercises: validIds.map(id => ({ id, targetSets: 3, targetReps: '10', restSec: 60 }))
+          }, { catalog: EXERCISES_DB, requestedDurationMin: 30 });
+          window.currentGeneratedWorkout = aiW;
+          currentGeneratedWorkout = aiW;
+          window.aiCoachState.messages = [
+            { role: 'user', text: 'omuz dostu üst vücut' },
+            { role: 'coach', kind: 'generated', text: 'Kuruldu.' }
+          ];
+          window.aiCoachState.status = 'generated';
+          renderGeneratedWorkout();
+          const outEl = document.getElementById('generatedWorkoutOutput');
+          const hasRevBtn = Boolean(outEl && outEl.innerHTML.includes('id="btnOpenAiCoachRevision"') && outEl.innerHTML.includes('Koçla Düzenle'));
+
+          openAiCoachRevisionFromWorkout();
+          const revOpenedOk = document.getElementById('aiHybridHeroBanner').style.display !== 'none' &&
+            window.aiCoachState.status === 'generated' &&
+            window.aiCoachState.messages.length === 2 &&
+            Boolean(document.getElementById('aiCoachRevisionBar'));
+
+          resetAiCoachThread();
+          const resetOk = window.aiCoachState.messages.length === 0 &&
+            window.aiCoachState.status === 'idle' &&
+            window.aiCoachState.questionCount === 0;
+
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = null;
+          setGeneratorDurationQuick('45');
+
+          return {
+            classicVisible,
+            aiVisible,
+            durTextOk,
+            eqTextOk,
+            offlineStripOk,
+            askOk,
+            cap5Ok,
+            forceOk,
+            hasRevBtn,
+            revOpenedOk,
+            resetOk
+          };
+        })()`, ctx);
+
+        const ok = Object.values(res).every(Boolean);
+        return { ok, actual: JSON.stringify(res) };
       }
     }
   ];

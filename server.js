@@ -7,6 +7,31 @@ import tredictHandler from './api/tredict.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function loadLocalEnvFiles() {
+    for (const fileName of ['.env.local', '.env']) {
+        const filePath = path.join(__dirname, fileName);
+        if (!fs.existsSync(filePath)) continue;
+        try {
+            const raw = fs.readFileSync(filePath, 'utf8');
+            for (const line of raw.split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (!trimmed || trimmed.startsWith('#')) continue;
+                const eqIdx = trimmed.indexOf('=');
+                if (eqIdx <= 0) continue;
+                const key = trimmed.slice(0, eqIdx).trim();
+                let val = trimmed.slice(eqIdx + 1).trim();
+                if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                    val = val.slice(1, -1);
+                }
+                if (key && !process.env[key]) {
+                    process.env[key] = val;
+                }
+            }
+        } catch {}
+    }
+}
+loadLocalEnvFiles();
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';

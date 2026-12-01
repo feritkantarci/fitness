@@ -9181,5 +9181,378 @@
       "HIPS"
     ],
     "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Kalçayı geriye menteşele, dambılı bacak arasından patlayıcı biçimde göğüs hizasına savur ve tepe noktada havada el değiştir.",
+    "diagram": "assets/exercises/db_alt_dumbbell_swing.gif",
+    "equipment": "dumbbell",
+    "id": "db_alt_dumbbell_swing",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Arka Bacak, Ana Kalça, Ön Karın, Ön Omuz",
+    "name": "El Değiştirmeli Tek Kol Dambıl Swing",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Ayaklar omuz genişliğinden biraz açık, tek dambıl iki bacak arasında; sırt düz ve kalça geriye menteşeli.",
+        "phase": "1. Menteşe & Başlangıç"
+      },
+      {
+        "badge": "action",
+        "desc": "Kalçayı sertçe ileri iterek dambılı göğüs hizasına savur; ağırlıksız tepe anda diğer elle kavra.",
+        "phase": "2. Kalça İtişi & El Değişim"
+      },
+      {
+        "badge": "finish",
+        "desc": "Dambılın inişini kalçayı tekrar geriye kırarak sönümle ve ritmi bozmadan sıradaki tekrara geç.",
+        "phase": "3. Sönümleme & Akış"
+      }
+    ],
+    "primaryMuscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "shoulders",
+      "back",
+      "forearms"
+    ],
+    "tags": [
+      "hinge",
+      "full_body",
+      "conditioning",
+      "functional_fitness"
+    ],
+    "weightKey": "hinge",
+    "primarySubMuscles": "Ana Kalça, Arka Bacak",
+    "secondarySubMuscles": "Ön Karın, Derin İç Karın, Ön Omuz, Bel (Erektör), Ön Kol & Bilek",
+    "biomechanicalProof": "Tek kol savuruş ve tepe noktada el değişimi, kalça patlayıcılığını anti-rotasyon gövde kontrolüyle birleştirir.",
+    "fitCategory": "hip_swing",
+    "fitName": "single_arm_dumbbell_swing",
+    "fitNote": "El Değiştirmeli Tek Kol Dambıl Swing [id:db_alt_dumbbell_swing]",
+    "garminPrimaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS"
+    ],
+    "garminSecondaryMuscles": [
+      "ABS",
+      "LOWER_BACK",
+      "SHOULDERS",
+      "FOREARMS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "legs",
+    "cue": "Çift dambılı omuz hizasında tutarak derin squat yap, kalkarken dengeni koruyarak bir dizini sırayla göğse çek.",
+    "diagram": "assets/exercises/db_front_squat_knee_drive.gif",
+    "equipment": "dumbbell",
+    "id": "db_front_squat_knee_drive",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Dış Ön Bacak, İç Ön Bacak, Ana Kalça, Ön Karın",
+    "name": "Dambıl Ön Squat & Diz Çekiş",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Çift dambıl omuz önünde (front rack), dirsekler yukarıda ve gövde dik.",
+        "phase": "1. Ön Raf Duruşu"
+      },
+      {
+        "badge": "action",
+        "desc": "Kalçayı topuklara doğru derin squat konumuna indir, ardından topuklardan iterek yüksel.",
+        "phase": "2. Derin Ön Squat"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tam dik duruşa geçerken tek dizini patlayıcı biçimde göğse çek; her tekrarda bacak değiştir.",
+        "phase": "3. Tek Bacak Diz Çekişi"
+      }
+    ],
+    "primaryMuscles": [
+      "quads",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "hamstrings",
+      "shoulders"
+    ],
+    "tags": [
+      "squat",
+      "legs",
+      "core",
+      "functional_fitness"
+    ],
+    "weightKey": "squat",
+    "primarySubMuscles": "Dış Ön Bacak, İç Ön Bacak, Orta Ön Bacak, Ana Kalça",
+    "secondarySubMuscles": "Ön Karın, Derin İç Karın, Arka Bacak, Ön Omuz",
+    "biomechanicalProof": "Ön raf squat sonrası tek bacak diz çekişi, bacak kuvvetini tek ayakta kalça fleksör gücü ve gövde dengesiyle birleştirir.",
+    "fitCategory": "squat",
+    "fitName": "dumbbell_front_squat",
+    "fitNote": "Dambıl Ön Squat & Diz Çekiş [id:db_front_squat_knee_drive]",
+    "garminPrimaryMuscles": [
+      "QUADS",
+      "GLUTES"
+    ],
+    "garminSecondaryMuscles": [
+      "ABS",
+      "HAMSTRINGS",
+      "SHOULDERS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "legs",
+    "cue": "Geriye kontrollü lunge adımı at, öndeki topuktan yükselirken dambılları yanlardan geniş yay çizerek baş üstünde birleştir.",
+    "diagram": "assets/exercises/db_reverse_lunge_overhead_arc.gif",
+    "equipment": "dumbbell",
+    "id": "db_reverse_lunge_overhead_arc",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Dış Ön Bacak, Ana Kalça, Yan Omuz, Ön Omuz",
+    "name": "Dambıl Reverse Lunge & Başüstü Açış",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Ayaklar kalça genişliğinde, iki elde dambıllar yanlarda veya hafif önde, gövde dik.",
+        "phase": "1. Dik Başlangıç"
+      },
+      {
+        "badge": "action",
+        "desc": "Bir bacakla geriye uzun adım atıp arka dizi yere yaklaştırarak lunge pozisyonuna in.",
+        "phase": "2. Geriye Lunge İnişi"
+      },
+      {
+        "badge": "finish",
+        "desc": "Öndeki bacakla yukarı itilirken kolları yanlardan geniş yay çizerek baş üstüne kaldır.",
+        "phase": "3. Yükseliş & Başüstü Yay"
+      }
+    ],
+    "primaryMuscles": [
+      "quads",
+      "glutes",
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "hamstrings",
+      "core",
+      "triceps"
+    ],
+    "tags": [
+      "lunge",
+      "legs",
+      "shoulders",
+      "full_body",
+      "functional_fitness"
+    ],
+    "weightKey": "squat",
+    "primarySubMuscles": "Dış Ön Bacak, İç Ön Bacak, Ana Kalça, Yan Omuz, Ön Omuz",
+    "secondarySubMuscles": "Arka Bacak, Ön Karın, Derin İç Karın, Triceps",
+    "biomechanicalProof": "Geriye lunge kalkışını geniş omuz arkıyla birleştirmek alt vücut itişini omuz stabilitesi ve kalp-damar nabzıyla senkronize eder.",
+    "fitCategory": "lunge",
+    "fitName": "dumbbell_reverse_lunge",
+    "fitNote": "Dambıl Reverse Lunge & Başüstü Açış [id:db_reverse_lunge_overhead_arc]",
+    "garminPrimaryMuscles": [
+      "QUADS",
+      "GLUTES",
+      "SHOULDERS"
+    ],
+    "garminSecondaryMuscles": [
+      "HAMSTRINGS",
+      "ABS",
+      "TRICEPS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "legs",
+    "cue": "Diz üstünden kalçayı patlayıcı açarak dambılları omuza al ve vakit kaybetmeden derin front squat ile yakala.",
+    "diagram": "assets/exercises/db_hang_clean_to_squat.gif",
+    "equipment": "dumbbell",
+    "id": "db_hang_clean_to_squat",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Dış Ön Bacak, Ana Kalça, Üst Sırt & Trapez",
+    "name": "Dambıl Hang Squat Clean",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Dizler hafif bükülü, kalça geride ve dambıllar diz hizasında sarkık (hang pozisyonu).",
+        "phase": "1. Hang Menteşe Pozu"
+      },
+      {
+        "badge": "action",
+        "desc": "Kalçayı hızla ileri vurup omuzları silkerek dambılları omuz başına çevir ve doğrudan squat'a in.",
+        "phase": "2. Clean & Derin Yakalama"
+      },
+      {
+        "badge": "finish",
+        "desc": "Squat dibinden güçlüce ayağa kalk ve dambılları kontrollüce diz hizasına geri indir.",
+        "phase": "3. Squat Kalkışı"
+      }
+    ],
+    "primaryMuscles": [
+      "quads",
+      "glutes",
+      "back"
+    ],
+    "secondaryMuscles": [
+      "hamstrings",
+      "shoulders",
+      "core",
+      "forearms"
+    ],
+    "tags": [
+      "full_body",
+      "squat",
+      "hinge",
+      "functional_fitness"
+    ],
+    "weightKey": "squat",
+    "primarySubMuscles": "Dış Ön Bacak, İç Ön Bacak, Ana Kalça, Üst Sırt & Trapez",
+    "secondarySubMuscles": "Arka Bacak, Ön Omuz, Ön Karın, Bel (Erektör), Ön Kol & Bilek",
+    "biomechanicalProof": "Hang pozisyonundan patlayıcı çekişi derin ön squat yakalamasıyla bağlamak güç üretim hızını (RFD) ve tam vücut koordinasyonunu zirveye taşır.",
+    "fitCategory": "squat",
+    "fitName": "dumbbell_front_squat",
+    "fitNote": "Dambıl Hang Squat Clean [id:db_hang_clean_to_squat]",
+    "garminPrimaryMuscles": [
+      "QUADS",
+      "GLUTES",
+      "UPPER_BACK"
+    ],
+    "garminSecondaryMuscles": [
+      "HAMSTRINGS",
+      "SHOULDERS",
+      "ABS",
+      "FOREARMS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "legs",
+    "cue": "Geriye lunge konumuna inerken dirsekleri gövde yanında sabitleyip dambılları bükerek biceps curl yap.",
+    "diagram": "assets/exercises/db_reverse_lunge_bicep_curl.gif",
+    "equipment": "dumbbell",
+    "id": "db_reverse_lunge_bicep_curl",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Dış Ön Bacak, Ana Kalça, Biceps",
+    "name": "Dambıl Reverse Lunge & Biceps Curl",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Dik duruş, iki elde dambıllar gövde yanında serbest, karın sıkı.",
+        "phase": "1. Dik Başlangıç"
+      },
+      {
+        "badge": "action",
+        "desc": "Bir bacakla geriye lunge adımı atarken aynı anda iki dambılı kontrollü biçimde omuzlara bük.",
+        "phase": "2. Lunge & Biceps Curl"
+      },
+      {
+        "badge": "finish",
+        "desc": "Öndeki topuktan iterek başlangıç duruşuna dön ve dambılları kontrollüce yanlara indir.",
+        "phase": "3. Dönüş & Açılış"
+      }
+    ],
+    "primaryMuscles": [
+      "quads",
+      "glutes",
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "hamstrings",
+      "core",
+      "forearms"
+    ],
+    "tags": [
+      "lunge",
+      "legs",
+      "biceps",
+      "functional_fitness"
+    ],
+    "weightKey": "squat",
+    "primarySubMuscles": "Dış Ön Bacak, İç Ön Bacak, Ana Kalça, Biceps",
+    "secondarySubMuscles": "Arka Bacak, Ön Karın, Ön Kol & Bilek",
+    "biomechanicalProof": "Alt vücut lunge yüklenmesi sırasında izole dirsek fleksiyonu yapmak zaman verimli üst-alt vücut kombinasyonu ve gövde stabilitesi sağlar.",
+    "fitCategory": "lunge",
+    "fitName": "dumbbell_reverse_lunge",
+    "fitNote": "Dambıl Reverse Lunge & Biceps Curl [id:db_reverse_lunge_bicep_curl]",
+    "garminPrimaryMuscles": [
+      "QUADS",
+      "GLUTES",
+      "BICEPS"
+    ],
+    "garminSecondaryMuscles": [
+      "HAMSTRINGS",
+      "ABS",
+      "FOREARMS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "Dambılları bacak yanından patlayıcı biçimde omuza al, ardından ayakları makaslayarak (split) baş üstüne kilitle.",
+    "diagram": "assets/exercises/db_split_clean_push_press.gif",
+    "equipment": "dumbbell",
+    "id": "db_split_clean_push_press",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Ön Omuz, Yan Omuz, Dış Ön Bacak, Ana Kalça",
+    "name": "Dambıl Split Lunge Clean & Pres",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Hafif öne eğik atletik duruş, dambıllar gövde yanında veya kalça hizasında.",
+        "phase": "1. Atletik Hazırlık"
+      },
+      {
+        "badge": "action",
+        "desc": "Kalçayı patlayıcı açarak dambılları omuz hizasına (clean) çek.",
+        "phase": "2. Omuza Çekiş (Clean)"
+      },
+      {
+        "badge": "finish",
+        "desc": "Bacakları ön-arka makas (split) pozisyonuna açarak dambılları aynı anda baş üstüne güçlüce bas.",
+        "phase": "3. Split Makas & Başüstü Pres"
+      }
+    ],
+    "primaryMuscles": [
+      "shoulders",
+      "quads",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "core",
+      "hamstrings"
+    ],
+    "tags": [
+      "full_body",
+      "shoulders",
+      "lunge",
+      "functional_fitness"
+    ],
+    "weightKey": "overhead",
+    "primarySubMuscles": "Ön Omuz, Yan Omuz, Dış Ön Bacak, Ana Kalça",
+    "secondarySubMuscles": "Triceps, Ön Karın, Derin İç Karın, Arka Bacak",
+    "biomechanicalProof": "Clean çekişini split duruşlu başüstü presle birleştirmek bacaklardan kollara kesintisiz kuvvet aktarımı ve omuz-kalça stabilitesi geliştirir.",
+    "fitCategory": "shoulder_press",
+    "fitName": "dumbbell_push_press",
+    "fitNote": "Dambıl Split Lunge Clean & Pres [id:db_split_clean_push_press]",
+    "garminPrimaryMuscles": [
+      "SHOULDERS",
+      "QUADS",
+      "GLUTES"
+    ],
+    "garminSecondaryMuscles": [
+      "TRICEPS",
+      "ABS",
+      "HAMSTRINGS"
+    ],
+    "garminMatchType": "exact_verified"
   }
 ];

@@ -52,7 +52,7 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
             } else if ('serviceWorker' in navigator && navigator.serviceWorker) {
                 window.addEventListener('load', () => {
                     try {
-                        navigator.serviceWorker.register('./sw.js?v=372')
+                        navigator.serviceWorker.register('./sw.js?v=376')
                             .then(reg => {
                                 if (reg.update) reg.update().catch(() => {});
                                 document.addEventListener('visibilitychange', () => {
@@ -99,6 +99,7 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                     window.refreshWorkoutLogsForCurrentBodyweight(session.userId, { syncToCloud: false, skipRender: true });
                 }
                 updateProfileGeminiStatusUI();
+                if (typeof syncAiCoachContextUI === 'function') syncAiCoachContextUI();
                 renderAiHybridHeroBanner();
                 updateSelectedSplitLabel();
                 renderSplitCards();

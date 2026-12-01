@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=372">
+    <link rel="stylesheet" href="css/style.css?v=376">
     <style>
         /* CRITICAL STYLES TO PREVENT FOUC / UNSTYLED FLASH */
         html, body { background-color: #0B0A14; color: #F8FAFC; color-scheme: dark; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -260,7 +260,7 @@
                         <span class="modern-brand-title" translate="no">Çelik Kodu</span>
                         <div class="modern-brand-subrow">
                             <span id="headerActiveTabLabel">ÜRETİCİ</span>
-                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v372</span>
+                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v376</span>
                         </div>
                     </div>
                 </div>
@@ -292,7 +292,7 @@
                         <div class="header-popup-status-row">
                             <span class="header-popup-status-label">Sistem Durumu</span>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v372</span>
+                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v376</span>
                                 <span class="cloud-sync-badge" id="headerCloudSyncBadge" onclick="if(this.classList.contains('auth-required') && typeof reauthToLoginScreenPreservingLocalData === 'function'){ closeHeaderPopupMenu(); reauthToLoginScreenPreservingLocalData(); }" title="Bulut Eşitleme Durumu">Bulut Aktif</span>
                             </div>
                         </div>
@@ -366,20 +366,104 @@
                         <span class="ai-prep-pill"><span class="ai-pill-dot"></span>PROGRAM OLUŞTUR</span>
                     </div>
                     <h2 class="ai-prep-title">Program Oluştur</h2>
-                    <p class="ai-prep-subtitle">Hedef bölgeni, süreni ve ekipmanını seçerek antrenmanını hemen hazırla.</p>
+                    <p class="ai-prep-subtitle">Yapay zekâ koçuna tarif et ya da klasik seçimle kur.</p>
 
-                    <!-- HIZLI KARDİYO ŞERİDİ (YÜRÜYÜŞ • KOŞU • KÜREK) -->
-                    <div id="genQuickCardioStrip" class="gen-quick-cardio-strip" role="group" aria-label="Hızlı Kardiyo Programı Ekle">
-                        <div class="gen-quick-cardio-label">
-                            <span class="gen-quick-cardio-dot" aria-hidden="true"></span>
-                            <span>HIZLI KARDİYO</span>
+                    <!-- ÜST İKİLİ MOD GEÇİŞİ (YAPAY ZEKÂ KOÇU | KLASİK SEÇİM) -->
+                    <div class="gen-mode-tabs" id="genModeTabs" role="tablist" aria-label="Program Oluşturma Modu">
+                        <button type="button" id="genModeTabAi" class="gen-mode-tab active" role="tab" aria-selected="true" onclick="setGeneratorUiMode('ai')">Yapay Zekâ Koçu</button>
+                        <button type="button" id="genModeTabClassic" class="gen-mode-tab" role="tab" aria-selected="false" onclick="setGeneratorUiMode('classic')">Klasik Seçim</button>
+                    </div>
+
+                    <!-- MOD 1: YAPAY ZEKÂ KOÇU SAHNESİ -->
+                    <div id="genAiCoachPanel" class="gen-ai-coach-panel">
+                        <!-- Bağlantı Durumu & Hazır Bağlam Satırı -->
+                        <div class="ai-coach-context-row" id="aiCoachContextRow">
+                            <div class="ai-coach-status-wrap">
+                                <span id="aiCoachStatusDot" class="ai-coach-status-dot" aria-hidden="true"></span>
+                                <span id="aiCoachStatusText" class="ai-coach-status-text">Yapay Zekâ Aktif</span>
+                                <button type="button" id="aiCoachAddKeyBtn" class="ai-coach-inline-link" style="display:none;" onclick="openProfileAiKeySettings()">Anahtar Ekle</button>
+                            </div>
+                            <div class="ai-coach-meta-actions">
+                                <button type="button" id="aiCoachDurBtn" class="ai-coach-meta-btn" onclick="cycleAiCoachDuration()">45 dk</button>
+                                <button type="button" id="aiCoachEquipBtn" class="ai-coach-meta-btn" onclick="toggleAiCoachInlineEquip()">4 ekipman</button>
+                                <button type="button" id="aiCoachCardioToggleBtn" class="ai-coach-meta-btn" onclick="toggleAiCoachInlineCardio()">Kardiyo</button>
+                                <button type="button" id="btnResetAiCoachThread" class="ai-coach-meta-btn ai-coach-reset-btn" style="display:none;" onclick="resetAiCoachThread()">Yeni</button>
+                            </div>
                         </div>
-                        <div class="gen-quick-cardio-actions">
-                            <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_walking')">Yürüyüş</button>
-                            <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_running')">Koşu</button>
-                            <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_indoor_row')">Kürek</button>
+
+                        <!-- Açılır Düz Ekipman & Kardiyo Çekmeceleri (Kutu içinde kutu yok) -->
+                        <div id="aiCoachInlineEquipDrawer" class="ai-coach-inline-drawer" style="display:none;"></div>
+                        <div id="aiCoachInlineCardioDrawer" class="ai-coach-inline-drawer" style="display:none;">
+                            <span class="ai-coach-drawer-hint">Kardiyo ekle:</span>
+                            <div class="ai-coach-inline-cardio-btns">
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_walking')">Yürüyüş</button>
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_running')">Koşu</button>
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_indoor_row')">Kürek</button>
+                            </div>
+                        </div>
+
+                        <!-- Bağlantı Kapalıysa Dürüst Uyarı -->
+                        <div id="aiCoachOfflineStrip" class="ai-coach-offline-strip" style="display:none;">
+                            <span>Yapay zekâ sohbeti için bağlantı anahtarı gerekli.</span>
+                            <div class="ai-coach-offline-actions">
+                                <button type="button" class="ai-coach-offline-btn-primary" onclick="openProfileAiKeySettings()">Anahtar Ekle</button>
+                                <button type="button" class="ai-coach-offline-btn-sec" onclick="setGeneratorUiMode('classic')">Klasik Seçime Geç</button>
+                            </div>
+                        </div>
+
+                        <!-- Sohbet & Senaryo Sahnesi -->
+                        <div id="aiCoachStage" class="ai-coach-stage">
+                            <div id="aiCoachIntroStage" class="ai-coach-intro-stage">
+                                <div class="ai-coach-hero-question">Bugün nasıl çalışalım?</div>
+                                <div id="aiCoachReadinessLine" class="ai-coach-readiness-line">Son 48s yorgunluk: Yok</div>
+                                <div class="ai-coach-scenarios" id="aiCoachScenariosList">
+                                    <button type="button" class="ai-coach-scenario-row" onclick="pickAiCoachScenario('Sadece üst vücut omuz dostu hızlı bir süperset kur')">
+                                        <span class="ai-coach-scenario-copy">
+                                            <strong class="ai-coach-scenario-title">Omuz dostu üst vücut</strong>
+                                            <span class="ai-coach-scenario-sub">Başüstü baskı olmadan hızlı süperset</span>
+                                        </span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </button>
+                                    <button type="button" class="ai-coach-scenario-row" onclick="pickAiCoachScenario('2 fonksiyonel fitness 1 izole hareket olsun')">
+                                        <span class="ai-coach-scenario-copy">
+                                            <strong class="ai-coach-scenario-title">2 fonksiyonel, 1 izole</strong>
+                                            <span class="ai-coach-scenario-sub">Oranı koruyarak dengeli akış kur</span>
+                                        </span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </button>
+                                    <button type="button" class="ai-coach-scenario-row" onclick="pickAiCoachScenario('Belimi yormadan tüm vücut dengeli antrenman hazırla')">
+                                        <span class="ai-coach-scenario-copy">
+                                            <strong class="ai-coach-scenario-title">Bel yormadan tüm vücut</strong>
+                                            <span class="ai-coach-scenario-sub">Omurga dostu kontrollü seçki</span>
+                                        </span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="aiCoachMessagesList" class="ai-coach-messages-list" style="display:none;" aria-live="polite"></div>
+                        </div>
+
+                        <!-- Çok Satırlı Koç Yazma Kutusu -->
+                        <div class="ai-unified-wish-row">
+                            <label for="aiUnifiedWishInput" class="ai-unified-wish-label">KOÇA İSTEĞİNİ YAZ</label>
+                            <textarea id="aiUnifiedWishInput" name="ai_wish_note" rows="2" class="ai-unified-wish-input" placeholder="Bugün nasıl bir antrenman istersin? (Örn: Omuz dostu üst vücut, biraz yorgunum...)" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" oninput="autoResizeAiWishInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault(); handleUnifiedGeneratorCta();}"></textarea>
                         </div>
                     </div>
+
+                    <!-- MOD 2: KLASİK SEÇİM PANELİ -->
+                    <div id="genClassicPanel" class="gen-classic-panel" style="display:none;">
+                        <!-- HIZLI KARDİYO ŞERİDİ (YÜRÜYÜŞ • KOŞU • KÜREK) -->
+                        <div id="genQuickCardioStrip" class="gen-quick-cardio-strip" role="group" aria-label="Hızlı Kardiyo Programı Ekle">
+                            <div class="gen-quick-cardio-label">
+                                <span class="gen-quick-cardio-dot" aria-hidden="true"></span>
+                                <span>HIZLI KARDİYO</span>
+                            </div>
+                            <div class="gen-quick-cardio-actions">
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_walking')">Yürüyüş</button>
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_running')">Koşu</button>
+                                <button type="button" class="gen-quick-cardio-btn" onclick="openGeneratorQuickCardioModal('cond_indoor_row')">Kürek</button>
+                            </div>
+                        </div>
 
                     <!-- 1. SEÇİM: HEDEF BÖLGE -->
                     <div class="gen-step-panel gen-always-open" id="genStepPanelSplit">
@@ -456,6 +540,7 @@
 
                     <!-- 2. SEÇİM: SÜRE -->
                     <div class="gen-step-panel gen-always-open" id="genStepPanelDuration">
+                        <input type="hidden" id="paramDuration" value="45">
                         <div class="gen-step-title" style="width:100%;">
                             <span class="gen-step-badge">2</span>
                             <span>SÜRE</span>
@@ -596,11 +681,12 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- B. Set Düzeni & Hedef -->
+                            <!-- B. Set Düzeni -->
                             <div class="gen-adv-block" id="paramSection">
-                                <div class="gen-adv-title">Set Düzeni ve Hedef</div>
-                                <p class="gen-adv-desc">Süperset iki hareketi peş peşe eşleştirir; süreli turlar her dakika yeni set başlatır.</p>
-                                <span id="selectedParamLabel" style="display:none;">Orta Süperset • Kas &amp; Hacim • 45 Dk</span>
+                                <input type="hidden" id="paramGoal" value="hypertrophy">
+                                <div class="gen-adv-title">Set Düzeni</div>
+                                <p class="gen-adv-desc" id="paramStyleDesc">Ana bileşik hareketler düz set, destek hareketler ikişerli süperset (dinlenmesiz peş peşe) kurulur.</p>
+                                <span id="selectedParamLabel" style="display:none;">Orta Süperset • 45 Dk</span>
                                 <div class="param-grid">
                                     <div class="param-group">
                                         <label for="paramStyle">SET DÜZENİ</label>
@@ -610,27 +696,9 @@
                                             <option value="superset_light">Az Süperset</option>
                                             <option value="superset_intense">Yoğun Süperset</option>
                                             <option value="straight">Klasik Düz Set</option>
-                                            <option value="paced_strength">Güç Odaklı</option>
-                                            <option value="paced_hypertrophy">Kas Gelişimi</option>
-                                            <option value="paced_conditioning">Nabız ve Kondisyon</option>
-                                        </select>
-                                    </div>
-                                    <div class="param-group">
-                                        <label for="paramGoal">ANTRENMAN HEDEFİ</label>
-                                        <select id="paramGoal" class="param-select" onchange="updateSelectedParamLabel()">
-                                            <option value="hypertrophy" selected>Kas &amp; Hacim</option>
-                                            <option value="strength">Kuvvet &amp; Güç</option>
-                                            <option value="endurance">Kondisyon</option>
-                                        </select>
-                                    </div>
-                                    <div class="param-group">
-                                        <label for="paramDuration">SÜRE</label>
-                                        <select id="paramDuration" class="param-select" onchange="updateSelectedParamLabel()">
-                                            <option value="20">20 dk</option>
-                                            <option value="30">30 dk</option>
-                                            <option value="45" selected>45 dk</option>
-                                            <option value="60">60 dk</option>
-                                            <option value="unlimited">Süresiz</option>
+                                            <option value="paced_strength">Süreli Tur: Güç</option>
+                                            <option value="paced_hypertrophy">Süreli Tur: Kas</option>
+                                            <option value="paced_conditioning">Süreli Tur: Kondisyon</option>
                                         </select>
                                     </div>
                                 </div>
@@ -638,56 +706,14 @@
                                     Çelik Akışı parametreleri 20 dk kesintisiz dambıl kompleksine göre kilitlendi.
                                 </div>
                             </div>
-
-                            <!-- C. Program Dengesi ve Hazırlık Özeti -->
-                            <div class="gen-adv-block" id="doctrineReadinessSection">
-                                <div class="gen-adv-title">Program Dengesi ve Hazırlık Özeti</div>
-                                <p class="gen-adv-desc">Kas geliştirme ile kondisyon oranını seçin; hazırlık özetinden son dönem yoğunluğunu inceleyin.</p>
-                                <div class="gen-doctrine-pills-grid" id="doctrineSelectionGrid" role="group" aria-label="Program Dengesi">
-                                    <button type="button" class="gen-doctrine-pill doctrine-card" id="docCard_bb_pure" onclick="selectAiDoctrine('bb_pure')">Saf Kas</button>
-                                    <button type="button" class="gen-doctrine-pill doctrine-card selected" id="docCard_bb_hybrid" onclick="selectAiDoctrine('bb_hybrid')">Kas Odaklı</button>
-                                    <button type="button" class="gen-doctrine-pill doctrine-card" id="docCard_balanced_hybrid" onclick="selectAiDoctrine('balanced_hybrid')">Dengeli</button>
-                                    <button type="button" class="gen-doctrine-pill doctrine-card" id="docCard_func_hybrid" onclick="selectAiDoctrine('func_hybrid')">Kondisyon Odaklı</button>
-                                </div>
-                                <div style="margin-top:8px;">
-                                    <button type="button" id="btnToggleReadinessSummary" class="gen-adv-sub-btn" aria-expanded="false" onclick="toggleAiTelemetryAccordion()" style="display:flex; justify-content:space-between; align-items:center;">
-                                        <span>Hazırlık Özeti</span>
-                                        <span id="aiTelemetryToggleLabel" style="color:#A78BFA; font-weight:800;">Göster</span>
-                                    </button>
-                                    <div id="aiTelemetryAccordionBody" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);">
-                                        <div id="aiTelemetryGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:6px; margin-bottom:8px;"></div>
-                                        <div id="aiDiagnosticContent" style="font-size:12px; color:#CBD5E1; line-height:1.5;"></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- D. Özel Not & Hassasiyet -->
-                            <div class="gen-adv-block">
-                                <div class="gen-adv-title">Özel Not &amp; Eklem Hassasiyeti</div>
-                                <p class="gen-adv-desc">Eklem hassasiyetinizi veya ekstra odaklanmak istediğiniz bölgeyi programa uyarlar.</p>
-                                <div class="ai-unified-wish-row" style="margin-top:6px;">
-                                    <label for="aiUnifiedWishInput" class="ai-unified-wish-label">ÖZEL ODAK VEYA HASSASİYET (OPSİYONEL)</label>
-                                    <input type="text" id="aiUnifiedWishInput" name="ai_wish_note" class="ai-unified-wish-input" placeholder="Örn: Omuz ve sırt odaklı olsun, diz yormasın..." autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
-                                </div>
-                            </div>
-
-                            <!-- E. Kendi Programını Kur -->
-                            <div class="gen-adv-block" style="margin-bottom:0;">
-                                <div class="gen-adv-title">Kendi Programını Kur</div>
-                                <p class="gen-adv-desc">Hareketleri kütüphaneden tek tek kendin seçerek özel seansını oluştur.</p>
-                                <div style="margin-top:8px;">
-                                    <button type="button" class="btn btn-outline gen-adv-sub-btn" onclick="openManualBuilderInWorkout()">
-                                        Kendi Programını Kur
-                                    </button>
-                                </div>
-                            </div>
                         </div>
                     </div>
+                    </div><!-- END genClassicPanel -->
 
                     <!-- TEK VE BELİRGİN ANA AKSİYON BUTONU (PRIMARY CTA) -->
                     <div class="ai-prep-actions-row ai-unified-cta-row">
                         <div class="ai-primary-cta-col" style="width:100%; display:flex; flex-direction:column; align-items:center;">
-                            <button type="button" class="btn-ai-create-primary btn-ai-unified-cta" id="btnUnifiedAiGenerate" style="width:100%;" onclick="handleQuickAiGenerate()">
+                            <button type="button" class="btn-ai-create-primary btn-ai-unified-cta" id="btnUnifiedAiGenerate" style="width:100%;" onclick="handleUnifiedGeneratorCta()">
                                 <svg class="cv-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 1.5L3 9h4.5L6.8 14.5L13 7H8.5L9 1.5Z"/></svg> Program Oluştur
                             </button>
                             <div class="ai-prep-hint" id="aiQuickPreviewHint">Onaylamadan takvime eklenmez</div>
@@ -708,6 +734,9 @@
                 <div id="activeWorkoutHUD" class="workout-sticky-hud stitch-dark-hud" style="display:none;">
                     <div class="stitch-hud-top-row">
                         <div class="stitch-hud-status">
+                            <button type="button" class="btn-hud-tiny" onclick="returnToPreviousScreenFromActiveWorkout()" title="Önceki ekrana dön (seans korunur)" aria-label="Önceki ekrana dön" style="padding:4px 7px; display:inline-flex; align-items:center; justify-content:center; margin-right:4px;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
                             <span class="stitch-hud-dot" aria-hidden="true">●</span>
                             <span>DİNLENME SAYACI</span>
                             <span id="hudRestStatusBadge" style="display:none;">Hazır</span>
@@ -1253,7 +1282,7 @@
                                     <div style="font-size:11px; color:#CBD5E1;">Ekipman ve eklem durumunuza göre anında akıllı hareket alternatifi üretir</div>
                                 </div>
                             </div>
-                            <span id="profileGeminiStatusBadge" aria-live="polite" style="font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; background:#14532D; color:#BBF7D0; border:1px solid rgba(74, 222, 128, 0.45); white-space:nowrap;">Hazır</span>
+                            <span id="profileGeminiStatusBadge" aria-live="polite" style="font-size:10px; font-weight:800; padding:3px 8px; border-radius:12px; background:#451A03; color:#FDE68A; border:1px solid rgba(253, 230, 138, 0.35); white-space:nowrap;">Bağlantı Kapalı</span>
                         </div>
                         <div id="profileGeminiAdminControls" style="margin-top:10px;">
                             <button type="button" id="profileGeminiKeyDrawerToggleBtn" class="btn btn-outline" style="width:100%; font-size:11px; padding:7px 10px; border-color:rgba(167, 139, 250, 0.35); color:#E2E8F0; font-weight:700; display:flex; justify-content:space-between; align-items:center;" onclick="const b=document.getElementById('profileGeminiKeyDrawerBody'); const open=b && b.style.display==='none'; if(b){b.style.display=open?'block':'none';} this.querySelector('span:last-child').innerText=open?'▲ Gizle':'▼ Göster';">
@@ -2546,17 +2575,17 @@
     </script>
 
     <!-- ==================== JAVASCRIPT APPLICATION CORE ==================== -->
-    <script src="js/exercises-db.js?v=372"></script>
-    <script src="js/chiefs/shared-core.js?v=372"></script>
-    <script src="js/chiefs/bridge-customs.js?v=372"></script>
-    <script src="js/chiefs/liaison-subchiefs.js?v=372"></script>
-    <script src="js/chiefs/profile-chief.js?v=372"></script>
-    <script src="js/chiefs/library-chief.js?v=372"></script>
-    <script src="js/chiefs/history-chief.js?v=372"></script>
-    <script src="js/chiefs/analytics-chief.js?v=372"></script>
-    <script src="js/chiefs/generator-chief.js?v=372"></script>
-    <script src="js/chiefs/workout-chief.js?v=372"></script>
-    <script src="js/app.js?v=372"></script>
+    <script src="js/exercises-db.js?v=376"></script>
+    <script src="js/chiefs/shared-core.js?v=376"></script>
+    <script src="js/chiefs/bridge-customs.js?v=376"></script>
+    <script src="js/chiefs/liaison-subchiefs.js?v=376"></script>
+    <script src="js/chiefs/profile-chief.js?v=376"></script>
+    <script src="js/chiefs/library-chief.js?v=376"></script>
+    <script src="js/chiefs/history-chief.js?v=376"></script>
+    <script src="js/chiefs/analytics-chief.js?v=376"></script>
+    <script src="js/chiefs/generator-chief.js?v=376"></script>
+    <script src="js/chiefs/workout-chief.js?v=376"></script>
+    <script src="js/app.js?v=376"></script>
     <script>
         function getNotifStorageKey() {
             const uid = localStorage.getItem('celik_kodu_active_user_id') || 'default';
@@ -2753,6 +2782,6 @@
             </div>
         </div>
     </div>
-    <script src="js/garmin-tredict-bridge.js?v=372" defer></script>
+    <script src="js/garmin-tredict-bridge.js?v=376" defer></script>
 </body>
 </html>

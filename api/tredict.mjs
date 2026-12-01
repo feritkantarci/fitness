@@ -733,6 +733,11 @@ export default async function handler(req, res) {
     }
   }
 
+  if (req.method === 'GET' && action === 'ai-status') {
+    const apiKey = await resolveCentralGeminiApiKey(req);
+    return sendJson(res, 200, { ok: true, configured: Boolean(apiKey) }, origin);
+  }
+
   if (req.method === 'POST' && action === 'ai-generate') {
     try {
       const body = await readJsonBody(req);
@@ -743,7 +748,7 @@ export default async function handler(req, res) {
       const apiKey = await resolveCentralGeminiApiKey(req);
       if (!apiKey) return sendJson(res, 503, { ok: false, layer: 'gemini-bridge', error: 'Merkez AI anahtarı tanımlı değil.' }, origin);
 
-      const candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.8-flash'];
+      const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
       let lastErr = 'Gemini yanıt üretemedi.';
       for (const model of candidateModels) {
         const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;

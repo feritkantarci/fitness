@@ -4,6 +4,7 @@
 * **Her Şey Lokalde:** Tüm kod, stil, hata düzeltmesi ve testler YALNIZCA yerel diskte yapılır ve lokalde bırakılır.
 * **Otomatik `git push` Yasaktır:** Kullanıcı açıkça "canlıya al / deploy et / push yap / yayınla" demedikçe remote depoya `git push` ve onaysız canlı dağıtım yapılamaz.
 * **Görev Bitiş Kriteri:** Yerel dosyaların güncellenmesi, doğrulamaların geçmesi ve lokal durumun kullanıcıya bildirilmesi yeterlidir.
+* **Yerel Önizleme Bağlantısı Zorunluluğu:** Kullanıcıdan yerelde yapılan bir değişikliği kontrol etmesi istendiğinde, yerel sunucu çalışmıyorsa arka planda başlatılır ve canlıya alınmadığı belirtilerek doğrudan tıklanabilir yerel önizleme bağlantısı (`http://localhost:3000`) verilir.
 
 ## 2. Canlıya Çıkış Protokolü (YALNIZCA KULLANICI AÇIKÇA İSTEDİĞİNDE)
 1. **Sürüm Numarasını Eşitle:**

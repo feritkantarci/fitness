@@ -3380,6 +3380,7 @@
             if (targetContent) targetContent.classList.add('active');
 
             if (tabId === 'activeWorkoutTab') {
+                if (typeof window !== 'undefined') window.isActiveWorkoutMinimized = false;
                 renderActiveWorkout();
                 if (activeWorkoutSession) {
                     requestWakeLock();

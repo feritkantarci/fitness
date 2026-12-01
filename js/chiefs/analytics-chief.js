@@ -8239,22 +8239,26 @@
                                 : 0)
                             : 0;
                         const explicitDurMin = Number(ex.durationMinutes || ex.minutes || 0);
-                        const logWatchDurSec = Number(log.healthSummary?.durationSec || log.durationSecs || 0);
-                        const tutSec = Number(ex.healthTelemetry?.durationSec || ex.healthTelemetry?.totalTimeUnderTensionSec || ex.healthTelemetry?.timeUnderTensionSec || logWatchDurSec || 0);
+                        const exTutSec = Number(ex.healthTelemetry?.totalTimeUnderTensionSec || ex.healthTelemetry?.timeUnderTensionSec || 0);
+                        const logWatchDurSec = Number(ex.healthTelemetry?.durationSec || log.healthSummary?.durationSec || log.durationSecs || 0);
                         let rawMin = 0;
-                        if (tutSec >= 60 && isCardioMinEx) {
-                            rawMin = Math.round(tutSec / 60);
+                        if (exTutSec >= 60) {
+                            rawMin = Math.round(exTutSec / 60);
                         } else if (loggedCardioMins > 0) {
                             rawMin = loggedCardioMins;
                         } else if (explicitDurMin > 0) {
                             rawMin = explicitDurMin;
-                        } else if (tutSec >= 60) {
-                            rawMin = Math.round(tutSec / 60);
+                        } else if (exTutSec > 0) {
+                            rawMin = Math.max(1, Math.round(exTutSec / 60));
                         } else if (isCardioMinEx) {
-                            const repNum = parseInt(String(ex.maxReps || ex.reps || ex.targetReps || '15').replace(/[^\d]/g, ''), 10) || 15;
-                            rawMin = repNum >= 5 ? repNum : cSets * 8;
+                            if (logWatchDurSec >= 60) {
+                                rawMin = Math.round(logWatchDurSec / 60);
+                            } else {
+                                const repNum = parseInt(String(ex.maxReps || ex.reps || ex.targetReps || '15').replace(/[^\d]/g, ''), 10) || 15;
+                                rawMin = repNum >= 5 ? repNum : cSets * 8;
+                            }
                         } else {
-                            // Balistik/kondisyon hareketleri (KB Swing, Burpee, Sled vb.): Her set aktif + metabolik toparlanma etkisi ~2 dk
+                            // Balistik/kondisyon hareketleri (KB Swing, Burpee, Sled vb.): Saat hareket süresi yoksa her set aktif + metabolik toparlanma etkisi ~2 dk
                             rawMin = Math.max(2, cSets * 2);
                         }
 
