@@ -697,12 +697,18 @@ async function resolveCentralGeminiApiKey(req) {
   const headerKey = getHeader(req, 'x-gemini-key');
   if (headerKey) return headerKey;
   if (process.env.GEMINI_API_KEY) return String(process.env.GEMINI_API_KEY).trim();
-  const res = await fetch('https://firestore.googleapis.com/v1/projects/fitness-4f427/databases/(default)/documents/app_system/ai_config');
-  if (!res.ok) return '';
-  const doc = await res.json();
-  const sealed = doc?.fields?.sealedAiKey?.stringValue || '';
-  const plain = doc?.fields?.geminiApiKey?.stringValue || '';
-  return (sealed ? unsealSystemVaultKeyServer(sealed) : plain).trim();
+  try {
+    const res = await fetch('https://firestore.googleapis.com/v1/projects/fitness-4f427/databases/(default)/documents/app_system/ai_config', {
+      signal: AbortSignal.timeout(4000)
+    });
+    if (!res.ok) return '';
+    const doc = await res.json();
+    const sealed = doc?.fields?.sealedAiKey?.stringValue || '';
+    const plain = doc?.fields?.geminiApiKey?.stringValue || '';
+    return (sealed ? unsealSystemVaultKeyServer(sealed) : plain).trim();
+  } catch {
+    return '';
+  }
 }
 
 export default async function handler(req, res) {
@@ -743,39 +749,84 @@ export default async function handler(req, res) {
       const body = await readJsonBody(req);
       const prompt = String(body?.prompt || '').trim();
       const systemInstruction = String(body?.systemInstruction || '').trim();
-      const maxTokens = Math.min(8192, Math.max(64, Number(body?.maxTokens || 3500)));
+      const maxTokens = Math.min(65536, Math.max(64, Number(body?.maxTokens || 32768)));
       if (!prompt) return sendJson(res, 400, { ok: false, layer: 'gemini-bridge', error: 'Prompt gerekli.' }, origin);
       const apiKey = await resolveCentralGeminiApiKey(req);
       if (!apiKey) return sendJson(res, 503, { ok: false, layer: 'gemini-bridge', error: 'Merkez AI anahtarı tanımlı değil.' }, origin);
 
-      const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+      const candidateModels = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+      const deadline = Date.now() + 11500;
       let lastErr = 'Gemini yanıt üretemedi.';
       for (const model of candidateModels) {
-        const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const gBody = {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: maxTokens }
+        const remMs = deadline - Date.now();
+        if (remMs <= 400) {
+          lastErr = 'Gemini zaman aşımına uğradı.';
+          break;
+        }
+        const gUrl = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+        const isGemini4 = /^gemini-4-/i.test(model);
+        const payload = {
+          model,
+          input: prompt,
+          store: false,
+          generation_config: {
+            thinking_level: isGemini4 ? 'low' : 'minimal',
+            max_output_tokens: model === 'gemini-3.1-flash-lite' ? 16384 : Math.max(32768, maxTokens)
+          }
         };
         if (systemInstruction) {
-          gBody.systemInstruction = { parts: [{ text: systemInstruction }] };
+          payload.system_instruction = systemInstruction;
         }
-        const gResp = await fetch(gUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(gBody)
-        });
-        if (!gResp.ok) {
-          const errJson = await gResp.json().catch(() => ({}));
-          lastErr = errJson?.error?.message || `Gemini HTTP ${gResp.status}`;
-          if (gResp.status === 401 || gResp.status === 403) {
-            return sendJson(res, gResp.status, { ok: false, layer: 'gemini-bridge', error: lastErr }, origin);
+
+        try {
+          const gResp = await fetch(gUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+              'Api-Revision': '2026-05-20'
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(Math.min(9500, Math.max(1500, remMs)))
+          });
+          if (!gResp.ok) {
+            const errJson = await gResp.json().catch(() => ({}));
+            lastErr = errJson?.error?.message || `Gemini HTTP ${gResp.status}`;
+            if (gResp.status === 401 || gResp.status === 403) {
+              return sendJson(res, gResp.status, { ok: false, layer: 'gemini-bridge', error: lastErr }, origin);
+            }
+            continue;
           }
-          continue;
-        }
-        const gData = await gResp.json();
-        const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (text) {
-          return sendJson(res, 200, { ok: true, text, model, source: 'central_ai_bridge' }, origin);
+          const gData = await gResp.json();
+          let text = (typeof gData?.output_text === 'string' && gData.output_text.trim()) ? gData.output_text.trim() : '';
+          if (!text && Array.isArray(gData?.steps)) {
+            const stepTexts = [];
+            for (const step of gData.steps) {
+              if (!step || step.type !== 'model_output' || !Array.isArray(step.content)) continue;
+              for (const block of step.content) {
+                if (block && !block.thought && (block.type === 'text' || !block.type) && typeof block.text === 'string') {
+                  stepTexts.push(block.text);
+                }
+              }
+            }
+            text = stepTexts.join('').trim();
+          }
+          if (!text) {
+            const parts = Array.isArray(gData?.candidates?.[0]?.content?.parts) ? gData.candidates[0].content.parts : [];
+            text = parts
+              .filter(p => p && !p.thought && typeof p.text === 'string')
+              .map(p => p.text)
+              .join('')
+              .trim();
+          }
+          if (text) {
+            return sendJson(res, 200, { ok: true, text, model, source: 'central_ai_bridge' }, origin);
+          }
+          if (gData?.status === 'failed' && gData?.error?.message) {
+            lastErr = gData.error.message;
+          }
+        } catch (modelErr) {
+          lastErr = String(modelErr?.message || modelErr);
         }
       }
       return sendJson(res, 502, { ok: false, layer: 'gemini-bridge', error: lastErr }, origin);

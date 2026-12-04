@@ -5671,6 +5671,158 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const ok = Object.values(res).every(Boolean);
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T76',
+      owner: 'generator-guard',
+      title: 'Hata Hafızası Sicili: Yapay Zekâ Koçu 12sn Zaman Aşımı, Canlı Vazgeç & Tekrar Dene / Standart Program Kurtarması',
+      expected: 'Beklerken Vazgeç isteği keser ve notu/kapsamı korur, zaman aşımında mevcut program ezilmeden Tekrar Dene + Standart Program Kur sunulur, thought parçaları elenir',
+      run: async () => {
+        ctx.__seedState({ history: [] });
+        const res = await vm.runInContext(`(async () => {
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          if (typeof resetAiCoachThread === 'function') resetAiCoachThread();
+          const origFetch = window.fetch;
+          setGeminiApiKey('AIzaTestKey123456', false);
+          window._centralAiBridgeAvailable = false;
+
+          // 1. Subtest A: Canlı düşünme balonu + Vazgeç + endExcludedExercisesCacheScope sızıntı kontrolü
+          window.fetch = () => new Promise(() => {});
+          const pendingReq = sendAiCoachMessage('Omuz dostu üst vücut');
+          await Promise.resolve();
+          await Promise.resolve();
+          const busyDuringCall = Boolean(window.aiCoachState && window.aiCoachState.busy === true);
+          const listEl = document.getElementById('aiCoachMessagesList');
+          const hasCancelBtn = Boolean(listEl && listEl.innerHTML.includes('id="btnCancelAiCoachRequest"') && listEl.innerHTML.includes('Vazgeç'));
+
+          cancelAiCoachRequest();
+          await pendingReq;
+          const afterCancelIdle = Boolean(window.aiCoachState && window.aiCoachState.busy === false);
+          const inputRestored = document.getElementById('aiUnifiedWishInput').value === 'Omuz dostu üst vücut';
+          const btnUnlocked = document.getElementById('btnUnifiedAiGenerate').disabled === false;
+
+          const probeId = EXERCISES_DB[0].id;
+          const wasExcluded = isExerciseExcludedByUser(probeId);
+          toggleExcludeExercise(probeId, { silent: true });
+          const toggledExcluded = isExerciseExcludedByUser(probeId) === !wasExcluded;
+          toggleExcludeExercise(probeId, { silent: true });
+
+          // 2. Subtest B: Zaman aşımı/hatada sessiz ezme yok + Tekrar Dene + thought filtreleme + Standart Program Kur
+          window.currentGeneratedWorkout = null;
+          currentGeneratedWorkout = null;
+          document.getElementById('aiUnifiedWishInput').value = '';
+          window.fetch = () => Promise.reject(new Error('ai_timeout'));
+          await sendAiCoachMessage('2 fonksiyonel 1 izole');
+
+          const errorStateOk = Boolean(window.aiCoachState && window.aiCoachState.status === 'error');
+          const noSilentOverwrite = window.currentGeneratedWorkout === null;
+          const hasRetryAndFallback = Boolean(
+            listEl &&
+            listEl.innerHTML.includes('id="btnRetryAiCoachTurn"') &&
+            listEl.innerHTML.includes('id="btnFallbackAiCoachStandard"')
+          );
+
+          const validIds = EXERCISES_DB.slice(0, 3).map(e => e.id);
+          let capturedUrl = '';
+          let capturedHeaders = null;
+          let capturedBody = null;
+          window.fetch = async (reqUrl, reqOpts) => {
+            capturedUrl = String(reqUrl || '');
+            capturedHeaders = (reqOpts && reqOpts.headers) ? reqOpts.headers : {};
+            try {
+              capturedBody = (reqOpts && reqOpts.body) ? JSON.parse(reqOpts.body) : null;
+            } catch {
+              capturedBody = null;
+            }
+            return {
+              ok: true,
+              status: 200,
+              headers: { get: () => 'application/json' },
+              json: async () => ({
+                id: 'int_test_76',
+                status: 'completed',
+                steps: [
+                  {
+                    type: 'thought',
+                    signature: 'sig_test',
+                    summary: [{ type: 'text', text: 'Internal thought without JSON' }]
+                  },
+                  {
+                    type: 'model_output',
+                    content: [{
+                      type: 'text',
+                      text: JSON.stringify({
+                        action: 'generate',
+                        title: 'Hızlı Koç',
+                        coachNote: 'Hazır.',
+                        exercises: validIds.map(id => ({ id, targetSets: 3, targetReps: '10', restSec: 60 }))
+                      })
+                    }]
+                  }
+                ]
+              })
+            };
+          };
+          await retryLastAiCoachTurn();
+          const interactionsEndpointOk = capturedUrl.includes('/v1beta/interactions?key=');
+          const corsHeaderSafe = !('Api-Revision' in (capturedHeaders || {})) && !('api-revision' in (capturedHeaders || {}));
+          const interactionsPayloadOk = Boolean(
+            capturedBody &&
+            capturedBody.model === 'gemini-3.5-flash-lite' &&
+            capturedBody.generation_config &&
+            capturedBody.generation_config.thinking_level === 'minimal' &&
+            Number(capturedBody.generation_config.max_output_tokens) >= 32768 &&
+            !('temperature' in capturedBody) &&
+            !('temperature' in capturedBody.generation_config)
+          );
+          const retryGeneratedOk = Boolean(
+            window.aiCoachState.status === 'generated' &&
+            window.currentGeneratedWorkout &&
+            window.currentGeneratedWorkout.generationSource === 'gemini_ai' &&
+            window.currentGeneratedWorkout.title === 'Hızlı Koç'
+          );
+          const noDuplicateUserMsg = window.aiCoachState.messages.filter(m => m.role === 'user').length === 1;
+
+          window.fetch = () => Promise.reject(new Error('ai_timeout'));
+          await sendAiCoachMessage('Tekrar güncelle');
+          fallbackAiCoachToStandardEngine();
+          const manualFallbackOk = Boolean(
+            window.currentGeneratedWorkout &&
+            window.currentGeneratedWorkout.generationSource === 'rule_fallback_ai_error'
+          );
+
+          window.fetch = origFetch;
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = null;
+          resetAiCoachThread();
+
+          return {
+            busyDuringCall,
+            hasCancelBtn,
+            afterCancelIdle,
+            inputRestored,
+            btnUnlocked,
+            toggledExcluded,
+            errorStateOk,
+            noSilentOverwrite,
+            hasRetryAndFallback,
+            interactionsEndpointOk,
+            corsHeaderSafe,
+            interactionsPayloadOk,
+            retryGeneratedOk,
+            noDuplicateUserMsg,
+            manualFallbackOk
+          };
+        })()`, ctx);
+
+        const genSrc = fs.readFileSync(path.join(ROOT, 'js/chiefs/generator-chief.js'), 'utf8');
+        const bridgeSrc = fs.readFileSync(path.join(ROOT, 'api/tredict.mjs'), 'utf8');
+        const noDeprecatedModelsInCoach = !/gemini-2\.0-flash|gemini-2\.5-flash/.test(genSrc.slice(genSrc.indexOf('async function callGeminiAPI'))) &&
+          !/gemini-2\.0-flash|gemini-2\.5-flash/.test(bridgeSrc);
+
+        const ok = Object.values(res).every(Boolean) && noDeprecatedModelsInCoach;
+        return { ok, actual: JSON.stringify({ ...res, noDeprecatedModelsInCoach }) };
+      }
     }
   ];
 

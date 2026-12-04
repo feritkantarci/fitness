@@ -2114,6 +2114,7 @@ KURALLAR:
                 let ctaLabel = 'Program Oluştur';
                 if (st.uiMode === 'ai') {
                     if (st.status === 'asking') ctaLabel = 'Yanıtla / Oluştur';
+                    else if (st.status === 'error') ctaLabel = 'Tekrar Dene';
                     else if (st.status === 'generated') ctaLabel = 'Programı Güncelle';
                     else ctaLabel = 'Koçla Program Oluştur';
                 }
@@ -2123,6 +2124,10 @@ KURALLAR:
         window.syncAiCoachContextUI = syncAiCoachContextUI;
 
         function resetAiCoachThread() {
+            if (typeof window !== 'undefined' && window._activeAiCoachCancelToken) {
+                try { window._activeAiCoachCancelToken.abort(); } catch {}
+                window._activeAiCoachCancelToken = null;
+            }
             if (typeof window !== 'undefined') {
                 window.aiCoachState = {
                     uiMode: (window.aiCoachState && window.aiCoachState.uiMode) || 'ai',
@@ -2139,10 +2144,48 @@ KURALLAR:
                 input.value = '';
                 autoResizeAiWishInput(input);
             }
+            const btnEl = document.getElementById('btnUnifiedAiGenerate');
+            if (btnEl) btnEl.disabled = false;
+            const hintEl = document.getElementById('aiQuickPreviewHint');
+            if (hintEl) {
+                hintEl.textContent = 'Onaylamadan takvime eklenmez';
+                hintEl.style.color = '';
+            }
             renderAiCoachThread();
             syncAiCoachContextUI();
         }
         window.resetAiCoachThread = resetAiCoachThread;
+
+        function cancelAiCoachRequest() {
+            const st = window.aiCoachState || (window.aiCoachState = { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false });
+            if (typeof window !== 'undefined' && window._activeAiCoachCancelToken) {
+                try { window._activeAiCoachCancelToken.abort(); } catch {}
+                window._activeAiCoachCancelToken = null;
+            }
+            st.busy = false;
+            if (Array.isArray(st.messages) && st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'user') {
+                const popped = st.messages.pop();
+                const inputEl = document.getElementById('aiUnifiedWishInput');
+                if (inputEl && popped && popped.text && popped.text !== 'Yeterli, mevcut bilgilerle programı oluştur.' && !String(inputEl.value || '').trim()) {
+                    inputEl.value = popped.text;
+                    autoResizeAiWishInput(inputEl);
+                }
+            }
+            const hasGenerated = Boolean(typeof currentGeneratedWorkout !== 'undefined' && currentGeneratedWorkout && st.messages.some(m => m.kind === 'generated'));
+            const hasQuestion = st.messages.some(m => m.kind === 'question');
+            st.status = hasGenerated ? 'generated' : (hasQuestion ? 'asking' : 'idle');
+
+            const btnEl = document.getElementById('btnUnifiedAiGenerate');
+            if (btnEl) btnEl.disabled = false;
+            const hintEl = document.getElementById('aiQuickPreviewHint');
+            if (hintEl) {
+                hintEl.textContent = 'İstek durduruldu';
+                hintEl.style.color = '#94A3B8';
+            }
+            renderAiCoachThread();
+            syncAiCoachContextUI();
+        }
+        window.cancelAiCoachRequest = cancelAiCoachRequest;
 
         function stripCoachEmojis(str) {
             return String(str || '').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s{2,}/g, ' ').trim();
@@ -2202,7 +2245,7 @@ KURALLAR:
             if (!introEl || !listEl || !st) return;
 
             const msgs = Array.isArray(st.messages) ? st.messages : [];
-            if (msgs.length === 0) {
+            if (msgs.length === 0 && !st.busy) {
                 introEl.style.display = '';
                 listEl.style.display = 'none';
                 listEl.innerHTML = '';
@@ -2223,7 +2266,7 @@ KURALLAR:
 
             const revOptions = ['Biraz hafiflet', 'Daha kısa olsun', 'Eklem dostu yap', 'Hareket çeşitlendir'];
 
-            listEl.innerHTML = msgs.map((m, idx) => {
+            const msgHtml = msgs.map((m, idx) => {
                 if (m.role === 'user') {
                     return `<div class="ai-coach-msg-user">${escapeHTML(m.text)}</div>`;
                 }
@@ -2243,6 +2286,20 @@ KURALLAR:
                             <button type="button" id="btnAiCoachForceGenerate" class="ai-coach-force-btn" onclick="sendAiCoachMessage('', { forceGenerate: true })">Yeterli, Şimdi Oluştur</button>
                         `;
                     }
+                } else if (m.kind === 'error') {
+                    metaHtml = `<div class="ai-coach-turn-meta">YANIT ALINAMADI</div>`;
+                    if (isLastCoach && st.status === 'error') {
+                        const authBtn = m.isAuthError
+                            ? `<button type="button" class="ai-coach-opt-btn" onclick="openProfileAiKeySettings()">Anahtar Ayarı</button>`
+                            : '';
+                        extrasHtml = `
+                            <div class="ai-coach-options-wrap" id="aiCoachErrorOptions">
+                                <button type="button" id="btnRetryAiCoachTurn" class="ai-coach-opt-btn" onclick="retryLastAiCoachTurn()">Tekrar Dene</button>
+                                <button type="button" id="btnFallbackAiCoachStandard" class="ai-coach-opt-btn" onclick="fallbackAiCoachToStandardEngine()">Standart Program Kur</button>
+                                ${authBtn}
+                            </div>
+                        `;
+                    }
                 } else if (m.kind === 'generated' && isLastCoach && st.status === 'generated') {
                     const w = typeof currentGeneratedWorkout !== 'undefined' ? currentGeneratedWorkout : null;
                     const wInfo = (w && Array.isArray(w.exercises))
@@ -2257,6 +2314,18 @@ KURALLAR:
 
                 return `<div class="ai-coach-msg-coach">${metaHtml}<div>${escapeHTML(m.text)}</div>${extrasHtml}</div>`;
             }).join('');
+
+            const thinkingHtml = st.busy ? `
+                <div class="ai-coach-msg-coach" id="aiCoachThinkingBubble">
+                    <div class="ai-coach-turn-meta">KOÇ DÜŞÜNÜYOR</div>
+                    <div>İsteğin değerlendiriliyor...</div>
+                    <div class="ai-coach-options-wrap">
+                        <button type="button" id="btnCancelAiCoachRequest" class="ai-coach-opt-btn" onclick="cancelAiCoachRequest()">Vazgeç</button>
+                    </div>
+                </div>
+            ` : '';
+
+            listEl.innerHTML = msgHtml + thinkingHtml;
 
             listEl.scrollTop = listEl.scrollHeight;
             syncAiCoachContextUI();
@@ -2344,6 +2413,7 @@ PROGRAM ÜRETİMİ İÇİN:
             if (st.busy) return;
 
             const forceGenerate = Boolean(opts && opts.forceGenerate);
+            const skipAppendUser = Boolean(opts && opts.skipAppendUser);
             const inputEl = document.getElementById('aiUnifiedWishInput');
             const rawText = overrideText !== null && overrideText !== undefined
                 ? String(overrideText).trim()
@@ -2368,13 +2438,22 @@ PROGRAM ÜRETİMİ İÇİN:
                 }
             }
 
+            while (st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'coach' && st.messages[st.messages.length - 1].kind === 'error') {
+                st.messages.pop();
+            }
+
             const wasGeneratedRevision = Boolean(st.status === 'generated' && currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises) && currentGeneratedWorkout.exercises.length > 0);
             const userTurnText = rawText || 'Yeterli, mevcut bilgilerle programı oluştur.';
-            st.messages.push({ role: 'user', text: userTurnText });
-            if (inputEl && (overrideText === null || String(inputEl.value || '').trim() === rawText)) {
-                inputEl.value = '';
-                autoResizeAiWishInput(inputEl);
+            if (!skipAppendUser) {
+                st.messages.push({ role: 'user', text: userTurnText });
+                if (inputEl && (overrideText === null || String(inputEl.value || '').trim() === rawText)) {
+                    inputEl.value = '';
+                    autoResizeAiWishInput(inputEl);
+                }
             }
+
+            const cancelToken = createAiCancelToken();
+            if (typeof window !== 'undefined') window._activeAiCoachCancelToken = cancelToken;
 
             st.busy = true;
             renderAiCoachThread();
@@ -2451,7 +2530,7 @@ PROGRAM ÜRETİMİ İÇİN:
                 });
 
                 const sysPrompt = "Sen Çelik Kodu spor koçusun. Gereksiz soru sormadan, yalnızca gerçek belirsizlikte en fazla 5 tura kadar kısa teyit alıp hazır katalogdan güvenli JSON antrenman üretirsin.";
-                const responseText = await callGeminiAPI(prompt, sysPrompt, '', 2600);
+                const responseText = await callGeminiAPI(prompt, sysPrompt, '', 2600, { timeoutMs: 12000, cancelToken });
                 const turnRes = parseAiCoachTurnResponse(responseText, {
                     forceGenerate: forceGenerate || st.questionCount >= st.maxQuestions,
                     questionCount: st.questionCount,
@@ -2534,34 +2613,112 @@ PROGRAM ÜRETİMİ İÇİN:
                 const outEl = document.getElementById('generatedWorkoutOutput');
                 if (outEl) outEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             } catch (err) {
-                console.warn('Konuşmalı AI koç yedek akışa döndü:', err);
-                const fallbackWish = st.messages.filter(m => m.role === 'user').map(m => m.text).join(' | ');
-                handleGenerateWorkout(currentSelectedDoctrine, fallbackWish);
-                if (currentGeneratedWorkout) {
-                    const msg = String(err && err.message || '');
-                    const isNoKey = /anahtar|key|401|403/i.test(msg);
-                    currentGeneratedWorkout.generationSource = isNoKey ? 'rule_fallback_no_ai' : 'rule_fallback_ai_error';
-                    currentGeneratedWorkout.aiUnavailableNotice = isNoKey
-                        ? 'Yapay zekâ bağlantısı kapalı. Standart kural motoru kullanıldı.'
-                        : 'Yapay zekâ yanıt vermedi. Standart kural motoru kullanıldı.';
-                    try {
-                        if (typeof persistLastGeneratedWorkout === 'function') persistLastGeneratedWorkout(currentGeneratedWorkout);
-                    } catch {}
-                    renderGeneratedWorkout();
+                if ((err && err.isCancelled) || cancelToken.aborted) {
+                    return;
                 }
+                console.warn('Konuşmalı AI koç yanıt veremedi:', err);
+                const msg = String((err && err.message) || '');
+                const isNoKey = /anahtar|key|401|403|permission_denied|unauthenticated/i.test(msg);
+                const isQuota = /429|quota|resource_exhausted/i.test(msg);
+                const isTimeout = Boolean((err && err.isTimeout) || /ai_timeout|zaman aşımı/i.test(msg));
+                let errText = 'Google Gemini yanıtı alınamadı. Tekrar deneyebilir veya standart program kurabilirsin.';
+                if (isNoKey) {
+                    errText = 'Bu adreste geçerli bağlantı anahtarı bulunamadı. Anahtar Ayarı ile anahtarını girebilir veya standart program kurabilirsin.';
+                } else if (isQuota) {
+                    errText = 'Google Gemini anlık kullanım kotası doldu. Biraz bekleyip tekrar deneyebilir veya standart program kurabilirsin.';
+                } else if (isTimeout) {
+                    errText = 'Google Gemini 12 saniye içinde yanıt vermedi. Tekrar deneyebilir veya standart program kurabilirsin.';
+                }
+                st.status = 'error';
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'error',
+                    isAuthError: isNoKey,
+                    retryForceGenerate: forceGenerate,
+                    text: errText
+                });
                 if (hintEl) {
-                    hintEl.textContent = 'Standart kural motoru ile hazırlandı';
+                    hintEl.textContent = 'Yanıt alınamadı • Tekrar deneyebilirsin';
                     hintEl.style.color = '#FDE68A';
                 }
             } finally {
+                if (typeof endExcludedExercisesCacheScope === 'function') endExcludedExercisesCacheScope();
+                if (typeof window !== 'undefined' && window._activeAiCoachCancelToken === cancelToken) {
+                    window._activeAiCoachCancelToken = null;
+                }
                 st.busy = false;
                 if (btnEl) {
                     btnEl.disabled = false;
                 }
+                renderAiCoachThread();
                 syncAiCoachContextUI();
             }
         }
         window.sendAiCoachMessage = sendAiCoachMessage;
+
+        async function retryLastAiCoachTurn() {
+            const st = window.aiCoachState || (window.aiCoachState = { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false });
+            if (st.busy) return;
+            let retryForce = false;
+            while (st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'coach' && st.messages[st.messages.length - 1].kind === 'error') {
+                const popped = st.messages.pop();
+                if (popped && popped.retryForceGenerate) retryForce = true;
+            }
+            let lastUserMsg = null;
+            for (let i = st.messages.length - 1; i >= 0; i--) {
+                if (st.messages[i].role === 'user') {
+                    lastUserMsg = st.messages[i];
+                    break;
+                }
+            }
+            if (!lastUserMsg) {
+                renderAiCoachThread();
+                syncAiCoachContextUI();
+                return;
+            }
+            await sendAiCoachMessage(lastUserMsg.text, { forceGenerate: retryForce, skipAppendUser: true });
+        }
+        window.retryLastAiCoachTurn = retryLastAiCoachTurn;
+
+        function fallbackAiCoachToStandardEngine() {
+            const st = window.aiCoachState || (window.aiCoachState = { uiMode: 'ai', status: 'idle', messages: [], questionCount: 0, maxQuestions: 5, busy: false });
+            if (st.busy) return;
+            let isAuthError = false;
+            while (st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'coach' && st.messages[st.messages.length - 1].kind === 'error') {
+                const popped = st.messages.pop();
+                if (popped && popped.isAuthError) isAuthError = true;
+            }
+            const fallbackWish = st.messages.filter(m => m.role === 'user').map(m => m.text).join(' | ');
+            handleGenerateWorkout(currentSelectedDoctrine, fallbackWish);
+            const hintEl = document.getElementById('aiQuickPreviewHint');
+            if (currentGeneratedWorkout) {
+                currentGeneratedWorkout.generationSource = isAuthError ? 'rule_fallback_no_ai' : 'rule_fallback_ai_error';
+                currentGeneratedWorkout.aiUnavailableNotice = isAuthError
+                    ? 'Yapay zekâ bağlantısı kapalı. Standart kural motoru kullanıldı.'
+                    : 'Yapay zekâ yanıt vermedi. Standart kural motoru kullanıldı.';
+                try {
+                    if (typeof persistLastGeneratedWorkout === 'function') persistLastGeneratedWorkout(currentGeneratedWorkout);
+                } catch {}
+                st.status = 'generated';
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'generated',
+                    text: 'Standart kural motoru ile antrenmanın hazırlandı.'
+                });
+                window.generatedWorkoutViewMode = 'list';
+                window.generatedWorkoutNeedsPreview = true;
+                renderAiCoachThread();
+                renderGeneratedWorkout();
+            } else {
+                renderAiCoachThread();
+            }
+            if (hintEl) {
+                hintEl.textContent = 'Standart kural motoru ile hazırlandı';
+                hintEl.style.color = '#FDE68A';
+            }
+            syncAiCoachContextUI();
+        }
+        window.fallbackAiCoachToStandardEngine = fallbackAiCoachToStandardEngine;
 
         async function handleUnifiedGeneratorCta() {
             const st = (typeof window !== 'undefined' && window.aiCoachState) ? window.aiCoachState : { uiMode: 'ai', status: 'idle', messages: [] };
@@ -2577,6 +2734,10 @@ PROGRAM ÜRETİMİ İÇİN:
             }
             if (st.status === 'asking') {
                 await sendAiCoachMessage('', { forceGenerate: true });
+                return;
+            }
+            if (st.status === 'error') {
+                await retryLastAiCoachTurn();
                 return;
             }
             if (st.status === 'generated' && st.messages.length > 0) {
@@ -10107,7 +10268,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
         function getCentralAiBridgeBaseTargets() {
             const targets = [];
             try {
-                const savedCentralUrl = String(localStorage.getItem('celik_kodu_central_bridge_url') || 'https://celik-kodu.vercel.app').trim().replace(/\/+$/, '');
+                const rawSaved = String(localStorage.getItem('celik_kodu_central_bridge_url') || '').trim().replace(/\/+$/, '');
+                const savedCentralUrl = (!rawSaved || /garmin\.kantarci\.io/i.test(rawSaved))
+                    ? 'https://celik-kodu.vercel.app'
+                    : rawSaved;
                 const locOrigin = typeof window !== 'undefined' ? String(window.location.origin || '') : '';
                 const locHost = typeof window !== 'undefined' ? String(window.location.hostname || '') : '';
                 const locPort = typeof window !== 'undefined' && window.location ? String(window.location.port || '') : '';
@@ -10120,6 +10284,136 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
             } catch {}
             return targets;
+        }
+
+        function createAiCancelToken() {
+            const listeners = [];
+            const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            return {
+                aborted: false,
+                signal: controller ? controller.signal : undefined,
+                onAbort(fn) {
+                    if (typeof fn !== 'function') return () => {};
+                    if (this.aborted) {
+                        try { fn(); } catch {}
+                        return () => {};
+                    }
+                    listeners.push(fn);
+                    return () => {
+                        const idx = listeners.indexOf(fn);
+                        if (idx > -1) listeners.splice(idx, 1);
+                    };
+                },
+                abort() {
+                    if (this.aborted) return;
+                    this.aborted = true;
+                    if (controller) {
+                        try { controller.abort(); } catch {}
+                    }
+                    while (listeners.length > 0) {
+                        const fn = listeners.shift();
+                        try { fn(); } catch {}
+                    }
+                }
+            };
+        }
+
+        async function fetchWithAiTimeout(url, options = {}, timeoutMs = 8000, cancelToken = null) {
+            if (cancelToken && cancelToken.aborted) {
+                const err = new Error('ai_cancelled');
+                err.isCancelled = true;
+                throw err;
+            }
+            const localCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const fetchOpts = Object.assign({}, options);
+            if (localCtrl && !fetchOpts.signal) {
+                fetchOpts.signal = localCtrl.signal;
+            }
+
+            let timerId = null;
+            let unsubCancel = null;
+
+            const racePromise = new Promise((_, reject) => {
+                if (cancelToken && typeof cancelToken.onAbort === 'function') {
+                    unsubCancel = cancelToken.onAbort(() => {
+                        if (localCtrl) {
+                            try { localCtrl.abort(); } catch {}
+                        }
+                        const err = new Error('ai_cancelled');
+                        err.isCancelled = true;
+                        reject(err);
+                    });
+                }
+                if (timeoutMs > 0 && typeof setTimeout === 'function') {
+                    timerId = setTimeout(() => {
+                        if (localCtrl) {
+                            try { localCtrl.abort(); } catch {}
+                        }
+                        const err = new Error('ai_timeout');
+                        err.isTimeout = true;
+                        reject(err);
+                    }, timeoutMs);
+                }
+            });
+
+            try {
+                return await Promise.race([fetch(url, fetchOpts), racePromise]);
+            } catch (err) {
+                if (cancelToken && cancelToken.aborted) {
+                    const cErr = new Error('ai_cancelled');
+                    cErr.isCancelled = true;
+                    throw cErr;
+                }
+                if (err && err.name === 'AbortError' && !err.isTimeout && !err.isCancelled) {
+                    const tErr = new Error('ai_timeout');
+                    tErr.isTimeout = true;
+                    throw tErr;
+                }
+                throw err;
+            } finally {
+                if (timerId !== null && typeof clearTimeout === 'function') {
+                    clearTimeout(timerId);
+                }
+                if (typeof unsubCancel === 'function') {
+                    unsubCancel();
+                }
+            }
+        }
+
+        function extractGeminiResponseText(data) {
+            if (!data || typeof data !== 'object') return '';
+            if (typeof data.output_text === 'string' && data.output_text.trim()) {
+                return data.output_text.trim();
+            }
+            if (Array.isArray(data.steps)) {
+                const stepTexts = [];
+                for (const step of data.steps) {
+                    if (!step || step.type !== 'model_output' || !Array.isArray(step.content)) continue;
+                    for (const block of step.content) {
+                        if (block && !block.thought && (block.type === 'text' || !block.type) && typeof block.text === 'string') {
+                            stepTexts.push(block.text);
+                        }
+                    }
+                }
+                const joined = stepTexts.join('').trim();
+                if (joined) return joined;
+            }
+            if (Array.isArray(data.outputs)) {
+                const outJoined = data.outputs
+                    .filter(o => o && !o.thought && typeof o.text === 'string')
+                    .map(o => o.text)
+                    .join('')
+                    .trim();
+                if (outJoined) return outJoined;
+            }
+            const parts = data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
+                ? data.candidates[0].content.parts
+                : [];
+            return parts
+                .filter(p => p && !p.thought && typeof p.text === 'string')
+                .map(p => p.text)
+                .join('')
+                .trim();
         }
 
         async function checkCentralAiBridgeStatus(force = false) {
@@ -10139,7 +10433,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 const bases = getCentralAiBridgeBaseTargets();
                 for (const base of bases) {
                     try {
-                        const resp = await fetch(`${base}/api/tredict/ai-status`, { method: 'GET' });
+                        const resp = await fetchWithAiTimeout(`${base}/api/tredict/ai-status`, { method: 'GET' }, 3500);
                         const ct = String(resp.headers.get('content-type') || '').toLowerCase();
                         if (resp.ok && ct.includes('application/json')) {
                             const data = await resp.json();
@@ -10303,7 +10597,34 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         let cachedGeminiWorkingModel = null;
 
-        async function callGeminiAPI(prompt, systemInstruction = '', overrideKey = '', maxTokens = 3500) {
+        function buildGeminiInteractionPayload(model, prompt, systemInstruction = '') {
+            const isGemini4 = /^gemini-4-/i.test(String(model || ''));
+            const payload = {
+                model,
+                input: String(prompt || ''),
+                store: false,
+                generation_config: {
+                    thinking_level: isGemini4 ? 'low' : 'minimal',
+                    max_output_tokens: model === 'gemini-3.1-flash-lite' ? 16384 : 32768
+                }
+            };
+            if (systemInstruction && String(systemInstruction).trim()) {
+                payload.system_instruction = String(systemInstruction).trim();
+            }
+            return payload;
+        }
+
+        async function callGeminiAPI(prompt, systemInstruction = '', overrideKey = '', maxTokens = 3500, callOpts = {}) {
+            const cancelToken = (callOpts && callOpts.cancelToken) ? callOpts.cancelToken : null;
+            const overallTimeoutMs = (callOpts && Number(callOpts.timeoutMs) > 0) ? Number(callOpts.timeoutMs) : 12000;
+            const deadline = Date.now() + overallTimeoutMs;
+
+            if (cancelToken && cancelToken.aborted) {
+                const err = new Error('ai_cancelled');
+                err.isCancelled = true;
+                throw err;
+            }
+
             const cleanOverride = String(overrideKey || '').trim();
             const hasPersonalKey = Boolean(getGeminiApiKey());
             const bridgeKnown = (typeof window !== 'undefined') ? window._centralAiBridgeAvailable : null;
@@ -10312,12 +10633,19 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 try {
                     const bases = getCentralAiBridgeBaseTargets();
                     for (const base of bases) {
+                        if (cancelToken && cancelToken.aborted) {
+                            const err = new Error('ai_cancelled');
+                            err.isCancelled = true;
+                            throw err;
+                        }
+                        const rem = deadline - Date.now();
+                        if (rem <= 400) break;
                         const bridgeUrl = `${base}/api/tredict/ai-generate`;
-                        const bridgeResp = await fetch(bridgeUrl, {
+                        const bridgeResp = await fetchWithAiTimeout(bridgeUrl, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ prompt, systemInstruction, maxTokens })
-                        });
+                        }, Math.min(9000, Math.max(1500, rem)), cancelToken);
                         const ct = String(bridgeResp.headers.get('content-type') || '').toLowerCase();
                         if (bridgeResp.ok && ct.includes('application/json')) {
                             const bridgeData = await bridgeResp.json();
@@ -10328,7 +10656,11 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                             }
                         }
                     }
-                } catch {}
+                } catch (bridgeErr) {
+                    if ((bridgeErr && bridgeErr.isCancelled) || (cancelToken && cancelToken.aborted)) {
+                        throw bridgeErr;
+                    }
+                }
                 if (!bridgeSucceeded && typeof window !== 'undefined') {
                     window._centralAiBridgeAvailable = false;
                     updateProfileGeminiStatusUI();
@@ -10355,131 +10687,87 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 throw new Error("Google Gemini API anahtarı eksik. Lütfen profilinizden veya modal üzerinden anahtar tanımlayın.");
             }
 
-            let candidateModels = [];
-            if (cachedGeminiWorkingModel) {
-                candidateModels.push(cachedGeminiWorkingModel);
-            }
-
-            // 1. Dinamik Model Keşfi: Bu API anahtarının ve bölgenin aktif desteklediği modelleri doğrudan Google'dan sorgula
-            try {
-                const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-                if (listResp.ok) {
-                    const listData = await listResp.json();
-                    if (listData && Array.isArray(listData.models)) {
-                        const supported = listData.models
-                            .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent'))
-                            .map(m => m.name.replace(/^models\//, ''))
-                            .filter(name => !/tts|image|vision|embedding|aqa|audio|robotics|computer-use|learnlm|gemma/i.test(name));
-                        
-                        // Gerçek ve kararlı Flash modellerini en öne al; omni/preview/exp modelleri sona bırak
-                        const preferredFlash = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
-                        const prioritized = preferredFlash.filter(name => supported.includes(name));
-                        const stableOtherFlash = supported.filter(m =>
-                            m.includes('flash') && !preferredFlash.includes(m) && !/omni|preview|exp/i.test(m)
-                        );
-                        const stableOtherModels = supported.filter(m =>
-                            !m.includes('flash') && !/omni|preview|exp/i.test(m)
-                        );
-                        const previewOrOmniModels = supported.filter(m =>
-                            !prioritized.includes(m) && !stableOtherFlash.includes(m) && !stableOtherModels.includes(m)
-                        );
-                        const ordered = [...prioritized, ...stableOtherFlash, ...stableOtherModels, ...previewOrOmniModels];
-
-                        ordered.forEach(m => {
-                            if (!candidateModels.includes(m)) candidateModels.push(m);
-                        });
-                    }
-                }
-            } catch (e) {
-                console.warn("Gemini model listesi sorgulanamadı, statik modellere geçiliyor:", e);
-            }
-
-            // Keşif başarısız olduysa veya modeller listelenemediyse denenmesi gereken güncel modeller
-            const fallbackModels = [
-                'gemini-3-flash-preview',
-                'gemini-3.1-flash-lite-preview',
-                'gemini-3.8-flash',
-                'gemini-flash-lite-latest',
-                'gemini-flash-latest',
-                'gemini-2.5-flash',
-                'gemini-2.0-flash'
-            ];
-            fallbackModels.forEach(m => {
-                if (!candidateModels.includes(m)) candidateModels.push(m);
-            });
+            const validCached = (cachedGeminiWorkingModel && !/^gemini-(1\.5|2\.0|2\.5|3\.5-flash$|3\.7-flash)/i.test(cachedGeminiWorkingModel))
+                ? cachedGeminiWorkingModel
+                : null;
+            const fastCandidates = [
+                validCached,
+                'gemini-3.5-flash-lite',
+                'gemini-4-hydrogen',
+                'gemini-3.1-flash-lite'
+            ].filter(Boolean);
+            const candidateModels = Array.from(new Set(fastCandidates)).slice(0, 3);
 
             let lastError = null;
 
             modelLoop: for (const model of candidateModels) {
-                // Hem v1beta hem v1 sürümlerini dene
-                const versions = ['v1beta', 'v1'];
-                for (const ver of versions) {
-                    const url = `https://generativelanguage.googleapis.com/${ver}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                    const body = {
-                        contents: [{
-                            role: 'user',
-                            parts: [{ text: prompt }]
-                        }],
-                        generationConfig: {
-                            temperature: 0.35,
-                            maxOutputTokens: maxTokens || 3500
+                if (cancelToken && cancelToken.aborted) {
+                    const err = new Error('ai_cancelled');
+                    err.isCancelled = true;
+                    throw err;
+                }
+                const remainingMs = deadline - Date.now();
+                if (remainingMs <= 400) {
+                    lastError = new Error('Google Gemini zaman aşımına uğradı.');
+                    lastError.isTimeout = true;
+                    break modelLoop;
+                }
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/interactions?key=${encodeURIComponent(apiKey)}`;
+
+                try {
+                    const resp = await fetchWithAiTimeout(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(buildGeminiInteractionPayload(model, prompt, systemInstruction))
+                    }, Math.min(9500, remainingMs), cancelToken);
+
+                    if (!resp.ok) {
+                        const errData = await resp.json().catch(() => ({}));
+                        const errMsg = (errData && errData.error && errData.error.message) || resp.statusText;
+                        lastError = new Error(`Gemini API (${model}) [${resp.status}]: ${errMsg}`);
+                        if (resp.status === 401 || resp.status === 403) {
+                            break modelLoop;
                         }
-                    };
-                    if (systemInstruction) {
-                        body.systemInstruction = {
-                            parts: [{ text: systemInstruction }]
-                        };
-                    }
-
-                    try {
-                        const resp = await fetch(url, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(body)
-                        });
-
-                        if (!resp.ok) {
-                            const errData = await resp.json().catch(() => ({}));
-                            const errMsg = (errData && errData.error && errData.error.message) || resp.statusText;
-                            lastError = new Error(`Gemini API (${model}) [${resp.status}]: ${errMsg}`);
-                            if (resp.status === 404 || resp.status === 400) {
-                                // Bu sürümde veya model adında bulunamadı/uyumsuzsa sonraki sürüme veya modele geç
-                                continue;
-                            } else if (resp.status === 429 || resp.status === 503) {
-                                // Kota veya geçici yoğunlukta sıradaki modele geç
-                                try {
-                                    if (window.CelikKaraKutu && typeof window.CelikKaraKutu.record === 'function') {
-                                        window.CelikKaraKutu.record({
-                                            gate: 'K3',
-                                            severity: 'warn',
-                                            module: 'Üretici Yapay Zeka',
-                                            action: 'Model Yedek Geçişi',
-                                            inputSummary: String(model || ''),
-                                            outcome: `${model} [${resp.status}] nedeniyle yedek modele geçildi`
-                                        });
-                                    }
-                                } catch {}
-                                break;
-                            } else {
-                                // Yetki (401, 403) hatasında tüm döngüyü durdur
-                                break modelLoop;
-                            }
-                        }
-
-                        const data = await resp.json();
-                        const candidate = data?.candidates?.[0];
-                        const text = candidate?.content?.parts?.[0]?.text;
-                        if (text) {
-                            cachedGeminiWorkingModel = model;
+                        if (resp.status === 429 || resp.status === 503) {
                             try {
-                                if (window.CelikKaraKutu && typeof window.CelikKaraKutu.resolveAction === 'function') {
-                                    window.CelikKaraKutu.resolveAction({ gate: 'K3', module: 'Üretici Yapay Zeka' });
+                                if (window.CelikKaraKutu && typeof window.CelikKaraKutu.record === 'function') {
+                                    window.CelikKaraKutu.record({
+                                        gate: 'K3',
+                                        severity: 'warn',
+                                        module: 'Üretici Yapay Zeka',
+                                        action: 'Model Yedek Geçişi',
+                                        inputSummary: String(model || ''),
+                                        outcome: `${model} [${resp.status}] nedeniyle yedek modele geçildi`
+                                    });
                                 }
                             } catch {}
-                            return text;
                         }
-                    } catch (e) {
-                        lastError = e;
+                        continue modelLoop;
+                    }
+
+                    const data = await resp.json();
+                    const text = extractGeminiResponseText(data);
+                    if (text) {
+                        cachedGeminiWorkingModel = model;
+                        try {
+                            if (window.CelikKaraKutu && typeof window.CelikKaraKutu.resolveAction === 'function') {
+                                window.CelikKaraKutu.resolveAction({ gate: 'K3', module: 'Üretici Yapay Zeka' });
+                            }
+                        } catch {}
+                        return text;
+                    }
+                    const failedMsg = data && data.status === 'failed' && data.error && data.error.message
+                        ? data.error.message
+                        : `Gemini boş yanıt döndürdü (${model})`;
+                    lastError = new Error(failedMsg);
+                } catch (e) {
+                    if ((e && e.isCancelled) || (cancelToken && cancelToken.aborted)) {
+                        throw e;
+                    }
+                    lastError = e;
+                    if (e && e.isTimeout) {
+                        continue modelLoop;
                     }
                 }
             }
