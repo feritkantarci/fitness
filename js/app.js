@@ -50,9 +50,10 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                     }).catch(() => {});
                 }
             } else if ('serviceWorker' in navigator && navigator.serviceWorker) {
+                const hadInitialController = Boolean(navigator.serviceWorker.controller);
                 window.addEventListener('load', () => {
                     try {
-                        navigator.serviceWorker.register('./sw.js?v=377')
+                        navigator.serviceWorker.register('./sw.js?v=378')
                             .then(reg => {
                                 if (reg.update) reg.update().catch(() => {});
                                 document.addEventListener('visibilitychange', () => {
@@ -65,13 +66,23 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                     } catch (e) {}
                 });
 
-                // Yeni SW devraldığında sayfayı yenileyerek güncel içeriği yükle
+                // Yalnızca önceki bir SW aktifken ve sayfa farklı bir sürümü çalıştırıyorsa yenile (aynı sürümde gereksiz reload'u önle)
                 let refreshing = false;
                 navigator.serviceWorker.addEventListener('controllerchange', () => {
-                    if (!refreshing) {
-                        refreshing = true;
-                        window.location.reload();
-                    }
+                    if (refreshing || !hadInitialController) return;
+                    const badgeEl = typeof document !== 'undefined' ? document.getElementById('appVersionBadge') : null;
+                    const domVer = (badgeEl && badgeEl.textContent ? badgeEl.textContent.trim() : '') || 'v378';
+                    const ctrlUrl = String((navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL) || '');
+                    const swVerMatch = ctrlUrl.match(/[?&]v=([^&]+)/);
+                    const swVer = swVerMatch ? ('v' + swVerMatch[1]) : '';
+                    if (swVer && domVer && swVer === domVer) return;
+                    const reloadGuardKey = 'celik_sw_ctrl_reload_' + domVer;
+                    try {
+                        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(reloadGuardKey)) return;
+                        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(reloadGuardKey, '1');
+                    } catch (_) {}
+                    refreshing = true;
+                    window.location.reload();
                 });
             }
         } catch (e) {}

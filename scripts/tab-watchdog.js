@@ -5823,6 +5823,208 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const ok = Object.values(res).every(Boolean) && noDeprecatedModelsInCoach;
         return { ok, actual: JSON.stringify({ ...res, noDeprecatedModelsInCoach }) };
       }
+    },
+    {
+      id: 'T77',
+      owner: 'profile-guard',
+      title: 'Hata Hafızası Sicili: Hafif SW Kabuk Önbelleği (<6MB), Medya İzolasyonu, Yenileme Kilidi & Async PDF/OCR',
+      expected: 'sw.js ASSETS <=25 dosya ve <6MB (0 mp4/gif), MEDIA_CACHE_NAME ve 4.5sn AbortController zaman aşımı, app.js hadInitialController+swVer===domVer kilidi, index.html async pdf/tesseract',
+      run: () => {
+        const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+        const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+        const appSrc = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+        const assetsMatch = swSrc.match(/const\s+ASSETS\s*=\s*\[([\s\S]*?)\];/);
+        const assetsBlock = assetsMatch ? assetsMatch[1] : '';
+        const assetsList = assetsMatch ? Function(`return [${assetsBlock}]`)() : [];
+        let totalBytes = 0;
+        for (const p of assetsList) {
+          const rel = String(p || '').replace(/^\.\//, '');
+          if (!rel) continue;
+          const abs = path.join(ROOT, rel);
+          if (fs.existsSync(abs)) totalBytes += fs.statSync(abs).size;
+        }
+
+        const swLightweightOk = assetsList.length > 0 && assetsList.length <= 25 && !/\.(mp4|gif|webm)\b/i.test(assetsBlock) && totalBytes < 6 * 1024 * 1024;
+        const swMediaAndTimeoutOk = swSrc.includes('MEDIA_CACHE_NAME') && swSrc.includes('AbortController') && swSrc.includes('fetchWithSwTimeout');
+        const appCtrlGuardOk = appSrc.includes('hadInitialController') && appSrc.includes('swVer === domVer');
+        const asyncPdfOcrOk = /pdf\.min\.js"[^>]*\basync\b/.test(htmlSrc) && /tesseract\.min\.js"[^>]*\basync\b/.test(htmlSrc);
+
+        const ok = swLightweightOk && swMediaAndTimeoutOk && appCtrlGuardOk && asyncPdfOcrOk;
+        return {
+          ok,
+          actual: JSON.stringify({
+            assetsCount: assetsList.length,
+            totalMB: Number((totalBytes / 1024 / 1024).toFixed(2)),
+            swLightweightOk,
+            swMediaAndTimeoutOk,
+            appCtrlGuardOk,
+            asyncPdfOcrOk
+          })
+        };
+      }
+    },
+    {
+      id: 'T78',
+      owner: 'generator-guard',
+      title: 'Hata Hafızası Sicili: Önceki Tamamlanan Antrenman Yasağı (0 Tekrar) & Eksik Kas + Zorunlu Karın Garantisi',
+      expected: 'Geçmiş cümlesindeki fonksiyonel ifadesi yeni tarzı kilitlemez, tamamlanan son antrenman hareketleri 0 tekrar ile yasaklanır, eksik kaslar ve >=2 karın hareketi garantilenir',
+      run: async () => {
+        const prevFuncIds = ['db_clean_squat_press', 'kb_swing', 'db_thruster', 'db_gorilla_row_to_clean', 'bw_inchworm_to_pushup'];
+        const nowTs = Date.now();
+        ctx.__seedState({
+          history: [{
+            id: 'log_prev_func',
+            date: new Date(nowTs - 24 * 3600 * 1000).toISOString(),
+            program: 'Fonksiyonel Fitness',
+            rpe: '8',
+            exercises: prevFuncIds.map(id => ({
+              id,
+              name: id,
+              completedSetsCount: 3,
+              sets: [{ weight: 12, reps: 10, completed: true }, { weight: 12, reps: 10, completed: true }, { weight: 12, reps: 10, completed: true }]
+            }))
+          }]
+        });
+
+        const res = await vm.runInContext(`(async () => {
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          selectedSplits = ['full_body'];
+          selectedSplit = 'full_body';
+          const exactWish = 'fonksiyonel fitness hareketlerinde oluşan önceki antremanımı baz alarak bu antremanda eksik kasları çalıştıracak ama karın hareketlerine mutlaka yer vererek bir antreman programı oluştur.';
+
+          // 1. Wish parser geçmiş cümlesini sıyırmalı
+          const parsed = parseUserWishConstraints(exactWish, EXERCISES_DB, null);
+          const wishParserOk = Boolean(
+            parsed &&
+            parsed.wantsMissingMuscles === true &&
+            parsed.preferredDoctrine !== 'func_hybrid' &&
+            parsed.preferredDoctrine !== 'func_pure' &&
+            Array.isArray(parsed.explicitFocusMuscles) &&
+            parsed.explicitFocusMuscles.includes('core')
+          );
+
+          // 2. AI Koç: Açık taslak olsa bile yeni program isteğinde revizyon moduna girmez; kötü AI cevabını onarır
+          const prevSet = new Set(['db_clean_squat_press', 'kb_swing', 'db_thruster', 'db_gorilla_row_to_clean', 'bw_inchworm_to_pushup']);
+          window.currentGeneratedWorkout = {
+            id: 'draft_old',
+            title: 'Eski Taslak',
+            exercises: [{ id: 'db_clean_squat_press', name: 'Eski', targetSets: 3, targetReps: '10', restSec: 60 }]
+          };
+          currentGeneratedWorkout = window.currentGeneratedWorkout;
+          window.aiCoachState = {
+            uiMode: 'ai',
+            status: 'generated',
+            messages: [
+              { role: 'user', text: 'fonksiyonel program yap' },
+              { role: 'coach', kind: 'generated', text: 'Eski program hazır.' }
+            ],
+            questionCount: 1,
+            maxQuestions: 5,
+            pendingOptions: [],
+            busy: false
+          };
+
+          const origFetch = window.fetch;
+          setGeminiApiKey('AIzaTestKey123456', false);
+          window._centralAiBridgeAvailable = false;
+          let sentPrompt = '';
+          window.fetch = async (_url, opts) => {
+            try {
+              const b = JSON.parse(opts && opts.body ? opts.body : '{}');
+              sentPrompt = String(b.input || '');
+            } catch {}
+            return {
+              ok: true,
+              status: 200,
+              headers: { get: () => 'application/json' },
+              json: async () => ({
+                id: 'int_t78',
+                status: 'completed',
+                steps: [{
+                  type: 'model_output',
+                  content: [{
+                    type: 'text',
+                    text: JSON.stringify({
+                      action: 'generate',
+                      title: 'Kötü Tekrar Denemesi',
+                      coachNote: 'Test.',
+                      exercises: [
+                        { id: 'db_clean_squat_press', targetSets: 3, targetReps: '10', restSec: 60 },
+                        { id: 'kb_swing', targetSets: 3, targetReps: '12', restSec: 60 },
+                        { id: 'db_thruster', targetSets: 3, targetReps: '10', restSec: 60 },
+                        { id: 'db_bench_press', targetSets: 3, targetReps: '10', restSec: 60 }
+                      ]
+                    })
+                  }]
+                }]
+              })
+            };
+          };
+
+          await sendAiCoachMessage(exactWish);
+          window.fetch = origFetch;
+          setGeminiApiKey('', false);
+          window._centralAiBridgeAvailable = null;
+
+          const aiOut = window.currentGeneratedWorkout;
+          const aiExs = (aiOut && Array.isArray(aiOut.exercises)) ? aiOut.exercises : [];
+          const aiPromptCleanOk = Boolean(
+            sentPrompt &&
+            !sentPrompt.includes('REVİZYON MODU') &&
+            sentPrompt.includes('Önceki Antrenmanda Çalışmayan / Eksik Kalan Kaslar') &&
+            !sentPrompt.includes('db_clean_squat_press|') &&
+            !sentPrompt.includes('kb_swing|')
+          );
+          const aiZeroRepeatOk = aiExs.length >= 4 && aiExs.every(e => !prevSet.has(e.id));
+          const aiCoreCount = aiExs.filter(e => {
+            const pk = getExercisePrimaryMuscleKeys(e) || [];
+            return getEffectiveExerciseCategory(e) === 'core' || pk.some(k => k.startsWith('core_'));
+          }).length;
+          const unworkedKeys = new Set(['chest_upper', 'biceps', 'triceps_long', 'triceps_lateral']);
+          const aiMissingCount = aiExs.filter(e => (getExercisePrimaryMuscleKeys(e) || []).some(k => unworkedKeys.has(k))).length;
+
+          // 3. Kural motoru sağlaması
+          handleGenerateWorkout(null, exactWish);
+          const ruleOut = window.currentGeneratedWorkout;
+          const ruleExs = (ruleOut && Array.isArray(ruleOut.exercises)) ? ruleOut.exercises : [];
+          const ruleZeroRepeatOk = ruleExs.length >= 4 && ruleExs.every(e => !prevSet.has(e.id));
+          const ruleCoreCount = ruleExs.filter(e => {
+            const pk = getExercisePrimaryMuscleKeys(e) || [];
+            return getEffectiveExerciseCategory(e) === 'core' || pk.some(k => k.startsWith('core_'));
+          }).length;
+          const ruleMissingCount = ruleExs.filter(e => (getExercisePrimaryMuscleKeys(e) || []).some(k => unworkedKeys.has(k))).length;
+
+          resetAiCoachThread();
+
+          return {
+            wishParserOk,
+            aiPromptCleanOk,
+            aiZeroRepeatOk,
+            aiCoreOk: aiCoreCount >= 2,
+            aiMissingOk: aiMissingCount >= 2,
+            ruleZeroRepeatOk,
+            ruleCoreOk: ruleCoreCount >= 2,
+            ruleMissingOk: ruleMissingCount >= 1,
+            aiCoreCount,
+            aiMissingCount,
+            ruleCoreCount,
+            ruleMissingCount
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.wishParserOk &&
+          res.aiPromptCleanOk &&
+          res.aiZeroRepeatOk &&
+          res.aiCoreOk &&
+          res.aiMissingOk &&
+          res.ruleZeroRepeatOk &&
+          res.ruleCoreOk &&
+          res.ruleMissingOk
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 

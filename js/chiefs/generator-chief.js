@@ -1615,12 +1615,122 @@
         }
         window.confirmQuickAiPrecheckAndGenerate = confirmQuickAiPrecheckAndGenerate;
 
-        function buildCompactCatalogForAiPrompt(wishParsed = null, maxItems = 180) {
+        function getLatestCompletedStrengthSessionContext() {
+            const logs = (typeof getWorkoutLogs === 'function') ? getWorkoutLogs() : [];
+            if (!Array.isArray(logs) || logs.length === 0) return null;
+            const nowMs = (typeof window !== 'undefined' && typeof window.__celikNowMs === 'function')
+                ? window.__celikNowMs()
+                : Date.now();
+            const db = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) ? EXERCISES_DB : [];
+            const resolveEx = (exItem) => {
+                if (!exItem || db.length === 0) return exItem;
+                const rawId = String(exItem.id || exItem.exId || '').trim();
+                if (rawId) {
+                    const byId = db.find(e => e.id === rawId);
+                    if (byId) return byId;
+                }
+                const cleanName = (typeof normSearchText === 'function') ? normSearchText(exItem.name || rawId) : String(exItem.name || rawId).toLowerCase();
+                if (!cleanName) return exItem;
+                return db.find(e => {
+                    const en = (typeof normSearchText === 'function') ? normSearchText(e.name) : String(e.name || '').toLowerCase();
+                    return en === cleanName;
+                }) || exItem;
+            };
+
+            const parsed = logs
+                .filter(lg => lg && lg.deleted !== true && !lg.isVirtualPlanned && !lg.isCardioActivity && Array.isArray(lg.exercises) && lg.exercises.length > 0)
+                .map(lg => ({ log: lg, dateObj: (typeof parseWorkoutLogDateLocal === 'function') ? parseWorkoutLogDateLocal(lg) : new Date(lg.date || lg.createdAt || 0) }))
+                .filter(item => item.dateObj && !isNaN(item.dateObj.getTime()) && item.dateObj.getTime() <= nowMs + 60000)
+                .sort((a, b) => b.dateObj.getTime() - a.dateObj.getTime());
+
+            for (const item of parsed) {
+                const lg = item.log;
+                const hasAnyExplicitCompleted = lg.exercises.some(e =>
+                    (e && e.completedSetsCount !== undefined && Number(e.completedSetsCount) > 0) ||
+                    (e && Array.isArray(e.sets) && e.sets.some(s => s && s.completed))
+                );
+                const exerciseIds = new Set();
+                const exerciseNames = [];
+                const workedBroadSubKeys = new Set();
+                let strengthCount = 0;
+
+                lg.exercises.forEach(ex => {
+                    if (!ex || ex.isInterSetExtra) return;
+                    if (hasAnyExplicitCompleted) {
+                        const explicitZero = (ex.completedSetsCount !== undefined && ex.completedSetsCount !== null && Number(ex.completedSetsCount) === 0) ||
+                            (Array.isArray(ex.sets) && ex.sets.length > 0 && ex.sets.every(s => s && s.completed === false));
+                        if (explicitZero) return;
+                    }
+                    const dbEx = resolveEx(ex);
+                    const exMode = (typeof getExerciseMetricMode === 'function') ? getExerciseMetricMode(dbEx || ex) : 'reps';
+                    const isCardioOnly = (dbEx && (dbEx.category === 'cardio' || dbEx.id === 'bw_jump_rope')) || exMode === 'cardio_min';
+                    if (isCardioOnly) return;
+
+                    strengthCount++;
+                    const cid = (dbEx && dbEx.id) ? String(dbEx.id) : '';
+                    const rid = String(ex.id || ex.exId || '').trim();
+                    if (cid) exerciseIds.add(cid);
+                    if (rid) exerciseIds.add(rid);
+                    const nm = (dbEx && dbEx.name) || ex.name || cid || rid;
+                    if (nm && !exerciseNames.includes(nm)) exerciseNames.push(nm);
+
+                    const pKeys = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(dbEx || ex) : [];
+                    pKeys.forEach(pk => { if (pk) workedBroadSubKeys.add(pk); });
+                });
+
+                if (strengthCount === 0 || exerciseIds.size === 0) continue;
+
+                const MAIN_GROUPS = [
+                    { key: 'chest_mid', label: 'Orta Göğüs', subKeys: ['chest_mid', 'chest_lower'], focusToken: 'göğüs' },
+                    { key: 'chest_upper', label: 'Üst Göğüs', subKeys: ['chest_upper'], focusToken: 'göğüs' },
+                    { key: 'back', label: 'Sırt & Kanat', subKeys: ['back_lats', 'back_mid'], focusToken: 'sırt' },
+                    { key: 'shoulders', label: 'Omuz', subKeys: ['shoulders_front', 'shoulders_side', 'shoulders_rear'], focusToken: 'omuz' },
+                    { key: 'quads', label: 'Ön Bacak', subKeys: ['legs_quad'], focusToken: 'bacak' },
+                    { key: 'posterior_legs', label: 'Arka Bacak & Kalça', subKeys: ['legs_hamstrings', 'legs_glutes'], focusToken: 'bacak' },
+                    { key: 'biceps', label: 'Ön Kol (Biceps)', subKeys: ['biceps'], focusToken: 'kol' },
+                    { key: 'triceps', label: 'Arka Kol (Triceps)', subKeys: ['triceps_long', 'triceps_lateral'], focusToken: 'kol' },
+                    { key: 'core', label: 'Karın / Core', subKeys: ['core_front', 'core_obliques'], focusToken: 'core' }
+                ];
+
+                const workedMuscleLabels = [];
+                const unworkedMuscleLabels = [];
+                const unworkedBroadSubKeys = [];
+                MAIN_GROUPS.forEach(g => {
+                    const isWorked = g.subKeys.some(sk => workedBroadSubKeys.has(sk));
+                    if (isWorked) {
+                        workedMuscleLabels.push(g.label);
+                    } else {
+                        unworkedMuscleLabels.push(g.label);
+                        g.subKeys.forEach(sk => {
+                            if (!unworkedBroadSubKeys.includes(sk)) unworkedBroadSubKeys.push(sk);
+                        });
+                    }
+                });
+
+                return {
+                    title: lg.program || lg.title || lg.workoutName || 'Son Antrenman',
+                    hoursAgo: Math.max(0, Math.round((nowMs - item.dateObj.getTime()) / 3600000)),
+                    exerciseIds,
+                    exerciseNames,
+                    workedBroadSubKeys,
+                    workedMuscleLabels,
+                    unworkedMuscleLabels,
+                    unworkedBroadSubKeys
+                };
+            }
+            return null;
+        }
+        window.getLatestCompletedStrengthSessionContext = getLatestCompletedStrengthSessionContext;
+
+        function buildCompactCatalogForAiPrompt(wishParsed = null, maxItems = 180, opts = {}) {
             if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return [];
             const excludedIds = (wishParsed && wishParsed.excludedIds) ? wishParsed.excludedIds : new Set();
             const excludedKws = (wishParsed && Array.isArray(wishParsed.excludedKeywords)) ? wishParsed.excludedKeywords : [];
+            const bannedPrevIds = (opts && opts.bannedExerciseIds instanceof Set) ? opts.bannedExerciseIds : new Set();
             const eligible = EXERCISES_DB.filter(ex => {
                 if (!ex || !ex.id) return false;
+                if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(ex.id)) return false;
+                if (bannedPrevIds.has(ex.id)) return false;
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(ex.id)) return false;
                 if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(ex)) return false;
                 if (excludedIds.has(ex.id)) return false;
@@ -1638,9 +1748,12 @@
             // Kategori dengeli kırpma
             const buckets = {};
             eligible.forEach(ex => {
-                const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
-                    ? 'functional'
-                    : (ex.mechanic === 'isolation' ? 'isolation' : String(ex.category || 'other'));
+                const effCat = (typeof getEffectiveExerciseCategory === 'function') ? getEffectiveExerciseCategory(ex) : ex.category;
+                const kind = (effCat === 'core' || ex.category === 'core')
+                    ? 'core'
+                    : ((typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
+                        ? 'functional'
+                        : (ex.mechanic === 'isolation' ? 'isolation' : String(effCat || ex.category || 'other')));
                 if (!buckets[kind]) buckets[kind] = [];
                 buckets[kind].push(ex);
             });
@@ -1660,6 +1773,28 @@
             return picked;
         }
 
+        function doesExerciseMatchFocusToken(ex, focusToken) {
+            if (!ex || !focusToken) return false;
+            const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
+            const effCat = (typeof getEffectiveExerciseCategory === 'function') ? getEffectiveExerciseCategory(ex) : ex.category;
+            switch (focusToken) {
+                case 'core':
+                    return effCat === 'core' || ex.category === 'core' || pk.some(k => k.startsWith('core_'));
+                case 'göğüs':
+                    return pk.some(k => k.startsWith('chest_'));
+                case 'sırt':
+                    return pk.some(k => k.startsWith('back_')) && !(pk.length > 0 && pk.every(k => k === 'traps'));
+                case 'omuz':
+                    return pk.some(k => k.startsWith('shoulders_'));
+                case 'kol':
+                    return pk.some(k => k === 'biceps' || k.startsWith('triceps_'));
+                case 'bacak':
+                    return pk.some(k => k.startsWith('legs_'));
+                default:
+                    return false;
+            }
+        }
+
         function buildValidatedAiWorkoutFromSelection(aiResult, context = {}) {
             if (!aiResult || typeof aiResult !== 'object') return null;
             const db = Array.isArray(context.catalog)
@@ -1677,10 +1812,18 @@
                 : (Array.isArray(aiResult.exerciseIds) ? aiResult.exerciseIds.map(id => ({ id })) : []);
             if (rawList.length === 0) return null;
 
+            const isRevision = Boolean(context.isRevision);
+            const lastCompleted = (!isRevision && typeof getLatestCompletedStrengthSessionContext === 'function')
+                ? getLatestCompletedStrengthSessionContext()
+                : null;
+            const bannedPrevIds = (!isRevision && lastCompleted && lastCompleted.exerciseIds instanceof Set)
+                ? lastCompleted.exerciseIds
+                : new Set();
+
             const style = normalizeLegacyWorkoutStyle(context.style || 'superset');
             const goal = context.goal || 'hypertrophy';
             const scheme = context.scheme || getRepAndRestScheme(goal, style);
-            const wishParsed = context.wishParsed || { excludedIds: new Set(), excludedKeywords: [], appliedFilters: [] };
+            const wishParsed = context.wishParsed || { excludedIds: new Set(), excludedKeywords: [], appliedFilters: [], explicitFocusMuscles: [] };
             const usedIds = new Set();
             const chosenExercises = [];
 
@@ -1690,6 +1833,8 @@
                 const cleanId = String(rawId).trim();
                 const origEx = byId.get(cleanId);
                 if (!origEx) continue;
+                if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(origEx.id)) continue;
+                if (bannedPrevIds.has(origEx.id)) continue;
                 if (usedIds.has(origEx.id)) continue;
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(origEx.id)) continue;
                 if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(origEx)) continue;
@@ -1725,6 +1870,139 @@
                     clone.aiCoachReason = String(item.note).trim().slice(0, 120);
                 }
                 chosenExercises.push(clone);
+            }
+
+            if (!isRevision) {
+                const isUnlimitedDur = Boolean(context.isUnlimitedDuration);
+                const reqDur = Number(context.requestedDurationMin || 45);
+                const minCount = isUnlimitedDur ? 7 : (reqDur >= 60 ? 6 : (reqDur >= 45 ? 5 : (reqDur >= 30 ? 4 : 3)));
+                const maxCount = isUnlimitedDur ? 12 : (reqDur >= 60 ? 10 : (reqDur >= 45 ? 8 : (reqDur >= 30 ? 7 : 5)));
+                const preferNonFunc = Boolean(wishParsed && wishParsed.wantsMissingMuscles && wishParsed.preferredDoctrine !== 'func_pure' && wishParsed.preferredDoctrine !== 'func_hybrid');
+
+                const isEligibleReplacement = (cand) => {
+                    if (!cand || !cand.id) return false;
+                    if (usedIds.has(cand.id) || bannedPrevIds.has(cand.id)) return false;
+                    if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(cand.id)) return false;
+                    if (/jumping_jack|high_knees|running|walking|jump_rope|skater|shuffle|squat_thrust/i.test(cand.id || '')) return false;
+                    if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(cand.id)) return false;
+                    if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(cand)) return false;
+                    if (cand.id === 'db_floor_press' && typeof selectedEquipments !== 'undefined' && Array.isArray(selectedEquipments) && selectedEquipments.includes('bench')) return false;
+                    if (wishParsed.excludedIds && wishParsed.excludedIds.has(cand.id)) return false;
+                    if (Array.isArray(wishParsed.excludedKeywords) && wishParsed.excludedKeywords.length > 0 && typeof normSearchText === 'function') {
+                        const cName = normSearchText(cand.name || '');
+                        const cId = normSearchText(cand.id || '');
+                        const cFam = normSearchText((typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(cand) : '') || '');
+                        if (wishParsed.excludedKeywords.some(kw => {
+                            const nkw = normSearchText(kw);
+                            return nkw.length >= 2 && (cName.includes(nkw) || cId.includes(nkw) || cFam.includes(nkw));
+                        })) return false;
+                    }
+                    return true;
+                };
+
+                const stampClone = (cand) => {
+                    const c = Object.assign({}, cand);
+                    c.targetSets = Number((scheme && scheme.sets) || 3);
+                    c.targetReps = String((scheme && scheme.reps) || '10-12');
+                    c.restSec = Number((scheme && scheme.rest) || 60);
+                    return c;
+                };
+
+                const explicitTokens = Array.isArray(wishParsed.explicitFocusMuscles) ? wishParsed.explicitFocusMuscles : [];
+                const matchesAnyExplicit = (ex) => explicitTokens.some(t => doesExerciseMatchFocusToken(ex, t));
+
+                if (wishParsed && wishParsed.wantsMissingMuscles && lastCompleted && Array.isArray(lastCompleted.unworkedBroadSubKeys) && lastCompleted.unworkedBroadSubKeys.length > 0) {
+                    const unworkedSet = new Set(lastCompleted.unworkedBroadSubKeys);
+                    const hitsUnworkedPrimary = (ex) => {
+                        const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
+                        return pk.some(k => unworkedSet.has(k));
+                    };
+                    const coveredUnworkedSubKeys = new Set();
+                    chosenExercises.forEach(ex => {
+                        const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
+                        pk.forEach(k => { if (unworkedSet.has(k)) coveredUnworkedSubKeys.add(k); });
+                    });
+
+                    const pickBestUnworkedCandidate = () => {
+                        let pool = db.filter(c => isEligibleReplacement(c) && hitsUnworkedPrimary(c));
+                        if (preferNonFunc) {
+                            const nonFunc = pool.filter(c => {
+                                const isFunc = typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(c);
+                                return !isFunc && !c.isComplex;
+                            });
+                            if (nonFunc.length > 0) pool = nonFunc;
+                        }
+                        if (pool.length === 0) return null;
+                        pool.sort((a, b) => {
+                            const aPk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(a) : [];
+                            const bPk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(b) : [];
+                            const aNovel = aPk.filter(k => unworkedSet.has(k) && !coveredUnworkedSubKeys.has(k)).length;
+                            const bNovel = bPk.filter(k => unworkedSet.has(k) && !coveredUnworkedSubKeys.has(k)).length;
+                            if (bNovel !== aNovel) return bNovel - aNovel;
+                            const aIso = a.mechanic === 'compound' ? 0 : 1;
+                            const bIso = b.mechanic === 'compound' ? 0 : 1;
+                            return aIso - bIso;
+                        });
+                        const chosen = pool[0];
+                        usedIds.add(chosen.id);
+                        const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(chosen) : [];
+                        pk.forEach(k => { if (unworkedSet.has(k)) coveredUnworkedSubKeys.add(k); });
+                        return stampClone(chosen);
+                    };
+
+                    for (let i = 0; i < chosenExercises.length; i++) {
+                        if (!matchesAnyExplicit(chosenExercises[i]) && !hitsUnworkedPrimary(chosenExercises[i])) {
+                            const rep = pickBestUnworkedCandidate();
+                            if (rep) {
+                                usedIds.delete(chosenExercises[i].id);
+                                chosenExercises[i] = rep;
+                            }
+                        }
+                    }
+                    while (chosenExercises.length < minCount) {
+                        const extra = pickBestUnworkedCandidate();
+                        if (!extra) break;
+                        chosenExercises.push(extra);
+                    }
+                }
+
+                if (explicitTokens.length > 0) {
+                    for (const fm of explicitTokens) {
+                        const needed = (fm === 'core' && (wishParsed.mandatoryFocus || wishParsed.wantsMissingMuscles) && maxCount >= 5) ? 2 : 1;
+                        let curCount = chosenExercises.filter(e => doesExerciseMatchFocusToken(e, fm)).length;
+                        while (curCount < needed) {
+                            let pool = db.filter(c => isEligibleReplacement(c) && doesExerciseMatchFocusToken(c, fm));
+                            if (pool.length === 0) break;
+                            if (fm === 'core') {
+                                const hasFront = chosenExercises.some(e => (getExercisePrimaryMuscleKeys(e) || []).includes('core_front'));
+                                const hasObl = chosenExercises.some(e => (getExercisePrimaryMuscleKeys(e) || []).includes('core_obliques'));
+                                const desiredKey = !hasFront ? 'core_front' : (!hasObl ? 'core_obliques' : '');
+                                if (desiredKey) {
+                                    const subPool = pool.filter(c => (getExercisePrimaryMuscleKeys(c) || []).includes(desiredKey));
+                                    if (subPool.length > 0) pool = subPool;
+                                }
+                            }
+                            const cand = pool[0];
+                            usedIds.add(cand.id);
+                            const cloned = stampClone(cand);
+                            if (chosenExercises.length < maxCount) {
+                                chosenExercises.push(cloned);
+                            } else {
+                                let repIdx = -1;
+                                for (let j = chosenExercises.length - 1; j >= 0; j--) {
+                                    if (!matchesAnyExplicit(chosenExercises[j])) {
+                                        repIdx = j;
+                                        break;
+                                    }
+                                }
+                                if (repIdx === -1) break;
+                                usedIds.delete(chosenExercises[repIdx].id);
+                                chosenExercises[repIdx] = cloned;
+                            }
+                            curCount++;
+                        }
+                    }
+                }
             }
 
             if (chosenExercises.length < 2) return null;
@@ -1830,7 +2108,10 @@
             if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
             try {
                 const wishParsed = parseUserWishConstraints(cleanWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
-                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180);
+                const lastCompleted = (typeof getLatestCompletedStrengthSessionContext === 'function') ? getLatestCompletedStrengthSessionContext() : null;
+                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180, {
+                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null
+                });
                 if (catalog.length < 2) return { ok: false, reason: 'empty_catalog' };
 
                 const styleEl = document.getElementById('paramStyle');
@@ -1861,12 +2142,19 @@
                     : 'Yok';
                 const durationHint = isUnlimitedDuration ? 'Sınırsız (~50-65 dk ideal)' : `${requestedDurationMin} dakika`;
 
+                const prevSessionBlock = lastCompleted
+                    ? `\nÖNCEKİ TAMAMLANAN ANTRENMAN (${lastCompleted.title}, ${lastCompleted.hoursAgo} saat önce):
+- Çalışan Kaslar: ${lastCompleted.workedMuscleLabels.join(', ') || 'Yok'}
+- ÇALIŞMAYAN / EKSİK KALAN KASLAR: ${lastCompleted.unworkedMuscleLabels.join(', ') || 'Yok'}
+- YASAKLI HAREKETLER (Kesinlikle tekrar seçme): ${lastCompleted.exerciseNames.slice(0, 12).join(', ')}\n`
+                    : '';
+
                 const prompt = `Aşağıdaki egzersiz kataloğundan kullanıcının isteğine ve antrenman parametrelerine TAM uyan antrenmanı oluştur.
 KULLANICI NOTU: "${cleanWish}"
 HEDEF BÖLGE: ${splitsList.join(', ')}
 SET DÜZENİ: ${style}
 HEDEF SÜRE: ${durationHint}
-SON 48 SAATTE YORGUN KASLAR: ${fatiguedInfo}
+SON 48 SAATTE YORGUN KASLAR: ${fatiguedInfo}${prevSessionBlock}
 
 KATALOG (id|ad|kas|tür|ekipman):
 ${catalogLines}
@@ -1874,7 +2162,8 @@ ${catalogLines}
 KURALLAR:
 1. YALNIZCA yukarıdaki katalogda yer alan gerçek "id" değerlerini seç. Katalog dışı hareket uydurma.
 2. Kullanıcının notunda belirttiği sayı, oran, kas odağı, ekipman, sakatlık veya hareket türü (fonksiyonel / izole / bileşik) kısıtlarına birebir uy.
-3. Toplam hareket sayısı hedef süreye uygun olsun (genelde 4–9 hareket; kullanıcı net sayı verdiyse örn. "2 fonksiyonel 1 izole" ise o sayı/oranı koru).
+3. Önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE tekrar seçme. Eksik kaslar istendiyse programın ana gövdesini ÇALIŞMAYAN / EKSİK KALAN KASLAR listesinden kur ve açıkça istenen bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
+4. Toplam hareket sayısı hedef süreye uygun olsun (genelde 4–9 hareket; kullanıcı net sayı verdiyse örn. "2 fonksiyonel 1 izole" ise o sayı/oranı koru).
 4. Sadece aşağıdaki JSON biçiminde yanıt ver:
 \`\`\`json
 {
@@ -1911,7 +2200,8 @@ KURALLAR:
                     splits: splitsList,
                     wishParsed,
                     activeWeeklyCtx,
-                    catalog: EXERCISES_DB
+                    catalog: EXERCISES_DB,
+                    isRevision: false
                 });
 
                 if (!workout) return { ok: false, reason: 'invalid_ai_selection' };
@@ -2344,7 +2634,9 @@ KURALLAR:
                 questionCount,
                 maxQuestions,
                 forceGenerate,
-                liveWorkout
+                liveWorkout,
+                lastCompleted,
+                neglected7d
             } = contextData;
 
             const transcriptLines = messages.map(m => {
@@ -2367,13 +2659,21 @@ KURALLAR:
 - Süre (${durationHint}), seçili ekipman (${equipNames}) ve son 48s yorgunluk bilgilerini ZATEN biliyorsun; kullanıcıya ekipmanını veya süresini gereksiz yere tekrar sorma.
 - Şu ana dek sorulan soru sayısı: ${questionCount} / ${maxQuestions}. Tek cevap bile yetebilir; yettiğinde hemen "action": "generate" döndür.`);
 
+            const prevCompletedBlock = (!isRevision && lastCompleted)
+                ? `\n- Son Tamamlanan Antrenman: ${lastCompleted.title} (${lastCompleted.hoursAgo} saat önce)
+- Önceki Antrenmanda Çalışan Kaslar: ${lastCompleted.workedMuscleLabels.join(', ') || 'Yok'}
+- Önceki Antrenmanda Çalışmayan / Eksik Kalan Kaslar: ${lastCompleted.unworkedMuscleLabels.join(', ') || 'Yok'}
+- Önceki Antrenmandaki YASAKLI Hareketler (Kesinlikle Tekrar Seçme): ${lastCompleted.exerciseNames.slice(0, 12).join(', ')}
+- Son 7 Gün Eksik Kaslar: ${(Array.isArray(neglected7d) && neglected7d.length > 0) ? neglected7d.join(', ') : 'Yok'}`
+                : '';
+
             return `${modeRule}
 
 HAZIR KULLANICI BAĞLAMI:
 - Hedef Süre: ${durationHint}
 - Set Düzeni: ${style}
 - Mevcut Ekipmanlar: ${equipNames}
-- Son 48 Saat Yorgun Kaslar: ${fatiguedInfo}
+- Son 48 Saat Yorgun Kaslar: ${fatiguedInfo}${prevCompletedBlock}
 ${isRevision ? `\nMEVCUT PROGRAM HAREKETLERİ (Revizyonda değişmeyenleri koru):\n${liveLines}\n` : ''}
 KONUŞMA GEÇMİŞİ:
 ${transcriptLines}
@@ -2385,6 +2685,7 @@ ${catalogLines}
 1. "generate" durumunda YALNIZCA katalogdaki gerçek "id" değerlerini seç; kesinlikle hareket uydurma.
 2. Kullanıcının ilk notundan son mesajına kadar belirttiği tüm kısıt, oran (ör. "2 fonksiyonel 1 izole") ve hassasiyetlere uy.
 3. Sadece aşağıdaki iki JSON biçiminden BİRİNİ döndür:
+4. Önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE tekrar seçme. Kullanıcı önceki antrenmana göre eksik kasları istediğinde programın ana gövdesini "Önceki Antrenmanda Çalışmayan / Eksik Kalan Kaslar" listesinden kur ve açıkça istediği ek bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
 
 SORU İÇİN:
 \`\`\`json
@@ -2442,8 +2743,17 @@ PROGRAM ÜRETİMİ İÇİN:
                 st.messages.pop();
             }
 
-            const wasGeneratedRevision = Boolean(st.status === 'generated' && currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises) && currentGeneratedWorkout.exercises.length > 0);
             const userTurnText = rawText || 'Yeterli, mevcut bilgilerle programı oluştur.';
+            const normTurn = (typeof normSearchText === 'function') ? normSearchText(userTurnText) : userTurnText.toLowerCase();
+            const isNewProgramIntent = /(yeni\s+(?:bir\s+)?(?:antrenman|antreman|program)|onceki\s+(?:antrenman|antreman|idman|seans)|eksik\s*(?:kalan\s*)?kas|calismayan\s*kas|siradaki\s+(?:antrenman|antreman)|bastan\s+(?:kur|olustur)|antrenman\s+programi\s+olustur|antreman\s+programi\s+olustur)/.test(normTurn);
+            if (!skipAppendUser && st.status === 'generated' && isNewProgramIntent) {
+                st.messages = [];
+                st.questionCount = 0;
+                st.status = 'idle';
+                st.pendingOptions = [];
+            }
+
+            const wasGeneratedRevision = Boolean(!isNewProgramIntent && st.status === 'generated' && currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises) && currentGeneratedWorkout.exercises.length > 0);
             if (!skipAppendUser) {
                 st.messages.push({ role: 'user', text: userTurnText });
                 if (inputEl && (overrideText === null || String(inputEl.value || '').trim() === rawText)) {
@@ -2476,7 +2786,12 @@ PROGRAM ÜRETİMİ İÇİN:
                     .map(m => m.text)
                     .join(' | ');
                 const wishParsed = parseUserWishConstraints(combinedUserWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
-                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180);
+                const lastCompleted = (!wasGeneratedRevision && typeof getLatestCompletedStrengthSessionContext === 'function')
+                    ? getLatestCompletedStrengthSessionContext()
+                    : null;
+                const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180, {
+                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null
+                });
                 if (catalog.length < 2) throw new Error('empty_catalog');
 
                 const styleEl = document.getElementById('paramStyle');
@@ -2526,7 +2841,9 @@ PROGRAM ÜRETİMİ İÇİN:
                     questionCount: st.questionCount,
                     maxQuestions: st.maxQuestions,
                     forceGenerate: forceGenerate || st.questionCount >= st.maxQuestions,
-                    liveWorkout: wasGeneratedRevision ? currentGeneratedWorkout : null
+                    liveWorkout: wasGeneratedRevision ? currentGeneratedWorkout : null,
+                    lastCompleted,
+                    neglected7d: Array.isArray(activeWeeklyCtx.neglectedMuscles7d) ? activeWeeklyCtx.neglectedMuscles7d : []
                 });
 
                 const sysPrompt = "Sen Çelik Kodu spor koçusun. Gereksiz soru sormadan, yalnızca gerçek belirsizlikte en fazla 5 tura kadar kısa teyit alıp hazır katalogdan güvenli JSON antrenman üretirsin.";
@@ -2571,7 +2888,8 @@ PROGRAM ÜRETİMİ İÇİN:
                     splits: splitsList,
                     wishParsed,
                     activeWeeklyCtx,
-                    catalog: EXERCISES_DB
+                    catalog: EXERCISES_DB,
+                    isRevision: wasGeneratedRevision
                 });
                 if (!workout) throw new Error('invalid_ai_selection');
 
@@ -6862,13 +7180,21 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         function parseUserWishConstraints(wishText, catalog = null, aiAnalysis = null) {
             if (!wishText || !wishText.trim()) {
-                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [], preferredDoctrine: null, exerciseMix: [] };
+                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [], preferredDoctrine: null, exerciseMix: [], referencesPrevWorkout: false, wantsMissingMuscles: false, explicitFocusMuscles: [], mandatoryFocus: false };
             }
 
             const trimmed = wishText.trim();
             const activeAi = aiAnalysis || (window.lastGeminiWishAnalysis && window._cachedGeminiWishText === trimmed ? window.lastGeminiWishAnalysis : null);
 
             const raw = trimmed.toLocaleLowerCase('tr-TR');
+            const normRaw = (typeof normSearchText === 'function') ? normSearchText(trimmed) : raw;
+            const referencesPrevWorkout = /(onceki|dunku|gecen|son|evvelki)\s+(?:yaptigim\s+)?(?:antrenman\w*|antreman\w*|idman\w*|seans\w*|program\w*)/.test(normRaw);
+            const wantsMissingMuscles = /(eksik\s*(?:kalan\s*)?(?:kas\w*|bolge\w*)|calismayan\s*(?:kas\w*|bolge\w*)|kalan\s*(?:kas\w*|bolge\w*)|tamamlayici)/.test(normRaw) ||
+                (referencesPrevWorkout && /(baz\s+alarak|dikkate\s+alarak|gore|farkli|diger)/.test(normRaw));
+            const currentIntentRaw = raw
+                .replace(/[^.,;\n]*?(?:^|\s)(?:önceki|onceki|dünkü|dunku|geçen|gecen|son|evvelki)\s+(?:yapt[ıi][ğg][ıi]m\s+)?(?:antrenman|antreman|idman|seans|program)[^\s.,;\n]*(?:\s+[^.,;\n]*?)?(?:baz\s+alarak|dikkate\s+alarak|göre|gore|sonra|ardından|ardindan|üstüne|ustune)\s*/gi, ' ')
+                .trim() || raw;
+            const mandatoryFocus = /mutlaka|kesinlikle|şart|sart|özellikle|ozellikle|en\s+az\s+iki/i.test(currentIntentRaw);
             const excludedIds = new Set();
             const excludedKeywords = [];
             const focusMuscles = [];
@@ -7073,28 +7399,32 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 });
             }
 
-            // 3. Pozitif Odak Kas Grupları & Tarz Tercihi (Kullanıcı istemiyorum dediyse asla ekleme)
+            // 3. Pozitif Odak Kas Grupları & Tarz Tercihi (Önceki antrenman tarifi temizlenmiş currentIntentRaw üzerinden)
             const isExcludedOrNegated = (term) => excludedKeywords.includes(term) || new RegExp(`${term}.*(istemiyorum|ağrı|yapamıyorum|olmasın|önerme)`).test(raw);
-            if (!focusMuscles.includes('sırt') && /sırt|kanat|çekiş/.test(raw) && !isExcludedOrNegated('sırt')) focusMuscles.push('sırt');
-            if (!focusMuscles.includes('kol') && /kol|biceps|triceps|pazu/.test(raw) && !isExcludedOrNegated('kol')) focusMuscles.push('kol');
-            if (!focusMuscles.includes('göğüs') && /göğüs|chest/.test(raw) && !isExcludedOrNegated('göğüs')) focusMuscles.push('göğüs');
-            if (!focusMuscles.includes('omuz') && /omuz|deltoid/.test(raw) && !isExcludedOrNegated('omuz')) focusMuscles.push('omuz');
-            if (!focusMuscles.includes('bacak') && /bacak|kalça|quad|glute/.test(raw) && !isExcludedOrNegated('bacak')) focusMuscles.push('bacak');
-            if (!focusMuscles.includes('core') && /karın|core|abs/.test(raw) && !isExcludedOrNegated('core')) focusMuscles.push('core');
+            if (!focusMuscles.includes('sırt') && /sırt|kanat|çekiş/.test(currentIntentRaw) && !isExcludedOrNegated('sırt')) focusMuscles.push('sırt');
+            if (!focusMuscles.includes('kol') && /kol|biceps|triceps|pazu/.test(currentIntentRaw) && !isExcludedOrNegated('kol')) focusMuscles.push('kol');
+            if (!focusMuscles.includes('göğüs') && /göğüs|chest/.test(currentIntentRaw) && !isExcludedOrNegated('göğüs')) focusMuscles.push('göğüs');
+            if (!focusMuscles.includes('omuz') && /omuz|deltoid/.test(currentIntentRaw) && !isExcludedOrNegated('omuz')) focusMuscles.push('omuz');
+            if (!focusMuscles.includes('bacak') && /bacak|kalça|quad|glute/.test(currentIntentRaw) && !isExcludedOrNegated('bacak')) focusMuscles.push('bacak');
+            if (!focusMuscles.includes('core') && /karın|core|abs/.test(currentIntentRaw) && !isExcludedOrNegated('core')) focusMuscles.push('core');
 
             const funcWishNegated = /(fonksiyonel|functional|atletik|crossfit).*(istemiyorum|olmasın|önerme)/.test(raw);
-            if (!funcWishNegated && /fonksiyonel|functional|atletik|crossfit|metcon|kettlebell\s+a[ğg][ıi]rl[ıi]kl[ıi]/i.test(raw)) {
-                preferredDoctrine = /(sadece|tamamen|saf)\s+(fonksiyonel|functional)/i.test(raw) ? 'func_pure' : 'func_hybrid';
+            if (!funcWishNegated && /fonksiyonel|functional|atletik|crossfit|metcon|kettlebell\s+a[ğg][ıi]rl[ıi]kl[ıi]/i.test(currentIntentRaw)) {
+                preferredDoctrine = /(sadece|tamamen|saf)\s+(fonksiyonel|functional)/i.test(currentIntentRaw) ? 'func_pure' : 'func_hybrid';
                 appliedFilters.push('Fonksiyonel fitness ağırlıklı hareket seçimi uygulandı');
-            } else if (!preferredDoctrine && /kondisyon\s*(a[ğg][ıi]rl[ıi]kl[ıi]|odakl[ıi])|hiit|nab[ıi]z\s*y[üu]ksek|metabolik/i.test(raw) && !/(kondisyon|hiit).*(istemiyorum|olmasın|önerme)/.test(raw)) {
+            } else if (!preferredDoctrine && /kondisyon\s*(a[ğg][ıi]rl[ıi]kl[ıi]|odakl[ıi])|hiit|nab[ıi]z\s*y[üu]ksek|metabolik/i.test(currentIntentRaw) && !/(kondisyon|hiit).*(istemiyorum|olmasın|önerme)/.test(raw)) {
                 preferredDoctrine = 'func_hybrid';
                 appliedFilters.push('Kondisyon ağırlıklı hareket seçimi uygulandı');
-            } else if (!preferredDoctrine && /dengeli|yar[ıi]\s*yar[ıi]ya|hem\s*kas\s*hem\s*(kondisyon|fonksiyonel)/i.test(raw)) {
+            } else if (!preferredDoctrine && /dengeli|yar[ıi]\s*yar[ıi]ya|hem\s*kas\s*hem\s*(kondisyon|fonksiyonel)/i.test(currentIntentRaw)) {
                 preferredDoctrine = 'balanced_hybrid';
                 appliedFilters.push('Dengeli kas ve fonksiyonel dağılım uygulandı');
-            } else if (!preferredDoctrine && /saf\s*kas|bodybuilding|v[üu]cut\s*geli[şs]tirme|hipertrofi\s*odakl[ıi]/i.test(raw)) {
+            } else if (!preferredDoctrine && /saf\s*kas|bodybuilding|v[üu]cut\s*geli[şs]tirme|hipertrofi\s*odakl[ıi]/i.test(currentIntentRaw)) {
                 preferredDoctrine = 'bb_pure';
                 appliedFilters.push('Saf kas geliştirme hareket seçimi uygulandı');
+            }
+
+            if (wantsMissingMuscles && preferredDoctrine && !/fonksiyonel|functional|atletik|crossfit|metcon|hiit|saf\s*kas/i.test(currentIntentRaw)) {
+                preferredDoctrine = null;
             }
 
             // 4. Sayısal Oran / Hareket Dağılımı Ayrıştırma ("2 fonksiyonel fitness 1 izole hareket olsun", "2 sırt 1 kol")
@@ -7114,7 +7444,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 { bucket: 'core', label: 'Karın', pat: 'karın|karin|core|abs' }
             ];
             const allMixPat = mixBucketSpecs.map(s => s.pat).join('|');
-            const normMixText = raw.replace(
+            const normMixText = currentIntentRaw.replace(
                 new RegExp(`\\b(bir|iki|üç|uc|dört|dort|beş|bes|altı|alti)\\b(?=\\s+(?:tane\\s+|adet\\s+)?(?:${allMixPat})\\b)`, 'gi'),
                 m => wordNumMap[m.toLowerCase()] || m
             );
@@ -7141,13 +7471,18 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 appliedFilters.push(`Özel oran: ${exerciseMix.map(m => `${m.count} ${m.label}`).join(' + ')}`);
             }
 
+            const explicitFocusMuscles = [...new Set(focusMuscles)];
             return {
                 excludedIds,
                 excludedKeywords: [...new Set(excludedKeywords)],
-                focusMuscles: [...new Set(focusMuscles)],
+                focusMuscles: explicitFocusMuscles,
                 appliedFilters: [...new Set(appliedFilters)],
                 preferredDoctrine,
-                exerciseMix
+                exerciseMix,
+                referencesPrevWorkout,
+                wantsMissingMuscles,
+                explicitFocusMuscles,
+                mandatoryFocus
             };
         }
         window.parseUserWishConstraints = parseUserWishConstraints;
@@ -7167,6 +7502,24 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             customWish = customWish || '';
 
             const wishParsed = parseUserWishConstraints(customWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), window.lastGeminiWishAnalysis);
+
+            const lastCompletedForSingle = (!weeklyContext && typeof getLatestCompletedStrengthSessionContext === 'function')
+                ? getLatestCompletedStrengthSessionContext()
+                : null;
+            if (lastCompletedForSingle && lastCompletedForSingle.exerciseIds instanceof Set) {
+                const normWishFull = (typeof normSearchText === 'function') ? normSearchText(customWish) : String(customWish || '').toLowerCase();
+                const dbListForBan = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) ? EXERCISES_DB : [];
+                lastCompletedForSingle.exerciseIds.forEach(prevId => {
+                    const dbMatch = dbListForBan.find(e => e.id === prevId);
+                    const prevNameNorm = dbMatch && dbMatch.name
+                        ? ((typeof normSearchText === 'function') ? normSearchText(dbMatch.name) : String(dbMatch.name).toLowerCase())
+                        : '';
+                    const explicitlyRequestedByName = Boolean(prevNameNorm && prevNameNorm.length >= 4 && normWishFull.includes(prevNameNorm));
+                    if (!explicitlyRequestedByName) {
+                        wishParsed.excludedIds.add(prevId);
+                    }
+                });
+            }
 
             const activeDoctrineKey = (wishParsed && wishParsed.preferredDoctrine && AI_DOCTRINES[wishParsed.preferredDoctrine])
                 ? wishParsed.preferredDoctrine
@@ -8425,6 +8778,22 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     });
                 }
 
+                if (!weeklyContext && wishParsed && wishParsed.wantsMissingMuscles && lastCompletedForSingle && Array.isArray(lastCompletedForSingle.unworkedBroadSubKeys) && lastCompletedForSingle.unworkedBroadSubKeys.length > 0) {
+                    const workedPrevSet = new Set(lastCompletedForSingle.workedBroadSubKeys);
+                    blueprint = blueprint.map(slot => {
+                        const sKeys = Array.isArray(slot.subKeys) ? slot.subKeys : [];
+                        if (sKeys.length > 0 && sKeys.every(sk => workedPrevSet.has(sk))) {
+                            return {
+                                subKeys: [...lastCompletedForSingle.unworkedBroadSubKeys],
+                                cat: ['push', 'pull', 'legs_quad', 'legs_hinge', 'core'],
+                                mode: wishParsed.preferredDoctrine ? 'any' : 'bb_compound',
+                                allowComplex: false
+                            };
+                        }
+                        return slot;
+                    });
+                }
+
                 for (let i = 0; i < blueprint.length && shouldAddMoreExercises(); i++) {
                     addSlotEx(blueprint[i]);
                 }
@@ -8952,6 +9321,60 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     }
                 }
                 return exercises;
+            }
+
+            if (!weeklyContext && !hasExplicitWishMix && wishParsed && Array.isArray(wishParsed.explicitFocusMuscles) && wishParsed.explicitFocusMuscles.length > 0 && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) {
+                const focusToBucket = { 'core': 'core', 'göğüs': 'chest', 'sırt': 'back', 'omuz': 'shoulders', 'kol': 'arms', 'bacak': 'legs' };
+                for (const fm of wishParsed.explicitFocusMuscles) {
+                    const bucket = focusToBucket[fm];
+                    if (!bucket) continue;
+                    const needed = (fm === 'core' && (wishParsed.mandatoryFocus || wishParsed.wantsMissingMuscles) && maxCandidateCap >= 5) ? 2 : 1;
+                    let cur = chosenExercises.filter(e => matchesWishBucket(e, bucket)).length;
+                    while (cur < needed) {
+                        if (chosenExercises.length >= maxCandidateCap) {
+                            let dropIdx = -1;
+                            for (let j = chosenExercises.length - 1; j >= 0; j--) {
+                                const matchesAny = wishParsed.explicitFocusMuscles.some(t => {
+                                    const b = focusToBucket[t];
+                                    return b && matchesWishBucket(chosenExercises[j], b);
+                                });
+                                if (!matchesAny) {
+                                    dropIdx = j;
+                                    break;
+                                }
+                            }
+                            if (dropIdx === -1) break;
+                            const removed = chosenExercises.splice(dropIdx, 1)[0];
+                            if (removed && removed.id) {
+                                const uIdx = usedIds.indexOf(removed.id);
+                                if (uIdx > -1) usedIds.splice(uIdx, 1);
+                            }
+                        }
+                        const added = pickForWishBucket(bucket);
+                        if (!added) {
+                            let fbPool = EXERCISES_DB.filter(c =>
+                                c && c.id &&
+                                matchesWishBucket(c, bucket) &&
+                                !usedIds.includes(c.id) &&
+                                !wishParsed.excludedIds.has(c.id) &&
+                                !isExerciseExcludedByUser(c.id) &&
+                                isExerciseEquipmentAvailable(c)
+                            );
+                            if (fm === 'core') {
+                                const hasFront = chosenExercises.some(e => (getExercisePrimaryMuscleKeys(e) || []).includes('core_front'));
+                                const hasObl = chosenExercises.some(e => (getExercisePrimaryMuscleKeys(e) || []).includes('core_obliques'));
+                                const desiredKey = !hasFront ? 'core_front' : (!hasObl ? 'core_obliques' : '');
+                                if (desiredKey) {
+                                    const sub = fbPool.filter(c => (getExercisePrimaryMuscleKeys(c) || []).includes(desiredKey));
+                                    if (sub.length > 0) fbPool = sub;
+                                }
+                            }
+                            if (fbPool.length === 0) break;
+                            recordChosenExercise(Object.assign({}, fbPool[0], { isWishFocus: true, _wishBucket: bucket }));
+                        }
+                        cur++;
+                    }
+                }
             }
 
             // KATMAN 4: Güvenli Mod Öncelik Rotasyonu + Evrensel Biyomekanik Sıralama + Blok Etiketleri
