@@ -53,7 +53,7 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                 const hadInitialController = Boolean(navigator.serviceWorker.controller);
                 window.addEventListener('load', () => {
                     try {
-                        navigator.serviceWorker.register('./sw.js?v=379')
+                        navigator.serviceWorker.register('./sw.js?v=380')
                             .then(reg => {
                                 if (reg.update) reg.update().catch(() => {});
                                 document.addEventListener('visibilitychange', () => {
@@ -71,7 +71,7 @@ window.CELIK_CHIEF_ROOMS = Object.freeze({
                 navigator.serviceWorker.addEventListener('controllerchange', () => {
                     if (refreshing || !hadInitialController) return;
                     const badgeEl = typeof document !== 'undefined' ? document.getElementById('appVersionBadge') : null;
-                    const domVer = (badgeEl && badgeEl.textContent ? badgeEl.textContent.trim() : '') || 'v379';
+                    const domVer = (badgeEl && badgeEl.textContent ? badgeEl.textContent.trim() : '') || 'v380';
                     const ctrlUrl = String((navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL) || '');
                     const swVerMatch = ctrlUrl.match(/[?&]v=([^&]+)/);
                     const swVer = swVerMatch ? ('v' + swVerMatch[1]) : '';

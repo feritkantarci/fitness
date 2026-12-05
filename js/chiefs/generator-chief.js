@@ -12285,8 +12285,9 @@ KESİN KURALLAR:
             let filtered = [];
 
             if (tab === 'same_muscle') {
+                const normPickerMuscle = (m) => (m === 'lats' ? 'back' : m);
                 const pMuscles = (currentEx && currentEx.primaryMuscles) ? currentEx.primaryMuscles : [];
-                const sMuscles = (currentEx && currentEx.secondaryMuscles) ? currentEx.secondaryMuscles : [];
+                const targetPrimarySet = new Set(pMuscles.map(normPickerMuscle));
                 const cat = currentEx ? currentEx.category : null;
                 const currentEq = currentEx ? currentEx.equipment : null;
                 const reason = pickerContext.reasonFilter || 'all';
@@ -12304,27 +12305,31 @@ KESİN KURALLAR:
                     // Exclude all exercises already in current routine
                     if (existingIds.includes(ex.id)) return false;
 
-                    // BİYOMEKANİK KİNEMATİK KİLİT (Kettlebell Swing yerine ASLA Plank veya Goblet Squat çıkamaz!)
+                    const exPriNorm = (ex.primaryMuscles || []).map(normPickerMuscle);
+                    const hasPrimaryOverlap = targetPrimarySet.size > 0
+                        ? exPriNorm.some(m => targetPrimarySet.has(m))
+                        : (cat && ex.category === cat);
+
+                    // BİYOMEKANİK KİNEMATİK KİLİT + BİRİNCİL KAS EŞLEŞMESİ
                     if (isHinge) {
                         // Sadece Hinge veya Hamstring/Glute çekiş hareketleri kabul edilir! Core (plank) veya Quad (squat) kesinlikle elenir!
                         if (ex.category === 'core' || ex.category === 'legs_quad') return false;
-                        const hitHinge = ex.category === 'legs_hinge' || (ex.primaryMuscles || []).includes('hamstrings') || (ex.primaryMuscles || []).includes('glutes');
-                        if (!hitHinge) return false;
+                        if (!hasPrimaryOverlap) return false;
                     } else if (isQuad) {
                         // Squat/Lunge için Hinge veya Core elenir
                         if (ex.category === 'core' || ex.category === 'legs_hinge') return false;
-                        const hitQuad = ex.category === 'legs_quad' || (ex.primaryMuscles || []).includes('quads');
-                        if (!hitQuad) return false;
+                        if (!hasPrimaryOverlap) return false;
                     } else if (isPush) {
-                        if (ex.category !== 'push' && !(ex.primaryMuscles || []).some(m => ['chest', 'shoulders', 'triceps'].includes(m))) return false;
+                        if (ex.category === 'core' || ex.category === 'legs_hinge' || ex.category === 'legs_quad') {
+                            if (!hasPrimaryOverlap) return false;
+                        }
+                        if (!hasPrimaryOverlap) return false;
                     } else if (isPull) {
-                        if (ex.category !== 'pull' && !(ex.primaryMuscles || []).some(m => ['back', 'lats', 'traps', 'biceps'].includes(m))) return false;
+                        if (!hasPrimaryOverlap) return false;
                     } else if (isCore) {
-                        if (ex.category !== 'core' && !(ex.primaryMuscles || []).includes('core')) return false;
+                        if (ex.category !== 'core' && !exPriNorm.includes('core')) return false;
                     } else {
-                        const hasPrimaryHit = pMuscles.some(m => (ex.primaryMuscles || []).includes(m));
-                        const hasCatHit = cat && ex.category === cat;
-                        if (!hasPrimaryHit && !hasCatHit) return false;
+                        if (!hasPrimaryOverlap) return false;
                     }
 
                     // Equipment filter
@@ -12340,44 +12345,56 @@ KESİN KURALLAR:
                     return true;
                 });
 
-                // Seanstaki diğer hareketlerle aynı hareket ailesi veya açı vektörü çakışması olanları ayıkla
+                // Seanstaki diğer hareketlerle çakışmayanları sıralamada öne al (aynı kas alternatiflerini listeden silme)
                 const activeW = pickerContext.scope === 'active' ? activeWorkoutSession : currentGeneratedWorkout;
                 const otherExsInWorkout = (activeW && Array.isArray(activeW.exercises))
                     ? activeW.exercises.filter(e => e && e.id !== pickerContext.targetExId)
                     : [];
-                if (otherExsInWorkout.length > 0) {
-                    const otherFams = new Set(otherExsInWorkout.map(e => getExerciseMovementFamily(e)).filter(Boolean));
-                    const nonConflicting = filtered.filter(ex =>
-                        !otherFams.has(getExerciseMovementFamily(ex)) &&
-                        !hasBiomechAngleAndMuscleConflict(ex, otherExsInWorkout)
-                    );
-                    if (nonConflicting.length > 0) {
-                        filtered = nonConflicting;
-                    }
-                }
+                const otherFams = new Set(otherExsInWorkout.map(e => getExerciseMovementFamily(e)).filter(Boolean));
 
-                // Biyomekanik + Ortam Ekipman + Tazelik Sıralaması
+                // Saf Kas Önceliği (Karma hareketler en altta) + Ortam Ekipman + Tazelik Sıralaması
                 const lastDoneMap = getLastDoneMapFromHistory();
                 const recentGenSet = new Set(getRecentGeneratedIds());
+                const getMusclePurityScore = (ex) => {
+                    const exPri = (ex.primaryMuscles || []).map(normPickerMuscle);
+                    if (targetPrimarySet.size === 0) return ex.isComplex ? 0 : 100;
+                    const isPure = exPri.length > 0 && exPri.every(m => targetPrimarySet.has(m)) && !ex.isComplex;
+                    if (isPure) return 300;
+                    const isPrimaryFirst = exPri.length > 0 && targetPrimarySet.has(exPri[0]) && !ex.isComplex;
+                    if (isPrimaryFirst) return 150;
+                    if (!ex.isComplex) return 50;
+                    return 0;
+                };
+
                 filtered.sort((a, b) => {
                     let scoreA = 0;
                     let scoreB = 0;
 
-                    if (isExerciseEquipmentAvailable(a)) scoreA += 120;
-                    if (isExerciseEquipmentAvailable(b)) scoreB += 120;
+                    if (isExerciseEquipmentAvailable(a)) scoreA += 1000;
+                    if (isExerciseEquipmentAvailable(b)) scoreB += 1000;
 
-                    if (a.category === cat) scoreA += 60;
-                    if (b.category === cat) scoreB += 60;
+                    scoreA += getMusclePurityScore(a);
+                    scoreB += getMusclePurityScore(b);
 
-                    const aPriHits = (a.primaryMuscles || []).filter(m => pMuscles.includes(m)).length;
-                    const bPriHits = (b.primaryMuscles || []).filter(m => pMuscles.includes(m)).length;
-                    scoreA += aPriHits * 30;
-                    scoreB += bPriHits * 30;
+                    if (a.category === cat) scoreA += 40;
+                    if (b.category === cat) scoreB += 40;
 
-                    if (!lastDoneMap[a.id]) scoreA += 35;
-                    if (!lastDoneMap[b.id]) scoreB += 35;
-                    if (recentGenSet.has(a.id)) scoreA -= 25;
-                    if (recentGenSet.has(b.id)) scoreB -= 25;
+                    const aPriHits = (a.primaryMuscles || []).map(normPickerMuscle).filter(m => targetPrimarySet.has(m)).length;
+                    const bPriHits = (b.primaryMuscles || []).map(normPickerMuscle).filter(m => targetPrimarySet.has(m)).length;
+                    scoreA += aPriHits * 20;
+                    scoreB += bPriHits * 20;
+
+                    if (otherExsInWorkout.length > 0) {
+                        const aConflict = otherFams.has(getExerciseMovementFamily(a)) || hasBiomechAngleAndMuscleConflict(a, otherExsInWorkout);
+                        const bConflict = otherFams.has(getExerciseMovementFamily(b)) || hasBiomechAngleAndMuscleConflict(b, otherExsInWorkout);
+                        if (!aConflict) scoreA += 15;
+                        if (!bConflict) scoreB += 15;
+                    }
+
+                    if (!lastDoneMap[a.id]) scoreA += 10;
+                    if (!lastDoneMap[b.id]) scoreB += 10;
+                    if (recentGenSet.has(a.id)) scoreA -= 10;
+                    if (recentGenSet.has(b.id)) scoreB -= 10;
 
                     if (reason === 'no_equip') {
                         if (a.equipment === 'bodyweight') scoreA += 80;

@@ -6025,6 +6025,74 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         );
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T79',
+      owner: 'generator-guard',
+      title: 'Hareket Seçici Aynı Bölge Sıkı Kas Eşleşmesi & Saf Kas Önceliği',
+      expected: 'Triceps/Biceps/Chest için ilgisiz kaslar elenir ve saf kas hareketleri karma hareketlerin önünde sıralanır',
+      run: () => {
+        const res = vm.runInContext(`(() => {
+          const tricepsEx = EXERCISES_DB.find(e => e.id === 'band_triceps_pushdown') || EXERCISES_DB.find(e => e.equipment !== 'dumbbell' && (e.primaryMuscles || []).includes('triceps') && e.primaryMuscles.length === 1);
+          const bicepsEx = EXERCISES_DB.find(e => (e.primaryMuscles || []).includes('biceps') && e.primaryMuscles.length === 1);
+          if (!tricepsEx || !bicepsEx) return { ok: false, reason: 'missing_seed' };
+
+          currentGeneratedWorkout = {
+            exercises: [
+              { id: tricepsEx.id, name: tricepsEx.name, equipment: tricepsEx.equipment, primaryMuscles: tricepsEx.primaryMuscles, category: tricepsEx.category },
+              { id: bicepsEx.id, name: bicepsEx.name, equipment: bicepsEx.equipment, primaryMuscles: bicepsEx.primaryMuscles, category: bicepsEx.category }
+            ]
+          };
+
+          pickerContext = {
+            mode: 'replace',
+            scope: 'generated',
+            targetExId: tricepsEx.id,
+            studioIndex: null,
+            dayIdx: null,
+            dateStr: null,
+            scheduleExIndex: null,
+            currentTab: 'same_muscle',
+            reasonFilter: 'all',
+            sameEquipFilter: 'dumbbell',
+            otherSelectedMuscle: 'chest',
+            categoryFilter: 'all'
+          };
+          renderPickerList();
+          const tricepsDbIds = Array.isArray(window._lastRenderedPickerIds) ? [...window._lastRenderedPickerIds] : [];
+          const tricepsDbExs = tricepsDbIds.map(id => EXERCISES_DB.find(e => e.id === id)).filter(Boolean);
+          const allHaveTriceps = tricepsDbExs.length > 0 && tricepsDbExs.every(e => (e.primaryMuscles || []).includes('triceps'));
+          const firstTricepsIsPure = tricepsDbExs[0] && (tricepsDbExs[0].primaryMuscles || []).length === 1 && !tricepsDbExs[0].isComplex;
+          const idxOverhead = tricepsDbIds.indexOf('db_triceps_overhead');
+          const idxFloorPress = tricepsDbIds.indexOf('db_floor_press');
+          const pureBeforeCompound = idxOverhead !== -1 && (idxFloorPress === -1 || idxOverhead < idxFloorPress);
+
+          pickerContext.targetExId = bicepsEx.id;
+          pickerContext.sameEquipFilter = 'all';
+          renderPickerList();
+          const bicepsIds = Array.isArray(window._lastRenderedPickerIds) ? [...window._lastRenderedPickerIds] : [];
+          const bicepsExs = bicepsIds.map(id => EXERCISES_DB.find(e => e.id === id)).filter(Boolean);
+          const allHaveBiceps = bicepsExs.length > 0 && bicepsExs.every(e => (e.primaryMuscles || []).includes('biceps'));
+
+          return {
+            tricepsCount: tricepsDbIds.length,
+            allHaveTriceps,
+            firstTricepsIsPure,
+            pureBeforeCompound,
+            bicepsCount: bicepsIds.length,
+            allHaveBiceps,
+            sampleTriceps: tricepsDbIds.slice(0, 5)
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.allHaveTriceps &&
+          res.firstTricepsIsPure &&
+          res.pureBeforeCompound &&
+          res.allHaveBiceps
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 
