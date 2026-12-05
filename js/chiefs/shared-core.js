@@ -3403,6 +3403,7 @@
                     if (heroBanner) heroBanner.style.display = '';
                 }
             }
+            if (typeof syncGeneratedWorkoutFullscreenClass === 'function') syncGeneratedWorkoutFullscreenClass();
             if (tabId === 'libraryTab') renderLibrary();
             if (tabId === 'historyTab') {
                 renderHistory();

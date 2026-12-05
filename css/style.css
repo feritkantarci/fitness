@@ -15563,6 +15563,31 @@ html, body {
     max-height: calc(100dvh - 190px) !important;
 }
 
+body.gen-workout-fullscreen .modern-app-bar,
+body.gen-workout-fullscreen #topFitnessCardioScoreStrip,
+body.gen-workout-fullscreen .tab-nav,
+body.gen-workout-fullscreen #bottomNavWrapper {
+    display: none !important;
+}
+body.gen-workout-fullscreen .app-container {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+}
+body.gen-workout-fullscreen #generatedWorkoutOutput {
+    margin-top: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 16px);
+}
+body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap,
+body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap.is-list-mode {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin-bottom: 0 !important;
+}
+
 #generatorTab .wk-carousel-topbar {
     background: #141129 !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;

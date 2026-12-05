@@ -4479,6 +4479,12 @@ Türkçe, sade, motive edici ve net yaz.`;
                     </div>`;
 
             const headerInfoIconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+            const isGenFullscreen = (mode !== 'active') && (window.generatedWorkoutFullscreen !== false);
+            const fullscreenRestoreSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>`;
+            const fullscreenExpandSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>`;
+            const fullscreenToggleBtn = (mode === 'active')
+                ? ''
+                : `<button type="button" class="wk-carousel-close-btn" id="wkFullscreenToggleBtn" onclick="toggleGeneratedWorkoutFullscreen()" title="${isGenFullscreen ? 'Mevcut Boyuta Dön' : 'Tam Ekran Yap'}" aria-label="${isGenFullscreen ? 'Mevcut Boyuta Dön' : 'Tam Ekran Yap'}">${isGenFullscreen ? fullscreenRestoreSvg : fullscreenExpandSvg}</button>`;
 
             return `
                 <div class="wk-carousel-wrap ${listModeActive ? 'is-list-mode' : ''}" id="wkCarouselWrap">
@@ -4495,6 +4501,7 @@ Türkçe, sade, motive edici ve net yaz.`;
                                 ${backToWeeklyBtn}
                                 ${viewToggleBtn}
                                 <button type="button" class="wk-header-info-btn" onclick="openWorkoutInfoModal('coach')" title="Koç Özeti ve Isınma" aria-label="Koç Özeti ve Isınma">${headerInfoIconSvg}</button>
+                                ${fullscreenToggleBtn}
                                 <button type="button" class="wk-carousel-close-btn" onclick="dismissGeneratedWorkoutView()" title="Kapat" aria-label="Kapat">✕</button>
                             </div>
                         </div>
@@ -4509,16 +4516,47 @@ Türkçe, sade, motive edici ve net yaz.`;
         }
         window.buildWorkoutCardsCarouselHtml = buildWorkoutCardsCarouselHtml;
 
+        function syncGeneratedWorkoutFullscreenClass() {
+            const genTab = document.getElementById('generatorTab');
+            const isGenActive = Boolean(genTab && genTab.classList.contains('active'));
+            const hasOutExercises = Boolean(
+                typeof currentGeneratedWorkout !== 'undefined' &&
+                currentGeneratedWorkout &&
+                Array.isArray(currentGeneratedWorkout.exercises) &&
+                currentGeneratedWorkout.exercises.length > 0 &&
+                document.getElementById('wkCarouselWrap')
+            );
+            const shouldFs = isGenActive && hasOutExercises && (window.generatedWorkoutFullscreen !== false) && !window.pendingAiWeeklyPlan;
+            document.body.classList.toggle('gen-workout-fullscreen', shouldFs);
+            const btn = document.getElementById('wkFullscreenToggleBtn');
+            if (btn) {
+                btn.title = shouldFs ? 'Mevcut Boyuta Dön' : 'Tam Ekran Yap';
+                btn.setAttribute('aria-label', btn.title);
+                btn.innerHTML = shouldFs
+                    ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>'
+                    : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
+            }
+        }
+        window.syncGeneratedWorkoutFullscreenClass = syncGeneratedWorkoutFullscreenClass;
+
+        function toggleGeneratedWorkoutFullscreen() {
+            window.generatedWorkoutFullscreen = (window.generatedWorkoutFullscreen === false);
+            syncGeneratedWorkoutFullscreenClass();
+        }
+        window.toggleGeneratedWorkoutFullscreen = toggleGeneratedWorkoutFullscreen;
+
         function dismissGeneratedWorkoutView() {
             if (window.pendingAiWeeklyPlan && window._editingPendingWeeklyDayIdx !== null && window._editingPendingWeeklyDayIdx !== undefined) {
                 renderPendingWeeklyPlanPreview();
                 return;
             }
+            window.generatedWorkoutFullscreen = undefined;
             window.expandedGeneratedExIndex = null;
             window.activeWorkoutCarouselIndex = 0;
             window.generatedWorkoutNeedsPreview = false;
             const container = document.getElementById('generatedWorkoutOutput');
             if (container) container.innerHTML = '';
+            syncGeneratedWorkoutFullscreenClass();
             const heroBanner = document.getElementById('aiHybridHeroBanner');
             if (heroBanner) {
                 heroBanner.style.display = '';
@@ -9644,9 +9682,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     <button type="button" onclick="trimOverloadedWorkoutToIdeal()" style="background:#121024;border:1px solid rgba(252,211,77,0.45);color:#FDE68A;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">45 Dk İdeal Yoğunluğa İndir</button>
                 </div>`
                 : '';
+            if (window.generatedWorkoutFullscreen === undefined) {
+                window.generatedWorkoutFullscreen = true;
+            }
             container.innerHTML = hasExercises
                 ? (aiNoticeHtml + warnHtml + overloadWarnHtml + buildWorkoutCardsCarouselHtml(w, 'generated'))
                 : (aiNoticeHtml + warnHtml || `<div style="padding:12px;border-radius:12px;background:#181530;border:1px solid rgba(167,139,250,0.22);color:#FDE68A;font-size:12.5px;font-weight:600;">Uygun hareket bulunamadı</div>`);
+            syncGeneratedWorkoutFullscreenClass();
 
             // Restore or reset carousel card index only when card view is active
             if (window.generatedWorkoutViewMode === 'cards') {
