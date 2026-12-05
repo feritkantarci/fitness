@@ -7,12 +7,18 @@
 * **Yerel Önizleme Bağlantısı Zorunluluğu:** Kullanıcıdan yerelde yapılan bir değişikliği kontrol etmesi istendiğinde, yerel sunucu çalışmıyorsa arka planda başlatılır ve canlıya alınmadığı belirtilerek doğrudan tıklanabilir yerel önizleme bağlantısı (`http://localhost:3000`) verilir.
 
 ## 2. Canlıya Çıkış Protokolü (YALNIZCA KULLANICI AÇIKÇA İSTEDİĞİNDE)
-1. **Sürüm Numarasını Eşitle:**
-   - `index.html`: `<div class="badge-brand">... • vXX</div>`, `<span class="app-version-badge" id="appVersionBadge">vXX</span>` ve tüm `<link href="css/style.css?v=XX">` / `<script src="js/...?v=XX">` önbellek etiketleri (lokal görsel/betik önizlemelerinde de güncellenir).
-   - `sw.js`: `const CACHE_NAME = 'celik-kodu-cache-vXX';`
-   - `js/app.js` / `index.html`: `navigator.serviceWorker.register('./sw.js?v=XX')`
-2. **7 Şef Bekçisi & Sözdizimi Kapısı:** Değişen dosyalarda (`js/chiefs/*.js`, `js/garmin-tredict-bridge.js`, `js/app.js`, `index.html`, `sw.js`) sözdizimi/referans hatası olmadığını doğrula; `npm run verify` (`node scripts/tab-watchdog.js`) çalıştırarak 7 şefin tamamının tüm (`51+`) senaryodan `0` kırık `recId` ve `ScrollWarn:0` ile geçtiğini teyit et (`.git/hooks/pre-push` hatada push'u reddeder).
-3. **Kullanıcı Onaylı Push & Doğrulama:** `git add <dosyalar>`, `git commit -m "feat/fix: <mesaj> (vXX)"`, `git push origin main` sonrası canlı sürüm numarasını bildir.
+1. **Standart Tek Komutlu Yayın (`npm run release`):**
+   - Kullanıcı açıkça canlıya alma onayı verdiğinde, sürüm artırma, test, commit, push ve canlı doğrulama elle tek tek değil **doğrudan `npm run release -- -m "<kısa özet>"`** (`scripts/release.mjs`) üzerinden çalıştırılır (token harcamadan Deterministik Node kapısı).
+   - Projede yeni oluşturulup henüz takibe alınmamış (`untracked`) bir dosya varsa `--add <dosya>` ile eklenir; kişisel/deneme dosyaları (`scripts/gemini-chat.mjs`, `scripts/gemini_chat.py` vb.) hiçbir zaman otomatik eklenmez.
+   - Yayın öncesi yerel kuru test için `npm run release -- --dry-run` kullanılır.
+2. **Otomatik Sürüm Eşitleme & Bütünlük Kapısı (`scripts/release.mjs`):**
+   - `index.html`: `<span class="app-version-badge" id="appVersionBadge">vXX</span>`, `#headerPopupVersionLabel` ve tüm yerel `css/` / `js/` `?v=XX` önbellek etiketleri (18 nokta) otomatik eşitlenir.
+   - `sw.js`: `const CACHE_NAME = 'celik-kodu-cache-vXX';` güncellenir; `ASSETS` listesinde `.mp4`/`.gif` olmadığı ve ön-yükleme boyutunun `6 MB` altında kaldığı doğrulanır.
+   - `js/app.js`: `navigator.serviceWorker.register('./sw.js?v=XX')` ve yedek `domVer` sürümü güncellenir.
+3. **7 Şef Bekçisi, Mobil E2E & Tam Geri Alma:**
+   - `scripts/release.mjs` sözdizimi + `npm run verify` (`scripts/tab-watchdog.js` + `scripts/browser-e2e.mjs`) kapılarını çalıştırır; `.git/hooks/pre-push` aynı commit için çift taramayı önler, elle yapılan push'larda yine bekçiyi çalıştırır.
+   - Herhangi bir adımda (`verify` veya `git push`) hata oluşursa yerel dosyalar ve oluşan commit otomatik olarak önceki sürüme geri alınır, kullanıcı düzenlemeleri korunur.
+4. **Canlı Yayın Teyidi:** Push sonrasında `https://fitness.kantarci.io/` üzerinde yeni `vXX` sürümünün ve `https://celik-kodu.vercel.app/api/tredict/ai-status` köprüsünün aktifliği doğrulanıp kullanıcıya canlı sürüm numarası bildirilir.
 
 ## 3. Havuz Mimarisi: Değişmez Ana Havuz (SSOT) ve Kişisel Görünürlük
 * **Ana Havuz Dokunulmazlığı:** `EXERCISES_DB`, `academic-engine` ve `STATIC_FALLBACK_CATALOG` sistemin tek doğruluk kaynağıdır; ekipman eksikliği veya kullanıcı tercihi nedeniyle hareketler ana havuzdan ASLA silinmez.
