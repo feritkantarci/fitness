@@ -7,9 +7,9 @@ description: >-
   doğrulanmış görsel boru hattı.
 ---
 
-# 🎬 Egzersiz Görsel & Profesyonel GIF Üretim Boru Hattı (Visual Pipeline v3 — Verified)
+# 🎬 Egzersiz Görsel & Profesyonel GIF Üretim Boru Hattı (Visual Pipeline v4 — Video-Pose Plate & Multi-Contact Grounding)
 
-Bu beceri; fitness ve kardiyo egzersizleri için **karakter kimliği ve gövde boyutu tek piksel dahi değişmeyen, `Image.blend` hayaletlenmesi içermeyen, uzuvları kadraj sınırlarında kesilmeyen, sabit zemin referans çizgisi üzerinde gerçek diz yaylanması ve dikey sıçrama fiziğine sahip** tıbbi fitness animasyonları (WebP / Looping GIF / MP4) üreten standart mühendislik protokolüdür.
+Bu beceri; fitness ve kardiyo egzersizleri için **videodaki gerçek sporcu karelerini birebir iskelet şablonu (`1024x1024 Pose Plate`) olarak kullanan, karakter kimliği ve gövde boyutu değişmeyen, `Image.blend` hayaletlenmesi içermeyen, ön taban + arka diz + parmak ucu çoklu zemin temas gölgesine sahip** tıbbi fitness animasyonları (WebP / Looping GIF / MP4) üreten standart mühendislik protokolüdür.
 
 ---
 
@@ -54,6 +54,29 @@ Aşağıdaki 8 hata **bizzat denenmiş, görsel kanıtlarıyla çürütülmüş 
 8. **⛔ KULLANICI ONAYSIZ CANLIYA ALMA YASAĞI:**
    - Tüm medya ve kodlar yerel diskte hazırlanır; açık talimat olmadan `git push` çalıştırılamaz.
 
+9. **⛔ ÖN-ARKA DERİNLİKLİ / ADIMLI HAREKETLERDE 0° TAM CEPHE AÇISI YASAĞI (ZORUNLU 3/4 ÇAPRAZ AÇI):**
+   - Öne veya geriye adım alma, lunge, dizden kalkış (`kneeling-to-half-kneeling`), dizden alçak çömelmeye geçiş (`surrender squat`), kalça menteşesi ve çekiş içeren **hiçbir hareket `0° tam cephe (frontal)` açıdan çizilmez**.
+   - *Neden:* Tam karşıdan bakıldığında öne basan bacak ile yerdeki/arkadaki diz 2 boyutlu düzlemde üst üste biner; izleyen kişi adım ve diz açısını seçemez.
+   - *Kural:* Bu sınıftaki tüm hareketler **zorunlu olarak `master_3q_dumbbell.png` (45° çapraz sağ-ön 3/4 açı)** ile üretilir; `0° tam cephe` yalnızca sağa-sola yanal sıçrama/adımlama (`Jumping Jack`, `Lateral Shuffle` vb.) hareketlerinde kullanılır.
+
+10. **⛔ AŞIRI HIZLI GEÇİŞ YASAĞI & ÖĞRETİCİ YAVAŞ TEMPO STANDARDI (`400–750 ms`):**
+    - 3–6 anahtar pozdan oluşan adım adım egzersiz animasyonlarında `150–250 ms` gibi hızlı süreler kullanmak KESİNLİKLE YASAKTIR (hareket 1 saniyede flaş gibi geçer ve bakan kişi ne yapıldığını anlayamaz).
+    - *Kural (Sıçramalı 20 karelik kardiyo hariç tüm kuvvet/fonksiyonel hareketler):*
+      - **Ana duraklar** (başlangıç kurulumu, sağ/sol dönüş zirvesi, çömelme durağı, başüstü tepe kilit): **`580 – 750 ms`** net bekleme,
+      - **Ara geçiş kareleri** (öne adım alma, yarı itiş, dize geri iniş): **`400 – 500 ms`** kontrollü geçiş uygulanır.
+
+11. **⛔ KAFA VE BEL ÖLÇEĞİ EŞİTLEMEDEN ÇOK FAZLI DERLEME YASAĞI (`auto_torso_lock` Kilidi):**
+    - Diz üstünden ayağa veya başüstü prese geçilen hareketlerde yapay zeka uzun pozu tuvale sığdırmak için karakteri küçültebilir. Derleyicide `anchor_pose` ve `auto_torso_lock: true` (veya `pose_scales`) ile tüm karelerin gövde genişliği tek ölçeğe kilitlenir.
+
+12. **⛔ VİDEO VARKEN METİNLE EZBERE POZ UYDURMA YASAĞI (ZORUNLU `1024x1024` VİDEO İSKELET ŞABLONU):**
+    - Kullanıcı bir video paylaştığında yapay zekaya yalnızca metinle *"tek diz yerde plaka pres çiz"* demek KESİNLİKLE YASAKTIR (model lunge çizer, oturuş rotasyonunu ve bacak sırasını bozar).
+    - *Kural:* Önce `extract_pose_plates.py` ile videonun ilgili bölümünden `4 fps` tarama yapılır, hareketin tüm kritik durakları ve ara geçişleri (**en az 6–8 gerçek durak karesi**) `1024x1024` temiz referans plakalara (`plate_XX.jpg`) kesilir. Her `image-generator` çağrısına **1) `plate_XX.jpg` (birebir iskelet/eklem/zemin duruş şablonu)** ve **2) `master_3q_dumbbell.png` (karakter ve anatomik turuncu kas stili)** birlikte verilir.
+
+13. **⛔ HAVADA ASILI DİZ / EKSİK ARA GEÇİŞ VE YAN YANA VİDEO SAĞLAMASIZ TESLİM YASAĞI:**
+    - Yerde olması gereken arka dizin veya ayak parmak ucunun zemin çizgisinden kopuk (`gap > 28px`) havada durması KESİNLİKLE YASAKTIR (`half-kneeling ≠ split squat hover`).
+    - Yerdeki dizin yukarı çekilip çömelmeye veya adıma bağlandığı ara geçiş karesi atlanamaz.
+    - `compile_studio_exercise.py` içinde `video_plates`, `require_dual_ground_poses` ve `--strict-qa` zorunlu çalıştırılır; oluşan `verify_sheet.jpg` üzerinde her çizim karesi videodaki gerçek kareyle **yan yana** `read_file` ile doğrulanmadan kullanıcıya sunulamaz.
+
 ---
 
 ## 📐 20 KARELİK GERÇEK SIÇRAMA VE BİYOMEKANİK AKIŞ ŞABLONU
@@ -71,18 +94,29 @@ Jumping Jack ve benzeri pliometrik/kardiyo sıçrama egzersizlerinde uygulanan 6
 
 ---
 
-## 🛠️ UÇTAN UCA UYGULAMA ADIMLARI
+## 🛠️ UÇTAN UCA UYGULAMA ADIMLARI (V4 — VİDEO ŞABLONLU & ÇOKLU ZEMİN KİLİTLİ)
 
-### Adım 1: `image-generator` ile Anahtar Pozların Üretimi (Tek Paralel Dalga)
-- **Hazır Kalıp Referanslar (Sıfırdan Karakter Üretme — Doğrudan Kullan):**
-  - Pliometrik / kardiyo sıçrama hareketleri (Jumping Jack vb.): `STRICT 0-DEGREE DIRECT FRONTAL VIEW` -> `/Users/mrkantarci/Desktop/AI PROJELERI/FITNESS/.agents/skills/exercise-visual-pipeline/resources/master_frontal_neutral.png`
-  - Kalça menteşesi (hinge), çekiş (row) ve çok fazlı dambıl/kettlebell hareketleri (Row, RDL, High Pull, Cuban Rotasyon vb.): **OpenGym standart 3/4 sağ-ön anatomik açı** -> `/Users/mrkantarci/Desktop/AI PROJELERI/FITNESS/.agents/skills/exercise-visual-pipeline/resources/master_3q_dumbbell.png`
-- **Ortak Stil Kuralları:**
-  - `Soft greyscale pencil-shaded musculature striations (do NOT use thick black cartoon outlines)`.
-  - `Bright coral orange (#ea580c) highlights ONLY on active target muscles`.
-  - Saf `#FFFFFF` beyaz zemin, sıfır yazı/kutu/poster şeması.
-- **Tek Seferde Paralel Üretim (3–4 Dakika Hedefi):**
-  - Çok fazlı hareketlerde anahtar duruşlar tek tek sırayla beklenmez; tüm fazların anahtar pozları **tek bir paralel dalgada (single-wave batch)** aynı anda `image-generator` alt ajanlarına gönderilir.
+### Adım 0: Videodan Gerçek Durak Plakalarını Çıkarma (`extract_pose_plates.py`)
+Video kaynaklı her harekette metinle poz tarif etmeden önce gerçek durak kareleri kesilir:
+```bash
+# 1) Hareket aralığını 4 fps tarayıp tüm ara geçişleri (diz çekişi, adım, bacak değişimi var/yok) gör:
+python3 .agents/skills/exercise-visual-pipeline/scripts/extract_pose_plates.py \
+  --video /tmp/reel.mp4 --scan-start 0.0 --scan-end 6.0 --fps 4 \
+  --crop-box "0.08,0.14,0.92,0.88" --out-dir /path/to/scratch/scan_h1
+
+# 2) Seçilen 6-8 tam durak saniyesini 1024x1024 kare iskelet plakalarına (pose plates) dönüştür:
+python3 .agents/skills/exercise-visual-pipeline/scripts/extract_pose_plates.py \
+  --video /tmp/reel.mp4 \
+  --timestamps "P1_tall_kneel=0.40,P2_knee_lift=0.95,P3_half_kneel_rack=1.45,P4_mid_press=1.95,P5_lockout=2.45" \
+  --crop-box "0.08,0.14,0.92,0.88" --out-dir /path/to/scratch/plates_h1
+```
+
+### Adım 1: `image-generator` ile Çift Referanslı (`Video Plate + Master Style`) Birebir Üretim
+- Her poz için `image-generator` çağrısına **iki görsel birden** referans verilir:
+  1. `plate_XX_<pose>.jpg`: **Birebir İskelet, Kamera Açısı, Bacak Sırası ve Zemin Temas Şablonu** (hangi diz yerde, gövde hangi yöne dönük, ekipman nerede %100 buradan kopyalanır).
+  2. `master_3q_dumbbell.png` (veya `master_frontal_neutral.png`): **Karakter Kimliği ve Tıbbi Kas İllüstrasyon Stili** (saf `#FFFFFF` beyaz zemin, gri kas lifleri, yalnızca aktif kaslarda `#ea580c` mercan turuncu vurgu, siyah şort ve ayakkabı).
+- **Zemin Teması Zorunlu Prompt İfadesi:** Yerde diz olan her karede *"The rear knee, lower shin, and rear toes rest FIRMLY FLAT ON THE SAME HORIZONTAL FLOOR LEVEL as the front shoe sole (true half-kneeling floor contact, NOT a floating lunge)"* açıkça yazılır.
+- Tüm anahtar pozlar **tek paralel dalgada** aynı anda üretilir.
 
 ### Adım 1B: Eklem Dönüşlerinde "Önce 3B Kılavuz, Sonra Tek Tur Dikiş Silme" (Guide-First Articulation)
 - Omuz/dirsek eksenli rotasyonlarda (örn. Cuban dış rotasyon) metinle *"kolları 45° döndür"* dendiğinde model dirsekleri yana açıp hatalı T-pose üretir; **metinle deneme-yanılma YASAKTIR**.
@@ -94,19 +128,21 @@ Jumping Jack ve benzeri pliometrik/kardiyo sıçrama egzersizlerinde uygulanan 6
 - **Ters Ping-Pong Yasağı:** Birleşik hareketlerde (örn. Eğilerek Row + High Pull + Cuban) çıkış karelerini geriye sarmak inişte **sahte ikinci çekiş (reverse row)** hatası yaratır. İniş fazı için dik duruştan düz kollarla kalça menteşesine inen ayrı geçiş karesi kullanılır.
 - **Sabit Ölçek Kilidi (`fixed_scale`):** Öne eğilme (hinge) pozlarında bacak açıklığı (`foot_span`) üzerinden dinamik `extra_scale` hesaplamak boy titremesine yol açar. Tüm pozlarda `fixed_scale = 0.8000` (veya kardiyoda `0.7617`) sabit tutulur; yalnız `foot_xc -> 512.0` ve `y_max -> floor_y` hizalanır.
 
-### Adım 3: Hazır Derleyici Araç ile Tek Komutta Montaj (Sıfırdan Kod Yazma!)
-- Yeni konuşmalarda derleme kodu baştan yazılmaz; doğrudan hazır CLI derleyicisi çalıştırılır:
+### Adım 3: Çoklu Zemin & Gövde Kilitli Derleyici (`compile_studio_exercise.py` v4.0)
+- Derleme `spec.json` içinde `anchor_pose`, `auto_torso_lock: true`, `video_plates` ve `require_dual_ground_poses` alanlarıyla çalıştırılır:
   ```bash
   python3 /Users/mrkantarci/Desktop/AI\ PROJELERI/FITNESS/.agents/skills/exercise-visual-pipeline/scripts/compile_studio_exercise.py \
-    --id <hareket_id> --spec <spec.json> --artifact-gif <preview.gif> --verify-sheet <verify_sheet.jpg>
+    --id <hareket_id> --spec <spec.json> --artifact-gif <preview.gif> --verify-sheet <verify_sheet.jpg> --strict-qa
   ```
-  (Onay sonrası `--write-repo` bayrağı eklenerek `GIF + WebP + MP4 + Kapak` tek komutta yerel klasörlere yazılır.)
+  - `--strict-qa` bayrağı, yerde olması gereken arka diz veya ayağın zeminden `28px`'ten fazla havada kaldığı (`FLOATING_LIMB`) bozuk kareleri otomatik reddeder.
+  - Onay sonrası `--write-repo` bayrağı eklenerek `GIF + WebP + MP4 + Kapak` tek komutta yerel klasörlere yazılır.
 
-### Adım 4: Görsel Doğrulama Şeridi (`verify_final_20_sheet.jpg`) Denetimi
-- Üretilen 20 karenin tamamı 5x4 tablo olarak kaydedilir ve kullanıcıya sunulmadan önce `read_file` ile bizzat incelenerek:
-  - Çift kol / hayaletlenme veya eklem kesik izi olmadığı,
-  - Vücut ve ayak ölçeğinin 20 kare boyunca değişmediği,
-  - İniş fazında sahte ters hareket oluşmadığı teyit edilir.
+### Adım 4: Video Yan-Yana Görsel Kalite Kapısı (`verify_sheet.jpg`) Denetimi
+- `video_plates` verildiğinde derleyici her hücrede **sola videodaki gerçek kareyi, sağa üretilen çizim karesini** ve üstüne `gap=Xpx` zemin temas ölçümünü basar.
+- Kullanıcıya sunulmadan önce `verify_sheet.jpg` mutlaka `read_file` ile bizzat incelenerek:
+  - Videodaki bacak sırası (diz değiştiriyor mu yoksa aynı diz mi), gövde oturuş rotasyonu ve yerdeki diz/ayak temasının birebir örtüştüğü,
+  - Yerdeki dizin yukarı çekiliş / adım alış ara geçiş karesinin eksiksiz bulunduğu,
+  - Gövde ölçeğinin tüm karelerde sabit kaldığı doğrulanır.
 
 ---
 

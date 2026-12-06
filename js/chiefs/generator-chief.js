@@ -758,7 +758,9 @@
             'db_cross_toe_touch': { id: 'db_cross_toe_touch', name: "Cross Toe Touch (Tek El Dambıl Çapraz Ayak Ucu Uzanış)", clip: 'assets/opengym/clips/db_cross_toe_touch.mp4', still: 'assets/opengym/stills/db_cross_toe_touch.webp' },
             'db_toe_touch_crunch': { id: 'db_toe_touch_crunch', name: "Dumbbell Toe Touch Crunch (Dambıllar Havada Sabit Bacak İndirme)", clip: 'assets/opengym/clips/db_toe_touch_crunch.mp4', still: 'assets/opengym/stills/db_toe_touch_crunch.webp' },
             'db_plank_pass_through': { id: '5497', name: "Dumbbell Plank Pass-Through (Plank Altından Dambıl Geçişi)", clip: 'assets/opengym/clips/5497.mp4', still: 'assets/opengym/stills/5497.webp' },
-            'db_jackknife_toe_reach': { id: 'db_jackknife_toe_reach', name: "Dumbbell Jackknife Toe Reach (Dambıl Jackknife / Dinamik Ayak Ucu Crunch)", clip: 'assets/opengym/clips/db_jackknife_toe_reach.mp4', still: 'assets/opengym/stills/db_jackknife_toe_reach.webp' }
+            'db_jackknife_toe_reach': { id: 'db_jackknife_toe_reach', name: "Dumbbell Jackknife Toe Reach (Dambıl Jackknife / Dinamik Ayak Ucu Crunch)", clip: 'assets/opengym/clips/db_jackknife_toe_reach.mp4', still: 'assets/opengym/stills/db_jackknife_toe_reach.webp' },
+            'half_kneeling_plate_press': { id: 'half_kneeling_plate_press', name: "Dizden Adımlı Plaka Pres", clip: 'assets/opengym/clips/half_kneeling_plate_press.mp4?v=8', still: 'assets/opengym/stills/half_kneeling_plate_press.webp?v=8' },
+            'kneeling_plate_twist': { id: 'kneeling_plate_twist', name: "Dizden Çömelmeli Plaka Dönüş", clip: 'assets/opengym/clips/kneeling_plate_twist.mp4?v=8', still: 'assets/opengym/stills/kneeling_plate_twist.webp?v=8' }
         };
 
 
@@ -10217,7 +10219,9 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'db_reverse_lunge_overhead_arc': { form: 'assets/exercises/db_reverse_lunge_overhead_arc.gif', anatomi: null },
                 'db_hang_clean_to_squat': { form: 'assets/exercises/db_hang_clean_to_squat.gif', anatomi: null },
                 'db_reverse_lunge_bicep_curl': { form: 'assets/exercises/db_reverse_lunge_bicep_curl.gif', anatomi: null },
-                'db_split_clean_push_press': { form: 'assets/exercises/db_split_clean_push_press.gif', anatomi: null }
+                'db_split_clean_push_press': { form: 'assets/exercises/db_split_clean_push_press.gif', anatomi: null },
+                'half_kneeling_plate_press': { form: 'assets/exercises/half_kneeling_plate_press.gif?v=8', anatomi: null },
+                'kneeling_plate_twist': { form: 'assets/exercises/kneeling_plate_twist.gif?v=8', anatomi: null }
             };
         window.guideLibrary = guideLibrary;
         window.exerciseGuideMap = exerciseGuideMap;

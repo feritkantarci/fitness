@@ -51,7 +51,7 @@
 * **Hata Hafızası (`Bug-Memory`):** Kullanıcının yakaladığı her gerçek hata ilgili şefin `SKILL.md` dosyasına kural ve `scripts/tab-watchdog.js` içine kalıcı sınav maddesi olarak eklenir.
 
 ## 8. Görsel Üretim Aracı Seçim Protokolü
-* **Hareketli Egzersiz Görseli İstisnası:** Uygulamadaki egzersiz GIF/animasyonları için Canva (statik poster/4 kutulu şema) önerilmez ve sorulmaz; doğrudan `exercise-visual-pipeline` ile beyaz stüdyo zeminli, turuncu aktif kas vurgulu hareketli görsel üretilir.
+* **Hareketli Egzersiz Görseli İstisnası (`exercise-visual-pipeline` v4):** Uygulamadaki egzersiz GIF/animasyonları için Canva veya 16:9 yan yana şerit kullanılmaz ve metinle ezbere poz uydurulmaz. Video kaynaklı hareketlerde önce `extract_pose_plates.py` ile videodan 6–8 gerçek durak karesi (`1024x1024`) kesilip `master_3q_dumbbell.png` ile birlikte birebir iskelet şablonu olarak verilir; `compile_studio_exercise.py --strict-qa` ile çoklu zemin gölgesi (ön taban + arka diz/parmak ucu `gap <= 28px`), gövde ölçek kilidi ve video yan-yana doğrulama şeridi kontrol edilmeden kullanıcıya sunulmaz.
 * **Statik Tasarım Talepleri:** Afiş/kapak/şablon istendiğinde araç belirtilmemişse emoji kullanmadan şu 2 seçenek sorulur: **1. Canva MCP** (şablon, afiş, düzenlenebilir tasarım), **2. AI Görsel Üretici (`image-generator`)** (illüstrasyon).
 
 ## 9. Görsel Kontrast (WCAG Okunabilirlik)

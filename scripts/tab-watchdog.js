@@ -515,8 +515,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
     {
       id: 'T6',
       owner: 'library-guard',
-      title: '3-Mod DB Denetimi (3 Cardio/7 Time/160 Rep), Emekli Katalog Koruması & Miras Hollow Body',
-      expected: 'cardio=3, time=7, reps=160, func=81, retired(bw_butt_kicks)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
+      title: '3-Mod DB Denetimi (3 Cardio/7 Time/162 Rep), Emekli Katalog Koruması & Miras Hollow Body',
+      expected: 'cardio=3, time=7, reps=162, func=83, retired(bw_butt_kicks)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
       run: () => {
         ctx.__seedState();
         const counts = vm.runInContext(`(() => {
@@ -549,7 +549,11 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const latShuffle = vm.runInContext(`(() => {
           const ex = EXERCISES_DB.find(e => e.id === 'bw_lateral_shuffle');
           const funcItems = EXERCISES_DB.filter(e => typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(e));
-          const hasAllNew8 = ['db_dead_bug','db_alternating_twist_situp','db_bear_plank_pull_walkout','db_single_arm_straight_leg_toe_touch','db_cross_toe_touch','db_toe_touch_crunch','db_plank_pass_through','db_jackknife_toe_reach'].every(id => funcItems.some(e => e.id === id));
+          const hasAllNew8 = ['db_dead_bug','db_alternating_twist_situp','db_bear_plank_pull_walkout','db_single_arm_straight_leg_toe_touch','db_cross_toe_touch','db_toe_touch_crunch','db_plank_pass_through','db_jackknife_toe_reach','half_kneeling_plate_press','kneeling_plate_twist'].every(id => funcItems.some(e => e.id === id));
+          const plateStepOk = ['half_kneeling_plate_press','kneeling_plate_twist'].every(id => {
+            const item = EXERCISES_DB.find(e => e.id === id);
+            return Boolean(item && item.isComplex === true && Array.isArray(item.primaryMuscles) && item.primaryMuscles.includes('quads') && item.primaryMuscles.includes('glutes'));
+          }) && hasAllNew8;
           const absentFromDb = !EXERCISES_DB.some(e => e.id === 'bw_butt_kicks');
           const prevMeta = window.CELIK_MASTER_CATALOG_META ? Object.assign({}, window.CELIK_MASTER_CATALOG_META) : null;
           const stalePayload = {
@@ -597,21 +601,21 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             availWithBand: ex ? isExerciseEquipmentAvailable(ex, ['bodyweight', 'mini_band']) : false,
             funcCount: funcItems.length,
             funcNoCond: !funcItems.some(e => /^cond_/.test(e.id)),
-            hasAllNew8,
+            hasAllNew8: plateStepOk,
             retiredPurged,
             libModeCounts
           };
         })()`, ctx);
-        const ok = counts.cardio_min === 3 && counts.time_sec === 7 && counts.reps === 160
+        const ok = counts.cardio_min === 3 && counts.time_sec === 7 && counts.reps === 162
           && latShuffle.retiredPurged === true
           && latShuffle.equip === 'mini_band'
           && latShuffle.reqs.includes('mini_band')
           && latShuffle.availWithoutBand === false
           && latShuffle.availWithBand === true
-          && latShuffle.funcCount === 81
+          && latShuffle.funcCount === 83
           && latShuffle.funcNoCond === true
           && latShuffle.hasAllNew8 === true
-          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 86 && latShuffle.libModeCounts.functional === 81 && latShuffle.libModeCounts.cardio === 3
+          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 86 && latShuffle.libModeCounts.functional === 83 && latShuffle.libModeCounts.cardio === 3
           && hMode === 'time_sec'
           && Boolean(h1 && h1.category === 'normal_fatigue' && String(h1.setChainText).includes('sn') && !String(h1.adviceText).includes('kiloya'))
           && Boolean(h2 && h2.category === 'early_drop' && String(h2.badgeText).includes('Süre Düşüşü'));

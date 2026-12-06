@@ -43,7 +43,7 @@ Bu beceri; kullanıcı bir video bağlantısı (**YouTube Shorts, YouTube videos
 İçerisinde 3 uzman beceriyi ve yerleşik otomasyon betiklerini tam uyumla çalıştırır:
 1. **`@skill:instagram-video-analyzer`**: Videoyu indirir, 10 fps karelere böler, hareket zaman aralıklarını çıkarır.
 2. **`@skill:fitness-coach`**: Egzersiz formunu, primer/sekonder kasları, güvenlik sınırlarını ve 5 aşamalı biyomekanik durak haritasını çıkarır.
-3. **`@skill:exercise-visual-pipeline`**: Yapay zeka halüsinasyonlarını önleyen görsel kurallarla 16:9 stüdyo şeritleri üretir.
+3. **`@skill:exercise-visual-pipeline`**: Videodaki gerçek durak karelerini `1024x1024` birebir iskelet şablonu (`extract_pose_plates.py`) olarak keser, her pozu bağımsız `1:1` karede `master_3q_dumbbell.png` stiliyle üretir ve çoklu zemin + gövde kilidiyle (`compile_studio_exercise.py --strict-qa`) GIF/WebP/MP4 derler (**16:9 yan yana panoramik şerit üretimi KESİNLİKLE YASAKTIR**).
 
 ---
 
@@ -126,37 +126,18 @@ node .agents/skills/fitvid_generate/scripts/check_similarity.cjs "<spec.json | '
 
 ---
 
-### 3. Aşama: Stüdyo Standartlarında Görsel Üretimi (Yalnızca Özgün Hareketler)
-`exercise-visual-pipeline` kuralları uyarınca prompt hazırlanır ve `image-generator` alt ajanına aktarılır.
+### 3. Aşama: Video İskelet Şablonlu `1:1` Stüdyo Görsel Üretimi (Panoramik 16:9 Şerit YASAK!)
+`exercise-visual-pipeline` v4 protokolü uyarınca **asla 16:9 yan yana çoklu figür çizdirilmez ve metinle ezbere poz uydurulmaz**:
 
-> [!IMPORTANT]
-> **🛑 KATI MASTER REFERANS ATLET KURALI (MASTER ATHLETE ANCHOR)**
-> Tüm görsel üretimlerinde rastgele model çizimi YASAKTIR. Doğrudan şu master referans görseli esas alınır:
-> - **Referans Dosya:** `.agents/skills/fitvid_generate/assets/master_athlete_neutral.png` (veya `assets/opengym/master_athlete_neutral.png`)
-> - **Kural:** Üretilen her figür bu referanstaki atletik erkeğin yüz hatlarını, saç kesimini, kafa/boyun proporsiyonunu ve kas hatlarını birebir taşımak zorundadır.
->
-> **5 Katı Stüdyo Kuralı:**
-> 1. **Boyut:** `AspectRatio: "16:9"` (Geniş panoramik stüdyo şeridi).
-> 2. **Master Model:** Referans dosyadaki (`master_athlete_neutral.png`) aynı atletik erkek model; koyu gri kolsuz atlet ve siyah şort.
-> 3. **Negatif Boşluk:** Figürler arasında en az 60-80 piksel net boşluk (asla birbiriyle temas etmeyen 5 figür).
-> 4. **Zemin & Arka Plan:** Koyu antrasit/arduvaz stüdyo fonu (`#111827`), yumuşak zemin temas gölgeleri, göz hizasında kilitli tripod kamera.
-> 5. **Uzuv & El Tutarlılığı (Anti-Hallucination):** Tek dambıl kullanılıyorsa 5 karede de AYNI elde tutulmalı (kol değişimi YASAK). İki el tutuşunda dambıl kupa tutuşu 5 karede de sabit kalmalıdır.
-
-**Örnek Prompt Şablonu:**
-```text
-A wide panoramic 16:9 fitness studio sequence photograph showing 5 clearly separated, non-overlapping biomechanical progression stages of [EXERCISE_NAME], arranged horizontally from left to right:
-CRITICAL MASTER ATHLETE REFERENCE: ALL 5 figures depict the EXACT SAME athletic muscular man from the master reference image (master_athlete_neutral.png), with identical facial features, short dark hair, and muscular proportions.
-CRITICAL SPACING RULE: Ensure generous empty negative space (at least 60-80 pixels of empty dark studio background) between each adjacent figure. ABSOLUTELY NO OVERLAPPING or touching limbs between the figures.
-CRITICAL LIMB CONSISTENCY: The athlete holds the dumbbell in the EXACT SAME ARM across ALL 5 stages. ZERO arm switching.
-- Stage 1 (left): Setup: ...
-- Stage 2 (second): Transition: ...
-- Stage 3 (middle): Peak Apex: ...
-- Stage 4 (fourth): Controlled Eccentric: ...
-- Stage 5 (right): Reset: ...
-ALL 5 figures wear identical dark grey sleeveless compression tank top, black training shorts, and black sneakers with white soles.
-Camera is LOCKED on a static wide tripod at eye-level from a uniform 45-degree angle.
-Seamless dark slate studio floor and background (#111827) with subtle soft floor contact shadows. Clean, high contrast commercial fitness photography.
-```
+1. **Gerçek Durak Plakalarını Kes (`extract_pose_plates.py`):**
+   - Videonun ilgili hareket aralığı `4 fps` taranır; bacak değişimi olup olmadığı, oturuş rotasyonu ve dizin yerden kalkış ara karesi tespit edilir.
+   - En az **6–8 gerçek durak karesi** `1024x1024` poz plakalarına (`plate_XX.jpg`) çıkarılır.
+2. **Çift Referanslı Paralel `1:1` Üretim (`image-generator`):**
+   - Her durak ayrı bir `1024x1024` (`1:1`) çağrı olarak paralel gönderilir.
+   - Her çağrıya hem **`plate_XX.jpg` (birebir iskelet/eklem/zemin şablonu)** hem **`.agents/skills/exercise-visual-pipeline/resources/master_3q_dumbbell.png` (saf beyaz zemin, gri kas çizgileri, `#ea580c` aktif kas stili)** referans verilir.
+3. **Çoklu Zemin & Gövde Kilitli Derleme (`compile_studio_exercise.py --strict-qa`):**
+   - Ön ayak, arka diz ve parmak ucu aynı zemin çizgisine ayrı temas gölgeleriyle oturtulur (`max_contact_gap_px <= 28px`).
+   - `verify_sheet.jpg` içinde gerçek video kareleri ile üretilen çizimler yan yana `read_file` ile doğrulanmadan kullanıcıya sunulmaz.
 
 ---
 

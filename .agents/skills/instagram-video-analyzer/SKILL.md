@@ -28,6 +28,9 @@ Bu betik:
 4. Kanca ve kurgu için kritik kareleri (`frame_hook_start.jpg`, `frame_hook_peak.jpg`, `frame_hook_decision.jpg`, `frame_middle.jpg`, `frame_cta_end.jpg`) çıkarır.
 5. Dosya yollarını içeren JSON çıktısı döndürür.
 
+> **KRİTİK HATA HAFIZASI (Egzersiz Videosu Doğrulama Kuralı):**
+> Videonun üstündeki kısa yazılı başlıklara (örn. *"Half-Kneeling Plate Press"*, *"Kneeling Plate Twist"*) güvenerek hareketi sabit duruş sanma! Kütüphaneye egzersiz eklenirken her hareket bölümü mutlaka `2.5–4 fps` yoğunlukta kare şeridiyle incelenir; dizden öne adım atma, çömelmeye kalkma (`surrender squat`) veya bacak değiştirme gibi tam vücut geçişleri eksiksiz yakalanır.
+
 ### Adım 2: İçerik ve Uygunluk Odaklı İnceleme (Content & Fit First)
 Kullanıcının zamanını korumak için içerik daima "Ne Anlatıyor?" ve "Bana Uygun mu?" ekseninde analiz edilir:
 

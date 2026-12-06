@@ -9554,5 +9554,127 @@
       "HAMSTRINGS"
     ],
     "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "İki dizin üzerinde başla; bir ayağını 90 derece öne adım atarak yarım diz üstüne geçerken plakayı başının üzerine it, tekrar iki diz üstüne dönüp diğer bacakla tekrarla.",
+    "diagram": "assets/exercises/half_kneeling_plate_press.gif?v=8",
+    "equipment": "barbell",
+    "id": "half_kneeling_plate_press",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Omuz, Ön Bacak, Kalça",
+    "name": "Dizden Adımlı Plaka Pres",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "İki dizin üzerinde omuz genişliğinde dik dur, karnını ve kalçanı sık. Ağırlık plakasını alt göğüs/karın önünde iki elle kavra.",
+        "phase": "1. İki Diz Üstü Başlangıç"
+      },
+      {
+        "badge": "action",
+        "desc": "Sağ ayağını 90 derece öne sağlam basıp yarım diz üstüne geçerken plakayı aynı anda yüz önünden başının üzerine doğru dikey it.",
+        "phase": "2. Öne Adım & Başüstü Pres"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepe kilitten sonra plakayı göğüs önüne indirirken öndeki ayağını geriye çekip iki diz üstüne dön; sıradaki tekrarı sol ayakla öne adım atarak yap.",
+        "phase": "3. Dize Dönüş & Bacak Değişimi"
+      }
+    ],
+    "primaryMuscles": [
+      "shoulders",
+      "quads",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "core"
+    ],
+    "tags": [
+      "full_body",
+      "upper_push",
+      "shoulders",
+      "lunge",
+      "core",
+      "functional_fitness"
+    ],
+    "weightKey": "overhead",
+    "primarySubMuscles": "Ön Omuz, Yan Omuz, Dış Ön Bacak, Ana Kalça",
+    "secondarySubMuscles": "Triceps, Ön Karın, Derin İç Karın",
+    "biomechanicalProof": "İki diz üstünden her tekrarda öne adım atarak başüstü pres yapmak kalça fleksörlerini, tek bacak dengesini ve omuz itiş gücünü tek akışta birleştirir.",
+    "fitCategory": "shoulder_press",
+    "fitName": "half_kneeling_plate_press",
+    "fitNote": "Dizden Adımlı Plaka Pres",
+    "garminPrimaryMuscles": [
+      "SHOULDERS",
+      "QUADS",
+      "GLUTES"
+    ],
+    "garminSecondaryMuscles": [
+      "TRICEPS",
+      "ABS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "core",
+    "cue": "İki dizin üzerinde plakayı göğüs önünde tutup bir yana dön; merkeze gelince sırayla ayaklarını basıp alçak çömelmeye kalk, tekrar iki dize inip diğer yöne tekrarla.",
+    "diagram": "assets/exercises/kneeling_plate_twist.gif?v=8",
+    "equipment": "barbell",
+    "id": "kneeling_plate_twist",
+    "isComplex": true,
+    "mechanic": "compound",
+    "muscle": "Yan Karın, Ön Bacak, Kalça",
+    "name": "Dizden Çömelmeli Plaka Dönüş",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "İki dizin üzerinde dik dur, plakayı göğüs önünde tut. Kalçanı sabit tutarak üst gövdeni bir yana çevirip tekrar merkeze dön.",
+        "phase": "1. Diz Üstü Yana Dönüş"
+      },
+      {
+        "badge": "action",
+        "desc": "Plakayı göğüs önünde sabit tutarak önce bir ayağını, ardından diğer ayağını yere basıp kalçayı yükseltmeden alçak çömelme pozisyonuna kalk.",
+        "phase": "2. Alçak Çömelmeye Kalkış"
+      },
+      {
+        "badge": "finish",
+        "desc": "Gövde kontrolünü bozmadan sırayla dizlerini tekrar yere koyup başlangıca in; diğer yana dönüp sıradaki kalkışı zıt bacakla başlat.",
+        "phase": "3. Dize İniş & Ters Yön"
+      }
+    ],
+    "primaryMuscles": [
+      "core",
+      "quads",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "shoulders"
+    ],
+    "tags": [
+      "full_body",
+      "core",
+      "squat",
+      "conditioning",
+      "functional_fitness"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Yan Karın, Ön Karın, Dış Ön Bacak, Ana Kalça",
+    "secondarySubMuscles": "Derin İç Karın, Ön Omuz",
+    "biomechanicalProof": "Diz üstü gövde dönüşünü alçak çömelmeye kalkışla (surrender squat) birleştirmek yan karın direncini, kalça-diz kontrolünü ve bacak dayanıklılığını aynı anda çalıştırır.",
+    "fitCategory": "twist",
+    "fitName": "kneeling_plate_twist",
+    "fitNote": "Dizden Çömelmeli Plaka Dönüş",
+    "garminPrimaryMuscles": [
+      "OBLIQUES",
+      "ABS",
+      "QUADS"
+    ],
+    "garminSecondaryMuscles": [
+      "GLUTES",
+      "SHOULDERS"
+    ],
+    "garminMatchType": "exact_verified"
   }
 ];
