@@ -6,12 +6,12 @@ description: Çelik Kodu Kütüphane sekmesini (#libraryTab, js/chiefs/library-c
 # 📚 3. Oda — Kütüphane & Ana Havuz Şefi (`library-guard`)
 
 - **Fiziksel Oda Dosyası:** `js/chiefs/library-chief.js` (ve kanonik sınıflandırıcı çekirdek: `js/chiefs/shared-core.js`)
-- **Zorunlu Sınav Maddeleri:** `T6` (3 modlu birim sınıflandırması: `Hollow Body -> sn`, `Kapalı Alan Kürek -> dk`, `Farmers Walk -> sn`)
+- **Zorunlu Sınav Maddeleri:** `T6` (3 modlu birim sınıflandırması: `Hollow Body -> sn`, `Kapalı Alan Kürek -> dk`, `Farmers Walk -> sn`), `T29` (Dips ayrımı), `T36` (Kapsamlı dışlama önbelleği), `T80` (6'lı sayfalı geniş kart normal görünümü, yalnızca yöneticiye açık 10 ana kas/alet/kart grubu düzenleme görünümü ve Kütüphane/Üretici/Analiz/Bulut senkronizasyonu)
 
 ## Görev Kapsamı (`#libraryTab`)
 1. `EXERCISES_DB` ve `ACADEMIC_EXERCISE_SPEC` içindeki tüm egzersizlerin Tek Doğruluk Kaynağı (SSOT) bütünlüğünü korur.
-2. Hazır program kataloğunu, hareket rehberlerini, görsel/video eşleşmelerini ve kişisel havuz gizleme/geri açma (`toggleExcludeExercise` / `setUserExcludedExerciseIds`) filtresini yönetir.
-3. Eski kayıtlarda eksik olan bayrakları (`isTimeBased`, `isBodyweight`, `category`, `metricUnit`) kanonik çözümleyici (`resolveCanonicalDbExercise`) ile tamamlar.
+2. Hazır program kataloğunu, hareket rehberlerini, görsel/video eşleşmelerini, sayfa başına 6 hareketlik geniş kart normal görünümünü (isim altında primer kas ve aletler, dokununca animasyon) ve kişisel havuz gizleme/geri açma (`toggleExcludeExercise` / `setUserExcludedExerciseIds`) filtresini yönetir.
+3. Yalnızca doğrulanmış yönetici hesabında (`isVerifiedAdminSession`) her hareket kartında görünen kalem ikonu (`openLibExerciseEditModal`) ile açılan tekil düzenleme penceresinden kart grubu (`Fitness` / `Fonksiyonel` / `Kardiyo`), gerekli aletler ve 10 ana kas grubu üzerinden primer/sekonder atamaları `app_system/master_catalog` (`exerciseOverridesJson`) üzerinden kalıcı olarak güncellenir; eski kayıtlarda eksik olan bayraklar (`isTimeBased`, `isBodyweight`, `category`, `metricUnit`) kanonik çözümleyici (`resolveCanonicalDbExercise`) ile tamamlanır.
 
 ## Kırmızı Çizgiler ve Kurallar
 - **Ana Havuz Dokunulmazlığı & Emeklilik İstisnası:** Kullanıcı bir hareketi kapattığında kaynak koddan silinmez; yalnızca kişisel yerel ayarında gizlenir. Yalnızca yönetici tarafından kalıcı olarak emekli edilen kimlikler (`RETIRED_CATALOG_EXERCISE_IDS`) yerel paketten, buluttan ve yerel önbellekten arındırılır; bayat önbellekten geri dirilemeyeceği `T6` ile doğrulanır.

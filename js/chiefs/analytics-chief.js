@@ -3218,9 +3218,6 @@
 
         function resolveExerciseBiomechanics(name = '', rawMuscle = '', category = '', exId = '') {
             const cleanExId = String(exId || '').trim();
-            if (cleanExId && ACADEMIC_SPECS_BY_ID[cleanExId]) {
-                return ACADEMIC_SPECS_BY_ID[cleanExId];
-            }
             const cleanName = normSearchText(name);
             const cleanBase = cleanName.split('(')[0].trim();
 
@@ -3238,6 +3235,45 @@
                     }))
                 : null);
 
+            if (dbEx && Number(dbEx.adminEditedAt) > 0) {
+                const libMode = (typeof getExerciseLibraryMode === 'function') ? getExerciseLibraryMode(dbEx) : 'fitness';
+                const normP = (typeof normalizeMainMuscleList === 'function')
+                    ? normalizeMainMuscleList(dbEx.primaryMuscles)
+                    : (Array.isArray(dbEx.primaryMuscles) ? dbEx.primaryMuscles : []);
+                if (libMode === 'cardio' && normP.length === 0) {
+                    return { primary: null, pFactor: 0.0, sec: {}, type: 'CONDITIONING', sfr: 'N/A', lengthened: false };
+                }
+                if (normP.length > 0) {
+                    const pSet = new Set(normP);
+                    const normS = ((typeof normalizeMainMuscleList === 'function')
+                        ? normalizeMainMuscleList(dbEx.secondaryMuscles)
+                        : (Array.isArray(dbEx.secondaryMuscles) ? dbEx.secondaryMuscles : []))
+                        .filter(m => !pSet.has(m));
+                    const primaryNames = Array.from(new Set(normP.map(m => ID_TO_ACADEMIC_NAME[m]).filter(Boolean)));
+                    const primName = primaryNames[0] || 'Göğüs';
+                    const extraPrimaries = primaryNames.slice(1);
+                    const secObj = {};
+                    normS.forEach(mId => {
+                        const mName = ID_TO_ACADEMIC_NAME[mId];
+                        if (mName && mName !== primName && !extraPrimaries.includes(mName)) {
+                            secObj[mName] = 0.35;
+                        }
+                    });
+                    return {
+                        primary: primName,
+                        extraPrimaries,
+                        pFactor: primaryNames.length > 1 ? 0.85 : 1.0,
+                        sec: secObj,
+                        type: dbEx.equipment === 'bodyweight' ? 'BODYWEIGHT_STRENGTH' : 'HEAVY_COMPOUND',
+                        sfr: 'HIGH',
+                        lengthened: true
+                    };
+                }
+            }
+
+            if (cleanExId && ACADEMIC_SPECS_BY_ID[cleanExId]) {
+                return ACADEMIC_SPECS_BY_ID[cleanExId];
+            }
             if (dbEx && ACADEMIC_SPECS_BY_ID[dbEx.id]) {
                 return ACADEMIC_SPECS_BY_ID[dbEx.id];
             }
@@ -3509,6 +3545,25 @@
                             earnedSets: Math.round(directAdd * 10) / 10
                         });
                     }
+                    if (Array.isArray(spec.extraPrimaries) && spec.extraPrimaries.length > 0 && spec.pFactor > 0) {
+                        spec.extraPrimaries.forEach(extraName => {
+                            const extraId = ACADEMIC_MUSCLE_TO_ID[extraName] || extraName;
+                            if (extraId && map[extraId] && extraId !== primId) {
+                                const extraAdd = cSets * spec.pFactor;
+                                map[extraId].doneDirectSets += extraAdd;
+                                map[extraId].doneExercises.add(ex.name);
+                                map[extraId].contributions.push({
+                                    date: dateStr,
+                                    sessionTitle: sessionTitle,
+                                    exercise: ex.name,
+                                    rawSets: cSets,
+                                    role: 'Ana Hedef',
+                                    factor: spec.pFactor,
+                                    earnedSets: Math.round(extraAdd * 10) / 10
+                                });
+                            }
+                        });
+                    }
 
                     // İkincil / Yardımcı Kas Grupları
                     if (spec.sec && typeof spec.sec === 'object') {
@@ -3575,6 +3630,24 @@
                                 sets: directPlan
                             });
                         }
+                    }
+                    if (Array.isArray(spec.extraPrimaries) && spec.extraPrimaries.length > 0 && spec.pFactor > 0) {
+                        spec.extraPrimaries.forEach(extraName => {
+                            const extraId = ACADEMIC_MUSCLE_TO_ID[extraName] || extraName;
+                            if (extraId && map[extraId] && extraId !== primId) {
+                                const extraPlan = pSets * spec.pFactor;
+                                map[extraId].scheduledTotalSets += extraPlan;
+                                if (isRemaining || sourceMode === 'schedule_full') {
+                                    map[extraId].planDirectSets += extraPlan;
+                                    map[extraId].plannedExercises.set(`${ex.name}_${dKey}`, {
+                                        name: ex.name,
+                                        dayIdx: dKey,
+                                        dayName: (typeof DAY_NAMES_TR !== 'undefined') ? DAY_NAMES_TR[dKey] : `Gün ${dKey}`,
+                                        sets: extraPlan
+                                    });
+                                }
+                            }
+                        });
                     }
 
                     if (spec.sec && typeof spec.sec === 'object') {
@@ -4422,7 +4495,45 @@
                     }))
                 : null;
             const exId = dbEx ? dbEx.id : exNameOrId;
-            const anat = (typeof EXERCISE_ANATOMY_MAP !== 'undefined') ? EXERCISE_ANATOMY_MAP[exId] : null;
+            const isAdminEdited = Boolean(dbEx && Number(dbEx.adminEditedAt) > 0);
+            const anat = isAdminEdited && typeof getExerciseAnatomy === 'function'
+                ? getExerciseAnatomy(dbEx)
+                : ((typeof EXERCISE_ANATOMY_MAP !== 'undefined') ? EXERCISE_ANATOMY_MAP[exId] : null);
+
+            if (isAdminEdited && dbEx) {
+                const normP = (typeof normalizeMainMuscleList === 'function')
+                    ? normalizeMainMuscleList(dbEx.primaryMuscles)
+                    : (Array.isArray(dbEx.primaryMuscles) ? dbEx.primaryMuscles : []);
+                const normS = (typeof normalizeMainMuscleList === 'function')
+                    ? normalizeMainMuscleList(dbEx.secondaryMuscles)
+                    : (Array.isArray(dbEx.secondaryMuscles) ? dbEx.secondaryMuscles : []);
+                const isPri = normP.includes(muscleId);
+                const isSec = !isPri && normS.includes(muscleId);
+                if (!isPri && !isSec) {
+                    return [];
+                }
+                if (anat && Array.isArray(anat.primarySubKeys)) {
+                    const pSet = new Set(anat.primarySubKeys);
+                    const sSet = new Set(Array.isArray(anat.secondarySubKeys) ? anat.secondarySubKeys : []);
+                    const primCols = [];
+                    const secCols = [];
+                    for (const col of def.columns) {
+                        const colKeys = col.subKeys || [];
+                        if (colKeys.some(sk => pSet.has(sk))) primCols.push(col.key);
+                        else if (colKeys.some(sk => sSet.has(sk))) secCols.push(col.key);
+                    }
+                    if (isPri && primCols.length > 0) {
+                        return [
+                            ...primCols.map(key => ({ key, weight: 1.0, tier: 'primary' })),
+                            ...secCols.map(key => ({ key, weight: 0.35, tier: 'secondary' }))
+                        ];
+                    }
+                    if (isSec && secCols.length > 0) {
+                        return secCols.map(key => ({ key, weight: 1.0, tier: 'secondary' }));
+                    }
+                }
+                return [{ key: def.columns[0].key, weight: 1.0, tier: isPri ? 'primary' : 'secondary' }];
+            }
 
             // Doğrulanmış SSOT alt kas haritası varsa anahtar kelime tahminine girmeden %100 kesin eşleştir
             if (anat && Array.isArray(anat.primarySubKeys)) {

@@ -3061,14 +3061,105 @@
             ]
         };
 
+        const LIB_MAIN_MUSCLE_GROUPS = Object.freeze([
+            { key: 'chest', label: 'Göğüs' },
+            { key: 'back', label: 'Sırt' },
+            { key: 'shoulders', label: 'Omuz' },
+            { key: 'biceps', label: 'Pazı' },
+            { key: 'triceps', label: 'Arka Kol' },
+            { key: 'quads', label: 'Ön Bacak' },
+            { key: 'hamstrings', label: 'Arka Bacak' },
+            { key: 'glutes', label: 'Kalça' },
+            { key: 'core', label: 'Karın' },
+            { key: 'calves', label: 'Baldır' }
+        ]);
+        const LIB_MAIN_MUSCLE_KEY_SET = new Set(LIB_MAIN_MUSCLE_GROUPS.map(m => m.key));
+        const LIB_MAIN_MUSCLE_LABELS = LIB_MAIN_MUSCLE_GROUPS.reduce((acc, m) => {
+            acc[m.key] = m.label;
+            return acc;
+        }, {});
+
+        function normalizeMainMuscleKey(key) {
+            const raw = String(key || '').trim().toLowerCase();
+            if (!raw) return null;
+            if (raw === 'lats' || raw === 'traps' || raw === 'lower_back') return 'back';
+            if (raw === 'forearms') return 'biceps';
+            if (raw === 'calves_grip') return 'calves';
+            return LIB_MAIN_MUSCLE_KEY_SET.has(raw) ? raw : null;
+        }
+
+        function normalizeMainMuscleList(arr) {
+            if (!Array.isArray(arr)) return [];
+            const out = [];
+            arr.forEach(item => {
+                const k = normalizeMainMuscleKey(item);
+                if (k && !out.includes(k)) out.push(k);
+            });
+            return out;
+        }
+
+        function formatMainMusclesText(arr) {
+            const keys = normalizeMainMuscleList(arr);
+            return keys.map(k => LIB_MAIN_MUSCLE_LABELS[k] || k).join(', ');
+        }
+
+        function getSubKeyMainMuscle(subKey) {
+            const sk = String(subKey || '').trim().toLowerCase();
+            if (!sk) return null;
+            if (sk.startsWith('chest')) return 'chest';
+            if (sk.startsWith('back') || sk === 'traps') return 'back';
+            if (sk.startsWith('shoulders')) return 'shoulders';
+            if (sk.startsWith('biceps') || sk === 'brachialis') return 'biceps';
+            if (sk.startsWith('triceps')) return 'triceps';
+            if (sk.startsWith('legs_quad')) return 'quads';
+            if (sk.startsWith('legs_ham')) return 'hamstrings';
+            if (sk.startsWith('legs_glutes')) return 'glutes';
+            if (sk.startsWith('core')) return 'core';
+            if (sk.startsWith('calves') || sk === 'legs_calves') return 'calves';
+            return null;
+        }
+
         function getExerciseAnatomy(ex) {
             if (!ex) return { primary: 'Kas Grubu', secondary: '', subKey: '' };
             const id = ex.id || ex.exId;
-            if (EXERCISE_ANATOMY_MAP[id]) {
-                return EXERCISE_ANATOMY_MAP[id];
+            const dbEx = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB) && id)
+                ? EXERCISES_DB.find(e => e && e.id === id)
+                : null;
+            const src = (ex && typeof ex === 'object' && ex.adminEditedAt > 0) ? ex : (dbEx || ex);
+            const baseAnat = id ? EXERCISE_ANATOMY_MAP[id] : null;
+
+            if (src && Number(src.adminEditedAt) > 0) {
+                const pMain = normalizeMainMuscleList(src.primaryMuscles);
+                const pSet = new Set(pMain);
+                const sMain = normalizeMainMuscleList(src.secondaryMuscles).filter(k => !pSet.has(k));
+                const sSet = new Set(sMain);
+                const allExistingSubKeys = [];
+                if (baseAnat) {
+                    (Array.isArray(baseAnat.primarySubKeys) ? baseAnat.primarySubKeys : []).forEach(sk => {
+                        if (sk && !allExistingSubKeys.includes(sk)) allExistingSubKeys.push(sk);
+                    });
+                    (Array.isArray(baseAnat.secondarySubKeys) ? baseAnat.secondarySubKeys : []).forEach(sk => {
+                        if (sk && !allExistingSubKeys.includes(sk)) allExistingSubKeys.push(sk);
+                    });
+                }
+                const keptPrimarySubKeys = allExistingSubKeys.filter(sk => pSet.has(getSubKeyMainMuscle(sk)));
+                const keptPriSet = new Set(keptPrimarySubKeys);
+                const keptSecondarySubKeys = allExistingSubKeys.filter(sk => !keptPriSet.has(sk) && sSet.has(getSubKeyMainMuscle(sk)));
+                return Object.assign({}, baseAnat || {}, {
+                    primary: formatMainMusclesText(pMain) || 'Kas Grubu',
+                    secondary: formatMainMusclesText(sMain),
+                    subKey: keptPrimarySubKeys[0] || pMain[0] || 'general',
+                    primarySubKeys: keptPrimarySubKeys,
+                    secondarySubKeys: keptSecondarySubKeys,
+                    allSubKeys: keptPrimarySubKeys.slice()
+                });
             }
-            const pNames = (ex.primaryMuscles || []).map(m => (typeof STUDIO_REGION_MAP !== 'undefined' && STUDIO_REGION_MAP[m]?.name) || m).join(', ');
-            const sNames = (ex.secondaryMuscles || []).map(m => (typeof STUDIO_REGION_MAP !== 'undefined' && STUDIO_REGION_MAP[m]?.name) || m).join(', ');
+
+            if (baseAnat) {
+                return baseAnat;
+            }
+            const pNames = (ex.primaryMuscles || []).map(m => (typeof STUDIO_REGION_MAP !== 'undefined' && STUDIO_REGION_MAP[m]?.name) || LIB_MAIN_MUSCLE_LABELS[normalizeMainMuscleKey(m)] || m).join(', ');
+            const sNames = (ex.secondaryMuscles || []).map(m => (typeof STUDIO_REGION_MAP !== 'undefined' && STUDIO_REGION_MAP[m]?.name) || LIB_MAIN_MUSCLE_LABELS[normalizeMainMuscleKey(m)] || m).join(', ');
             return {
                 primary: pNames || ex.muscle || 'Kas Grubu',
                 secondary: sNames || '',
@@ -3247,6 +3338,13 @@
         function getExerciseRequiredEquipments(ex) {
             if (!ex) return [];
             const id = String(ex.id || '');
+            if (Array.isArray(ex.requiredEquipments) && ex.requiredEquipments.length > 0) {
+                const customReqs = [];
+                ex.requiredEquipments.forEach(k => {
+                    if (ALL_EQUIPMENT_KEYS.includes(k) && !customReqs.includes(k)) customReqs.push(k);
+                });
+                if (customReqs.length > 0) return customReqs;
+            }
             const reqs = [];
             if (PLATE_OVERRIDE_EX_IDS.has(id)) {
                 reqs.push('barbell');
@@ -3652,10 +3750,27 @@
             return false;
         }
 
+        function getExerciseLibraryMode(ex) {
+            if (!ex) return 'fitness';
+            const dbEx = _findCanonicalDbExerciseRaw(ex);
+            const directGroup = (typeof ex === 'object' && ex.libraryGroup) || (dbEx && dbEx.libraryGroup) || '';
+            if (directGroup === 'fitness' || directGroup === 'functional' || directGroup === 'cardio') {
+                return directGroup;
+            }
+            const id = String((typeof ex === 'object' ? (ex.id || ex.exId) : ex) || (dbEx && dbEx.id) || '');
+            if (/^cond_/.test(id)) return 'cardio';
+            if (isFunctionalFitnessExercise(ex)) return 'functional';
+            return 'fitness';
+        }
+
         function isFunctionalFitnessExercise(ex) {
             if (!ex) return false;
             const dbEx = _findCanonicalDbExerciseRaw(ex);
             const targets = [typeof ex === 'object' ? ex : { id: ex, name: ex }, dbEx].filter(Boolean);
+            for (const t of targets) {
+                if (t.libraryGroup === 'functional') return true;
+                if (t.libraryGroup === 'fitness' || t.libraryGroup === 'cardio') return false;
+            }
             return targets.some(t => Array.isArray(t.tags) && t.tags.includes('functional_fitness'));
         }
 
@@ -4660,5 +4775,197 @@
         }
         window.estimateWorkoutMainDurationSec = estimateWorkoutMainDurationSec;
         window.DURATION_EXCLUDED_CARDIO_IDS = DURATION_EXCLUDED_CARDIO_IDS;
+
+        // ==================== ADMIN KATALOG DÜZENLEME OVERRIDE KATMANI (SSOT) ====================
+        const ADMIN_CATALOG_OVERRIDES_KEY = 'celik_kodu_admin_catalog_overrides_v1';
+        const _BUNDLED_EXERCISE_DEFAULTS_MAP = new Map();
+
+        function captureBundledExerciseDefaults() {
+            if (_BUNDLED_EXERCISE_DEFAULTS_MAP.size > 0) return;
+            if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return;
+            EXERCISES_DB.forEach(ex => {
+                if (!ex || !ex.id) return;
+                _BUNDLED_EXERCISE_DEFAULTS_MAP.set(ex.id, {
+                    primaryMuscles: Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles.slice() : [],
+                    secondaryMuscles: Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles.slice() : [],
+                    muscle: ex.muscle || '',
+                    equipment: ex.equipment || 'bodyweight',
+                    requiredEquipments: getExerciseRequiredEquipments(ex),
+                    tags: Array.isArray(ex.tags) ? ex.tags.slice() : [],
+                    libraryGroup: getExerciseLibraryMode(ex)
+                });
+            });
+        }
+        captureBundledExerciseDefaults();
+
+        function getStoredAdminCatalogOverrides() {
+            try {
+                const raw = localStorage.getItem(ADMIN_CATALOG_OVERRIDES_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveStoredAdminCatalogOverrides(mapObj) {
+            try {
+                const clean = (mapObj && typeof mapObj === 'object' && !Array.isArray(mapObj)) ? mapObj : {};
+                if (Object.keys(clean).length === 0) {
+                    localStorage.removeItem(ADMIN_CATALOG_OVERRIDES_KEY);
+                } else {
+                    localStorage.setItem(ADMIN_CATALOG_OVERRIDES_KEY, JSON.stringify(clean));
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function applySingleExerciseOverrideInMemory(ex, ov) {
+            if (!ex || !ov || typeof ov !== 'object') return false;
+            captureBundledExerciseDefaults();
+            const pMain = normalizeMainMuscleList(Array.isArray(ov.primaryMuscles) ? ov.primaryMuscles : ex.primaryMuscles);
+            const pSet = new Set(pMain);
+            const sMain = normalizeMainMuscleList(Array.isArray(ov.secondaryMuscles) ? ov.secondaryMuscles : ex.secondaryMuscles)
+                .filter(k => !pSet.has(k));
+
+            const rawReqs = Array.isArray(ov.requiredEquipments) ? ov.requiredEquipments : getExerciseRequiredEquipments(ex);
+            const reqs = [];
+            rawReqs.forEach(k => {
+                if (ALL_EQUIPMENT_KEYS.includes(k) && !reqs.includes(k)) reqs.push(k);
+            });
+            if (reqs.length === 0) reqs.push(ex.equipment && ALL_EQUIPMENT_KEYS.includes(ex.equipment) ? ex.equipment : 'bodyweight');
+
+            const libGroup = (ov.libraryGroup === 'fitness' || ov.libraryGroup === 'functional' || ov.libraryGroup === 'cardio')
+                ? ov.libraryGroup
+                : getExerciseLibraryMode(ex);
+
+            ex.primaryMuscles = pMain;
+            ex.secondaryMuscles = sMain;
+            const formattedPri = formatMainMusclesText(pMain);
+            if (formattedPri) ex.muscle = formattedPri;
+            ex.requiredEquipments = reqs;
+            ex.equipment = reqs.find(k => !['bench', 'pullup_bar', 'dips_bar'].includes(k)) || reqs[0] || 'bodyweight';
+            ex.libraryGroup = libGroup;
+
+            const nextTags = Array.isArray(ex.tags) ? ex.tags.filter(t => t !== 'functional_fitness') : [];
+            if (libGroup === 'functional') nextTags.push('functional_fitness');
+            ex.tags = nextTags;
+            ex.adminEditedAt = Number(ov.adminEditedAt) || Date.now();
+            delete ex._cachedSearchHaystack;
+            return true;
+        }
+
+        function applyExerciseCatalogOverrides(overridesMap, options = {}) {
+            if (!overridesMap || typeof overridesMap !== 'object' || Array.isArray(overridesMap)) return 0;
+            captureBundledExerciseDefaults();
+            const retiredSet = (typeof window !== 'undefined' && Array.isArray(window.RETIRED_CATALOG_EXERCISE_IDS))
+                ? new Set(window.RETIRED_CATALOG_EXERCISE_IDS)
+                : new Set();
+            const cleanOverrides = options.replaceExisting ? {} : Object.assign({}, getStoredAdminCatalogOverrides());
+            let appliedCount = 0;
+
+            Object.entries(overridesMap).forEach(([exId, ov]) => {
+                if (!exId || retiredSet.has(exId) || !ov || typeof ov !== 'object') return;
+                const cleanOv = {
+                    primaryMuscles: normalizeMainMuscleList(ov.primaryMuscles),
+                    secondaryMuscles: normalizeMainMuscleList(ov.secondaryMuscles),
+                    requiredEquipments: Array.isArray(ov.requiredEquipments) ? ov.requiredEquipments.filter(k => ALL_EQUIPMENT_KEYS.includes(k)) : [],
+                    libraryGroup: (ov.libraryGroup === 'fitness' || ov.libraryGroup === 'functional' || ov.libraryGroup === 'cardio') ? ov.libraryGroup : 'fitness',
+                    adminEditedAt: Number(ov.adminEditedAt) || Date.now()
+                };
+                cleanOverrides[exId] = cleanOv;
+                if (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) {
+                    const ex = EXERCISES_DB.find(e => e && e.id === exId);
+                    if (ex && applySingleExerciseOverrideInMemory(ex, cleanOv)) {
+                        appliedCount++;
+                    }
+                }
+            });
+
+            if (options.persistLocal !== false) {
+                saveStoredAdminCatalogOverrides(cleanOverrides);
+            }
+            return appliedCount;
+        }
+
+        function saveSingleExerciseCatalogOverride(exId, overrideData) {
+            if (!exId || !overrideData || typeof overrideData !== 'object') return null;
+            captureBundledExerciseDefaults();
+            const ex = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                ? EXERCISES_DB.find(e => e && e.id === exId)
+                : null;
+            if (!ex) return null;
+            const pMain = normalizeMainMuscleList(overrideData.primaryMuscles);
+            const pSet = new Set(pMain);
+            const sMain = normalizeMainMuscleList(overrideData.secondaryMuscles).filter(k => !pSet.has(k));
+            const reqs = [];
+            (Array.isArray(overrideData.requiredEquipments) ? overrideData.requiredEquipments : []).forEach(k => {
+                if (ALL_EQUIPMENT_KEYS.includes(k) && !reqs.includes(k)) reqs.push(k);
+            });
+            if (reqs.length === 0) reqs.push('bodyweight');
+            const libGroup = (overrideData.libraryGroup === 'fitness' || overrideData.libraryGroup === 'functional' || overrideData.libraryGroup === 'cardio')
+                ? overrideData.libraryGroup
+                : getExerciseLibraryMode(ex);
+            const cleanOv = {
+                primaryMuscles: pMain,
+                secondaryMuscles: sMain,
+                requiredEquipments: reqs,
+                libraryGroup: libGroup,
+                adminEditedAt: Date.now()
+            };
+            const map = getStoredAdminCatalogOverrides();
+            map[exId] = cleanOv;
+            saveStoredAdminCatalogOverrides(map);
+            applySingleExerciseOverrideInMemory(ex, cleanOv);
+            return ex;
+        }
+
+        function resetSingleExerciseCatalogOverride(exId) {
+            if (!exId) return null;
+            captureBundledExerciseDefaults();
+            const map = getStoredAdminCatalogOverrides();
+            if (Object.prototype.hasOwnProperty.call(map, exId)) {
+                delete map[exId];
+                saveStoredAdminCatalogOverrides(map);
+            }
+            const ex = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                ? EXERCISES_DB.find(e => e && e.id === exId)
+                : null;
+            const def = _BUNDLED_EXERCISE_DEFAULTS_MAP.get(exId);
+            if (ex && def) {
+                ex.primaryMuscles = def.primaryMuscles.slice();
+                ex.secondaryMuscles = def.secondaryMuscles.slice();
+                ex.muscle = def.muscle;
+                ex.equipment = def.equipment;
+                ex.tags = def.tags.slice();
+                delete ex.requiredEquipments;
+                delete ex.libraryGroup;
+                delete ex.adminEditedAt;
+                delete ex._cachedSearchHaystack;
+            }
+            return ex;
+        }
+
+        applyExerciseCatalogOverrides(getStoredAdminCatalogOverrides(), { persistLocal: false });
+
+        if (typeof window !== 'undefined') {
+            window.LIB_MAIN_MUSCLE_GROUPS = LIB_MAIN_MUSCLE_GROUPS;
+            window.LIB_MAIN_MUSCLE_LABELS = LIB_MAIN_MUSCLE_LABELS;
+            window.normalizeMainMuscleKey = normalizeMainMuscleKey;
+            window.normalizeMainMuscleList = normalizeMainMuscleList;
+            window.formatMainMusclesText = formatMainMusclesText;
+            window.getSubKeyMainMuscle = getSubKeyMainMuscle;
+            window.getExerciseLibraryMode = getExerciseLibraryMode;
+            window.isFunctionalFitnessExercise = isFunctionalFitnessExercise;
+            window.getExerciseAnatomy = getExerciseAnatomy;
+            window.getStoredAdminCatalogOverrides = getStoredAdminCatalogOverrides;
+            window.saveStoredAdminCatalogOverrides = saveStoredAdminCatalogOverrides;
+            window.applyExerciseCatalogOverrides = applyExerciseCatalogOverrides;
+            window.saveSingleExerciseCatalogOverride = saveSingleExerciseCatalogOverride;
+            window.resetSingleExerciseCatalogOverride = resetSingleExerciseCatalogOverride;
+        }
 
 

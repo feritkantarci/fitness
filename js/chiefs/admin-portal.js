@@ -301,6 +301,9 @@
         if (profileMount) {
             profileMount.innerHTML = '';
         }
+        if (typeof global.syncLibraryViewModeAccess === 'function') {
+            global.syncLibraryViewModeAccess();
+        }
     }
 
     function mountAdminPortalDOM() {
@@ -347,6 +350,9 @@
         }
 
         _adminPortalMounted = true;
+        if (typeof global.syncLibraryViewModeAccess === 'function') {
+            global.syncLibraryViewModeAccess();
+        }
         return true;
     }
 

@@ -336,6 +336,9 @@
                 const parsedGuideMap = (payload.exerciseGuideMap && typeof payload.exerciseGuideMap === 'object')
                     ? payload.exerciseGuideMap
                     : (typeof payload.exerciseGuideMapJson === 'string' && payload.exerciseGuideMapJson.trim() ? JSON.parse(payload.exerciseGuideMapJson) : null);
+                const parsedOverrides = (payload.exerciseOverrides && typeof payload.exerciseOverrides === 'object')
+                    ? payload.exerciseOverrides
+                    : (typeof payload.exerciseOverridesJson === 'string' && payload.exerciseOverridesJson.trim() ? JSON.parse(payload.exerciseOverridesJson) : null);
 
                 const filteredExercises = Array.isArray(parsedExercises)
                     ? parsedExercises.filter(ex => {
@@ -354,6 +357,10 @@
                 const gmClean = stripRetiredIdsFromCatalogMap(parsedGuideMap, retiredSet);
                 const filteredGuideMap = gmClean.filtered;
                 if (gmClean.stripped) hadRetiredInPayload = true;
+
+                const ovClean = stripRetiredIdsFromCatalogMap(parsedOverrides, retiredSet);
+                const filteredOverrides = ovClean.filtered;
+                if (ovClean.stripped) hadRetiredInPayload = true;
 
                 const filteredParsedIds = new Set((filteredExercises || []).map(p => p && p.id).filter(Boolean));
                 const bundledHasNewerEntries = (typeof _BUNDLED_EXERCISES_SNAPSHOT !== 'undefined' && Array.isArray(_BUNDLED_EXERCISES_SNAPSHOT) && Array.isArray(filteredExercises) && filteredExercises.length > 0)
@@ -404,6 +411,14 @@
 
                 purgeRetiredCatalogEntriesInMemory(retiredSet);
 
+                if (typeof window !== 'undefined' && typeof window.applyExerciseCatalogOverrides === 'function') {
+                    if (filteredOverrides && Object.keys(filteredOverrides).length > 0) {
+                        window.applyExerciseCatalogOverrides(filteredOverrides, { persistLocal });
+                    } else if (typeof window.getStoredAdminCatalogOverrides === 'function') {
+                        window.applyExerciseCatalogOverrides(window.getStoredAdminCatalogOverrides(), { persistLocal: false });
+                    }
+                }
+
                 const filteredExCount = Array.isArray(filteredExercises) ? filteredExercises.length : 0;
                 const filteredOgCount = filteredOpengym ? Object.keys(filteredOpengym).length : 0;
                 const filteredGmCount = filteredGuideMap ? Object.keys(filteredGuideMap).length : 0;
@@ -431,7 +446,10 @@
                             : (filteredOpengym ? JSON.stringify(filteredOpengym) : ''),
                         exerciseGuideMapJson: (!hadRetiredInPayload && typeof payload.exerciseGuideMapJson === 'string')
                             ? payload.exerciseGuideMapJson
-                            : (filteredGuideMap ? JSON.stringify(filteredGuideMap) : '')
+                            : (filteredGuideMap ? JSON.stringify(filteredGuideMap) : ''),
+                        exerciseOverridesJson: (!hadRetiredInPayload && typeof payload.exerciseOverridesJson === 'string')
+                            ? payload.exerciseOverridesJson
+                            : (filteredOverrides ? JSON.stringify(filteredOverrides) : '')
                     };
                     localStorage.setItem(CLOUD_MASTER_CATALOG_STORAGE_KEY, JSON.stringify(cacheRecord));
                 }
@@ -532,16 +550,27 @@
 
         async function publishMasterCatalogToCloud(newVersion) {
             if (typeof isVerifiedAdminSession === 'function' && !isVerifiedAdminSession()) return false;
+            if (typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV) return false;
             if (!isFirebaseReady || !fbDb) return false;
             const retiredSet = getRetiredCatalogExerciseIdSet();
-            const versionNum = Number(newVersion || (Number(window.CELIK_MASTER_CATALOG_META?.version || 358) + 1));
+            let cachedVer = 0;
+            try {
+                const cachedRaw = localStorage.getItem(CLOUD_MASTER_CATALOG_STORAGE_KEY);
+                cachedVer = cachedRaw ? Number((JSON.parse(cachedRaw) || {}).version || 0) : 0;
+            } catch {}
+            const baseVer = Math.max(Number(window.CELIK_MASTER_CATALOG_META?.version || 0), cachedVer, 366);
+            const versionNum = Number(newVersion || (baseVer + 1));
             const exercisesArr = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
                 ? EXERCISES_DB.filter(ex => !(ex && ex.id && retiredSet.has(ex.id)))
                 : [];
             const rawOpengym = (typeof window !== 'undefined' && window.OPENGYM_GLOBAL_CATALOG) ? window.OPENGYM_GLOBAL_CATALOG : {};
             const rawGuide = (typeof window !== 'undefined' && window.exerciseGuideMap) ? window.exerciseGuideMap : {};
+            const rawOverrides = (typeof window !== 'undefined' && typeof window.getStoredAdminCatalogOverrides === 'function')
+                ? window.getStoredAdminCatalogOverrides()
+                : {};
             const opengymObj = stripRetiredIdsFromCatalogMap(rawOpengym, retiredSet).filtered || {};
             const guideObj = stripRetiredIdsFromCatalogMap(rawGuide, retiredSet).filtered || {};
+            const overridesObj = stripRetiredIdsFromCatalogMap(rawOverrides, retiredSet).filtered || {};
             const nowTs = Date.now();
             const payload = {
                 version: versionNum,
@@ -553,7 +582,8 @@
                 retiredExerciseIds: Array.from(retiredSet),
                 exercisesJson: JSON.stringify(exercisesArr),
                 opengymCatalogJson: JSON.stringify(opengymObj),
-                exerciseGuideMapJson: JSON.stringify(guideObj)
+                exerciseGuideMapJson: JSON.stringify(guideObj),
+                exerciseOverridesJson: JSON.stringify(overridesObj)
             };
             await fbDb.collection('app_system').doc('master_catalog').set(payload, { merge: true });
             await fbDb.collection('app_system').doc('ai_config').set({
@@ -5368,6 +5398,9 @@
         })();
 
         function unmountAdminPortalFromDOM() {
+            if (typeof window !== 'undefined' && typeof window.syncLibraryViewModeAccess === 'function') {
+                window.syncLibraryViewModeAccess();
+            }
             if (typeof window !== 'undefined' && window.CelikAdminPortal && typeof window.CelikAdminPortal.unmountAdminPortalDOM === 'function') {
                 window.CelikAdminPortal.unmountAdminPortalDOM();
                 return;
@@ -5386,6 +5419,9 @@
         }
 
         function ensureAdminPortalMountedSync(sessionOverride) {
+            if (typeof window !== 'undefined' && typeof window.syncLibraryViewModeAccess === 'function') {
+                window.syncLibraryViewModeAccess();
+            }
             if (!isVerifiedAdminSession(sessionOverride)) {
                 unmountAdminPortalFromDOM();
                 return false;

@@ -519,67 +519,596 @@
             });
         }
 
-        function switchLibraryExerciseMode(mode) {
-            currentLibraryExerciseMode = (mode === 'cardio' || mode === 'functional') ? mode : 'fitness';
-            updateLibraryModeButtons();
-            renderLibraryExerciseCatalog();
+        const LIB_PAGE_SIZE = 6;
+        let currentLibraryPage = 1;
+        let activeLibEditModalExId = null;
+        let libEditDrafts = {};
+        let _lastLibFilterSignature = '';
+        let _hasPendingCloudCatalogSync = false;
+        let _lastCanUseLibraryEditMode = null;
+
+        function canUseLibraryEditMode() {
+            const fn = (typeof window !== 'undefined' && typeof window.isVerifiedAdminSession === 'function')
+                ? window.isVerifiedAdminSession
+                : (typeof isVerifiedAdminSession === 'function' ? isVerifiedAdminSession : null);
+            return Boolean(fn && fn());
         }
 
-        function buildLibraryCatalogDOM(container, excludedIds) {
-            const excludedSet = new Set(excludedIds);
-            const orderedDb = [...EXERCISES_DB];
-            if (currentLibraryExerciseMode === 'cardio') {
-                orderedDb.sort((a, b) => (/^cond_/.test(b.id) ? 1 : 0) - (/^cond_/.test(a.id) ? 1 : 0));
+        function updateLibraryEditSyncBarUI() {
+            const syncBar = document.getElementById('libEditModeSyncBar');
+            const statusText = document.getElementById('libEditModeStatusText');
+            const syncBtn = document.getElementById('libEditSyncCloudBtn');
+            const isLocalPreview = typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV;
+            const showBar = canUseLibraryEditMode() && !isLocalPreview && _hasPendingCloudCatalogSync;
+            if (syncBar) {
+                syncBar.style.display = showBar ? 'flex' : 'none';
+                if (typeof syncBar.style.setProperty === 'function') {
+                    syncBar.style.setProperty('display', showBar ? 'flex' : 'none', 'important');
+                }
+                syncBar.hidden = !showBar;
             }
-            let html = '';
-            orderedDb.forEach(ex => {
-                const isExcluded = excludedSet.has(ex.id);
-                const media = getExerciseVisualMedia(ex.id, ex.category);
-                const thumbImg = media.still || '';
-                const clipUrl = media.clip || '';
-                const eqLabel = (typeof formatExerciseEquipmentText === 'function' && formatExerciseEquipmentText(ex))
-                    ? formatExerciseEquipmentText(ex)
-                    : ((typeof EQUIP_LABELS !== 'undefined' && EQUIP_LABELS[ex.equipment])
-                        ? EQUIP_LABELS[ex.equipment].label
-                        : (ex.equipment || 'Serbest'));
+            if (!showBar) return;
+            if (statusText) {
+                statusText.textContent = 'Buluta eşitlenmemiş değişiklik var';
+                statusText.style.color = '#FCD34D';
+            }
+            if (syncBtn) {
+                syncBtn.style.display = '';
+                syncBtn.disabled = false;
+                syncBtn.textContent = 'Buluta Gönder';
+            }
+        }
 
-                html += `
-                    <div class="lib-ex-card" data-lib-ex-id="${ex.id}" style="padding:8px 10px; background:${isExcluded ? '#2A1222' : '#121024'}; border:1px solid ${isExcluded ? 'rgba(248, 113, 113, 0.45)' : 'rgba(167, 139, 250, 0.25)'}; border-radius:10px; content-visibility:auto; contain-intrinsic-size:0 58px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1; cursor:pointer;" onclick="toggleLibExerciseForm('${ex.id}')">
-                                <div style="width:40px; height:40px; border-radius:8px; background:#FFFFFF; color:#0F172A; overflow:hidden; flex-shrink:0; border:1px solid rgba(167, 139, 250, 0.25); display:flex; align-items:center; justify-content:center;">
-                                    ${thumbImg ? `<img src="${thumbImg}" width="40" height="40" decoding="async" style="width:100%; height:100%; object-fit:contain;" alt="${escapeHTML(ex.name)}" loading="lazy">` : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>`}
-                                </div>
-                                <div style="min-width:0; flex:1;">
-                                    <div style="font-size:13px; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                        ${escapeHTML(ex.name)}
-                                    </div>
-                                    <div style="font-size:10.5px; font-weight:700; color:${isExcluded ? '#FCA5A5' : '#CBD5E1'}; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                        ${escapeHTML(eqLabel)}${isExcluded ? ' • Gizli' : ''}
-                                    </div>
-                                </div>
-                            </div>
+        function syncLibraryViewModeAccess() {
+            const canEdit = canUseLibraryEditMode();
+            if (!canEdit && activeLibEditModalExId) {
+                closeLibExerciseEditModal();
+            }
+            updateLibraryEditSyncBarUI();
+            const changed = _lastCanUseLibraryEditMode !== null && _lastCanUseLibraryEditMode !== canEdit;
+            _lastCanUseLibraryEditMode = canEdit;
+            if (changed && document.getElementById('libraryTab')?.classList.contains('active')) {
+                renderLibraryExerciseCatalog();
+            }
+        }
 
-                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                                <button type="button" class="wk-ex-i-btn" style="background:#2C2550; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.35);" onclick="event.stopPropagation(); openExerciseQuickInfoModal('${ex.id}')" title="Hareket Bilgisi">i</button>
-                                ${isExcluded ? `
-                                    <button type="button" class="stitch-ex-swap-pill" style="background:#15803D; color:#FFFFFF; border-color:#15803D; padding:6px 11px; font-size:11px; font-weight:800;" onclick="event.stopPropagation(); toggleExerciseExclusionAndRefresh('${ex.id}')">
-                                        Geri Al
-                                    </button>
-                                ` : `
-                                    <button type="button" data-lib-add-btn="${ex.id}" style="background:#6D28D9; color:#FFFFFF; border:1px solid rgba(167, 139, 250, 0.45); border-radius:999px; padding:6px 12px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;" onclick="event.stopPropagation(); toggleLibraryTrayExercise('${ex.id}')">
-                                        + Ekle
-                                    </button>
-                                `}
-                            </div>
-                        </div>
+        function switchLibraryViewMode() {
+            syncLibraryViewModeAccess();
+        }
 
-                        <div id="lib_form_expand_${ex.id}" data-clip="${escapeHTML(clipUrl)}" data-thumb="${escapeHTML(thumbImg)}" data-name="${escapeHTML(ex.name || '')}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(167, 139, 250, 0.25);"></div>
+        function getLibExerciseEquipText(ex) {
+            if (typeof formatExerciseEquipmentText === 'function') {
+                const txt = formatExerciseEquipmentText(ex);
+                if (txt) return txt;
+            }
+            if (typeof EQUIP_LABELS !== 'undefined' && EQUIP_LABELS[ex.equipment]) {
+                return EQUIP_LABELS[ex.equipment].label;
+            }
+            return ex.equipment || 'Vücut Ağırlığı';
+        }
+
+        function getLibExercisePrimaryMuscleText(ex) {
+            if (!ex) return 'Kas Grubu';
+            if (typeof formatMainMusclesText === 'function' && Array.isArray(ex.primaryMuscles) && ex.primaryMuscles.length > 0) {
+                const txt = formatMainMusclesText(ex.primaryMuscles);
+                if (txt) return txt;
+            }
+            if (typeof getExerciseAnatomy === 'function') {
+                const anat = getExerciseAnatomy(ex);
+                if (anat && anat.primary) return anat.primary;
+            }
+            return ex.muscle || 'Kas Grubu';
+        }
+
+        function buildLibCardMediaHTML(ex, isPlaying = false) {
+            const media = getExerciseVisualMedia(ex.id, ex.category);
+            const thumbImg = media.still || '';
+            const clipUrl = media.clip || '';
+            const playIconSvg = `<svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5L13 8L4 13.5V2.5Z"/></svg>`;
+            const stopIconSvg = `<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>`;
+            const placeholderSvg = `<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>`;
+            const encodedId = encodeURIComponent(String(ex.id || ''));
+
+            if (isPlaying && clipUrl) {
+                return `
+                    <video src="${escapeHTML(clipUrl)}" poster="${escapeHTML(thumbImg)}" autoplay loop muted playsinline onerror="this.style.display='none';"></video>
+                    <div class="lib-card-media-controls">
+                        <button type="button" class="lib-card-play-badge" onclick="event.stopPropagation(); openImageLightbox(decodeURIComponent('${encodeURIComponent(clipUrl)}'), decodeURIComponent('${encodeURIComponent(ex.name || '')}'))">Tam Ekran</button>
+                        <button type="button" class="lib-card-play-badge" onclick="event.stopPropagation(); toggleLibCardMediaPlay(decodeURIComponent('${encodedId}'))">${stopIconSvg} Durdur</button>
                     </div>
                 `;
+            }
+
+            return `
+                ${thumbImg ? `<img src="${escapeHTML(thumbImg)}" decoding="async" loading="lazy" alt="${escapeHTML(ex.name)}">` : placeholderSvg}
+                ${clipUrl ? `<div class="lib-card-media-controls"><span class="lib-card-play-badge">${playIconSvg} Oynat</span></div>` : ''}
+            `;
+        }
+
+        function stopAllLibInlineVideos(exceptExId = '') {
+            const container = document.getElementById('libExercisesCatalogGrid');
+            if (!container) return;
+            container.querySelectorAll('[data-media-ex-id]').forEach(wrap => {
+                const wId = wrap.getAttribute('data-media-ex-id') || '';
+                if (exceptExId && wId === exceptExId) return;
+                if (wrap.getAttribute('data-playing') === '1') {
+                    wrap.querySelectorAll('video').forEach(v => {
+                        try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+                    });
+                    const ex = EXERCISES_DB.find(e => e && e.id === wId);
+                    wrap.setAttribute('data-playing', '0');
+                    if (ex) wrap.innerHTML = buildLibCardMediaHTML(ex, false);
+                }
             });
-            html += `<div id="libCatalogEmptyState" style="display:none; grid-column: 1 / -1; text-align:center; padding:32px 16px; background:#121024; border-radius:12px; border:1px dashed rgba(167, 139, 250, 0.25); color:#F8FAFC;"></div>`;
-            container.innerHTML = html;
+        }
+
+        function toggleLibCardMediaPlay(exId) {
+            const ex = EXERCISES_DB.find(e => e && e.id === exId);
+            const container = document.getElementById('libExercisesCatalogGrid');
+            if (!ex || !container) return;
+            const wraps = container.querySelectorAll('[data-media-ex-id]');
+            let wrap = null;
+            for (let i = 0; i < wraps.length; i++) {
+                if (wraps[i].getAttribute('data-media-ex-id') === exId) {
+                    wrap = wraps[i];
+                    break;
+                }
+            }
+            if (!wrap) return;
+            const media = getExerciseVisualMedia(ex.id, ex.category);
+            if (!media.clip) {
+                if (media.still) openImageLightbox(media.still, ex.name || '');
+                return;
+            }
+            const isCurrentlyPlaying = wrap.getAttribute('data-playing') === '1';
+            if (isCurrentlyPlaying) {
+                stopAllLibInlineVideos('');
+                return;
+            }
+            stopAllLibInlineVideos(exId);
+            wrap.setAttribute('data-playing', '1');
+            wrap.innerHTML = buildLibCardMediaHTML(ex, true);
+            wrap.querySelectorAll('video').forEach(v => {
+                v.muted = true;
+                v.defaultMuted = true;
+                v.playsInline = true;
+                v.play().catch(() => {});
+            });
+        }
+
+        function renderNormalLibraryCard(ex, isExcluded) {
+            const encodedId = encodeURIComponent(String(ex.id || ''));
+            const primaryMuscleText = getLibExercisePrimaryMuscleText(ex);
+            const eqLabel = getLibExerciseEquipText(ex);
+            const isAdmin = canUseLibraryEditMode();
+            const overrides = isAdmin && typeof getStoredAdminCatalogOverrides === 'function' ? getStoredAdminCatalogOverrides() : {};
+            const isEdited = Boolean(isAdmin && overrides && overrides[ex.id]);
+            const infoIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+            const pencilIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+
+            return `
+                <div class="lib-ex-card is-normal-card${isExcluded ? ' is-excluded' : ''}" data-lib-ex-id="${escapeHTML(ex.id)}">
+                    <div class="lib-card-media-wrap" data-media-ex-id="${escapeHTML(ex.id)}" data-playing="0" onclick="toggleLibCardMediaPlay(decodeURIComponent('${encodedId}'))">
+                        ${buildLibCardMediaHTML(ex, false)}
+                    </div>
+                    <div class="lib-card-body">
+                        <div class="lib-card-title-row">
+                            <div class="lib-card-title">${escapeHTML(ex.name)}</div>
+                            ${isExcluded ? `<span class="lib-card-status-dot">Gizli</span>` : (isEdited ? `<span class="lib-card-edited-dot">Düzenlendi</span>` : '')}
+                        </div>
+                        <div class="lib-card-primary-muscle">Primer: ${escapeHTML(primaryMuscleText)}</div>
+                        <div class="lib-card-equipment">Aletler: ${escapeHTML(eqLabel)}</div>
+                    </div>
+                    <div class="lib-card-actions">
+                        <div class="lib-card-actions-left">
+                            <button type="button" class="wk-ex-i-btn" style="background:#181530; color:#94A3B8; border:1px solid rgba(167, 139, 250, 0.25); width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center;" onclick="event.stopPropagation(); openExerciseQuickInfoModal(decodeURIComponent('${encodedId}'))" title="Hareket Bilgisi" aria-label="Hareket Bilgisi">${infoIconSvg}</button>
+                            ${isAdmin ? `<button type="button" class="lib-card-edit-btn" data-lib-edit-btn="${escapeHTML(ex.id)}" onclick="event.stopPropagation(); openLibExerciseEditModal(decodeURIComponent('${encodedId}'))" title="Hareketi Düzenle" aria-label="Hareketi Düzenle">${pencilIconSvg}</button>` : ''}
+                        </div>
+                        ${isExcluded ? `
+                            <button type="button" class="stitch-ex-swap-pill" style="background:#15803D; color:#FFFFFF; border-color:#15803D; padding:7px 14px; font-size:12px; font-weight:800;" onclick="event.stopPropagation(); toggleExerciseExclusionAndRefresh(decodeURIComponent('${encodedId}'))">
+                                Geri Al
+                            </button>
+                        ` : `
+                            <button type="button" data-lib-add-btn="${escapeHTML(ex.id)}" style="background:#6D28D9; color:#FFFFFF; border:1px solid rgba(167, 139, 250, 0.45); border-radius:999px; padding:7px 16px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;" onclick="event.stopPropagation(); toggleLibraryTrayExercise(decodeURIComponent('${encodedId}'))">
+                                + Ekle
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function getLibEditBaseState(ex) {
+            const pList = (typeof normalizeMainMuscleList === 'function')
+                ? normalizeMainMuscleList(ex.primaryMuscles)
+                : (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles.slice() : []);
+            const pSet = new Set(pList);
+            const sList = ((typeof normalizeMainMuscleList === 'function')
+                ? normalizeMainMuscleList(ex.secondaryMuscles)
+                : (Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles.slice() : []))
+                .filter(k => !pSet.has(k));
+            const reqs = (typeof getExerciseRequiredEquipments === 'function')
+                ? getExerciseRequiredEquipments(ex)
+                : [ex.equipment || 'bodyweight'];
+            const libGroup = (typeof getExerciseLibraryMode === 'function')
+                ? getExerciseLibraryMode(ex)
+                : (/^cond_/.test(String(ex.id || '')) ? 'cardio' : (isFunctionalFitnessExercise(ex) ? 'functional' : 'fitness'));
+            return {
+                primaryMuscles: pList,
+                secondaryMuscles: sList,
+                requiredEquipments: reqs,
+                libraryGroup: libGroup
+            };
+        }
+
+        function getLibEditEffectiveState(ex) {
+            const draft = libEditDrafts[ex.id];
+            if (draft) return draft;
+            return getLibEditBaseState(ex);
+        }
+
+        function isLibEditStateEqual(a, b) {
+            const sameArr = (x, y) => {
+                const sx = [...(x || [])].sort().join('|');
+                const sy = [...(y || [])].sort().join('|');
+                return sx === sy;
+            };
+            return a.libraryGroup === b.libraryGroup
+                && sameArr(a.requiredEquipments, b.requiredEquipments)
+                && sameArr(a.primaryMuscles, b.primaryMuscles)
+                && sameArr(a.secondaryMuscles, b.secondaryMuscles);
+        }
+
+        function buildLibEditModalBodyHTML(ex) {
+            const encodedId = encodeURIComponent(String(ex.id || ''));
+            const st = getLibEditEffectiveState(ex);
+            const base = getLibEditBaseState(ex);
+            const isDirty = !isLibEditStateEqual(st, base);
+            const overrides = (typeof getStoredAdminCatalogOverrides === 'function') ? getStoredAdminCatalogOverrides() : {};
+            const hasSavedOverride = Boolean(overrides && overrides[ex.id]);
+            const media = getExerciseVisualMedia(ex.id, ex.category);
+            const thumbImg = media.still || '';
+
+            const mainMuscles = (typeof LIB_MAIN_MUSCLE_GROUPS !== 'undefined' && Array.isArray(LIB_MAIN_MUSCLE_GROUPS))
+                ? LIB_MAIN_MUSCLE_GROUPS
+                : [
+                    { key: 'chest', label: 'Göğüs' }, { key: 'back', label: 'Sırt' }, { key: 'shoulders', label: 'Omuz' },
+                    { key: 'biceps', label: 'Pazı' }, { key: 'triceps', label: 'Arka Kol' }, { key: 'quads', label: 'Ön Bacak' },
+                    { key: 'hamstrings', label: 'Arka Bacak' }, { key: 'glutes', label: 'Kalça' }, { key: 'core', label: 'Karın' },
+                    { key: 'calves', label: 'Baldır' }
+                ];
+            const eqKeys = (typeof ALL_EQUIPMENT_KEYS !== 'undefined' && Array.isArray(ALL_EQUIPMENT_KEYS))
+                ? ALL_EQUIPMENT_KEYS
+                : ['dumbbell', 'bench', 'kettlebell', 'barbell', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+            const eqNames = (typeof EQUIPMENT_DISPLAY_NAMES !== 'undefined') ? EQUIPMENT_DISPLAY_NAMES : {};
+
+            const groupBtns = [
+                { key: 'fitness', label: 'Fitness' },
+                { key: 'functional', label: 'Fonksiyonel' },
+                { key: 'cardio', label: 'Kardiyo' }
+            ].map(g => `
+                <button type="button" class="lib-edit-chip${st.libraryGroup === g.key ? ' is-group-active' : ''}" onclick="setLibEditDraftGroup(decodeURIComponent('${encodedId}'), '${g.key}')">${g.label}</button>
+            `).join('');
+
+            const eqBtns = eqKeys.map(k => {
+                const active = st.requiredEquipments.includes(k);
+                const lbl = eqNames[k] || k;
+                return `<button type="button" class="lib-edit-chip${active ? ' is-equip-active' : ''}" onclick="toggleLibEditDraftEquipment(decodeURIComponent('${encodedId}'), '${k}')">${escapeHTML(lbl)}</button>`;
+            }).join('');
+
+            const priBtns = mainMuscles.map(m => {
+                const active = st.primaryMuscles.includes(m.key);
+                return `<button type="button" class="lib-edit-chip${active ? ' is-primary-active' : ''}" onclick="toggleLibEditDraftMuscle(decodeURIComponent('${encodedId}'), 'primary', '${m.key}')">${escapeHTML(m.label)}</button>`;
+            }).join('');
+
+            const secBtns = mainMuscles.map(m => {
+                const active = st.secondaryMuscles.includes(m.key);
+                return `<button type="button" class="lib-edit-chip${active ? ' is-secondary-active' : ''}" onclick="toggleLibEditDraftMuscle(decodeURIComponent('${encodedId}'), 'secondary', '${m.key}')">${escapeHTML(m.label)}</button>`;
+            }).join('');
+
+            let stateLabel = 'Varsayılan';
+            let stateClass = '';
+            if (isDirty) {
+                stateLabel = 'Kaydedilmemiş değişiklik';
+                stateClass = ' is-dirty';
+            } else if (hasSavedOverride) {
+                stateLabel = 'Özelleştirildi';
+                stateClass = ' is-saved';
+            }
+
+            return `
+                <div class="lib-edit-modal-head-info">
+                    <div class="lib-edit-modal-thumb">
+                        ${thumbImg ? `<img src="${escapeHTML(thumbImg)}" alt="${escapeHTML(ex.name)}">` : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>`}
+                    </div>
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:13.5px; font-weight:800; color:#FFFFFF; line-height:1.25;">${escapeHTML(ex.name)}</div>
+                        <div style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-top:2px;">${escapeHTML(getLibExercisePrimaryMuscleText(ex))}</div>
+                    </div>
+                </div>
+
+                <div class="lib-edit-section">
+                    <div class="lib-edit-label"><span>Kart Gösterimi</span></div>
+                    <div class="lib-edit-chips">${groupBtns}</div>
+                </div>
+
+                <div class="lib-edit-section">
+                    <div class="lib-edit-label"><span>Gerekli Aletler</span></div>
+                    <div class="lib-edit-chips">${eqBtns}</div>
+                </div>
+
+                <div class="lib-edit-section">
+                    <div class="lib-edit-label"><span>Primer Kas (Ana Hedef)</span></div>
+                    <div class="lib-edit-chips">${priBtns}</div>
+                </div>
+
+                <div class="lib-edit-section">
+                    <div class="lib-edit-label"><span>Sekonder Kas (Yardımcı)</span></div>
+                    <div class="lib-edit-chips">${secBtns}</div>
+                </div>
+
+                <div class="lib-edit-footer">
+                    <span class="lib-edit-state-text${stateClass}">${stateLabel}</span>
+                    <div class="lib-edit-footer-btns">
+                        ${(isDirty || hasSavedOverride) ? `<button type="button" class="lib-edit-reset-btn" onclick="resetLibEditCard(decodeURIComponent('${encodedId}'))">Sıfırla</button>` : ''}
+                        <button type="button" class="lib-edit-reset-btn" onclick="closeLibExerciseEditModal()">Vazgeç</button>
+                        <button type="button" class="lib-edit-save-btn" ${isDirty ? '' : 'disabled'} onclick="saveLibEditCard(decodeURIComponent('${encodedId}'))">Kaydet</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLibExerciseEditModalBody(exId) {
+            const ex = EXERCISES_DB.find(e => e && e.id === exId);
+            const titleEl = document.getElementById('libEditModalTitle');
+            const bodyEl = document.getElementById('libEditModalBody');
+            if (!ex || !bodyEl) return;
+            if (titleEl) titleEl.textContent = ex.name || 'Hareketi Düzenle';
+            bodyEl.innerHTML = buildLibEditModalBodyHTML(ex);
+        }
+
+        function openLibExerciseEditModal(exId) {
+            if (!canUseLibraryEditMode()) {
+                if (typeof showToast === 'function') showToast('Düzenleme yalnızca yönetici içindir.');
+                return false;
+            }
+            const ex = EXERCISES_DB.find(e => e && e.id === exId);
+            const modal = document.getElementById('libExerciseEditModal');
+            if (!ex || !modal) return false;
+            activeLibEditModalExId = exId;
+            ensureLibEditDraft(exId);
+            renderLibExerciseEditModalBody(exId);
+            modal.classList.add('active');
+            const box = modal.querySelector('.modal-box');
+            if (box) box.scrollTop = 0;
+            return true;
+        }
+
+        function closeLibExerciseEditModal() {
+            const modal = document.getElementById('libExerciseEditModal');
+            if (modal) modal.classList.remove('active');
+            activeLibEditModalExId = null;
+        }
+
+        function refreshSingleLibEditCard(exId) {
+            if (activeLibEditModalExId === exId) {
+                renderLibExerciseEditModalBody(exId);
+            }
+        }
+
+        function ensureLibEditDraft(exId) {
+            const ex = EXERCISES_DB.find(e => e && e.id === exId);
+            if (!ex) return null;
+            if (!libEditDrafts[exId]) {
+                const base = getLibEditBaseState(ex);
+                libEditDrafts[exId] = {
+                    primaryMuscles: base.primaryMuscles.slice(),
+                    secondaryMuscles: base.secondaryMuscles.slice(),
+                    requiredEquipments: base.requiredEquipments.slice(),
+                    libraryGroup: base.libraryGroup
+                };
+            }
+            return libEditDrafts[exId];
+        }
+
+        function setLibEditDraftGroup(exId, group) {
+            if (!canUseLibraryEditMode()) return;
+            const draft = ensureLibEditDraft(exId);
+            if (!draft) return;
+            if (group === 'fitness' || group === 'functional' || group === 'cardio') {
+                draft.libraryGroup = group;
+                refreshSingleLibEditCard(exId);
+            }
+        }
+
+        function toggleLibEditDraftEquipment(exId, eqKey) {
+            if (!canUseLibraryEditMode()) return;
+            const draft = ensureLibEditDraft(exId);
+            if (!draft) return;
+            const idx = draft.requiredEquipments.indexOf(eqKey);
+            if (idx >= 0) {
+                if (draft.requiredEquipments.length <= 1) {
+                    if (typeof showToast === 'function') showToast('En az 1 alet seçili olmalıdır.');
+                    return;
+                }
+                draft.requiredEquipments.splice(idx, 1);
+            } else {
+                draft.requiredEquipments.push(eqKey);
+            }
+            refreshSingleLibEditCard(exId);
+        }
+
+        function toggleLibEditDraftMuscle(exId, tier, muscleKey) {
+            if (!canUseLibraryEditMode()) return;
+            const draft = ensureLibEditDraft(exId);
+            if (!draft) return;
+            if (tier === 'primary') {
+                const idx = draft.primaryMuscles.indexOf(muscleKey);
+                if (idx >= 0) {
+                    draft.primaryMuscles.splice(idx, 1);
+                } else {
+                    draft.primaryMuscles.push(muscleKey);
+                    draft.secondaryMuscles = draft.secondaryMuscles.filter(k => k !== muscleKey);
+                }
+            } else if (tier === 'secondary') {
+                const idx = draft.secondaryMuscles.indexOf(muscleKey);
+                if (idx >= 0) {
+                    draft.secondaryMuscles.splice(idx, 1);
+                } else {
+                    draft.secondaryMuscles.push(muscleKey);
+                    draft.primaryMuscles = draft.primaryMuscles.filter(k => k !== muscleKey);
+                }
+            }
+            refreshSingleLibEditCard(exId);
+        }
+
+        async function saveLibEditCard(exId) {
+            if (!canUseLibraryEditMode()) return false;
+            const draft = libEditDrafts[exId];
+            if (!draft) return false;
+            if (!Array.isArray(draft.requiredEquipments) || draft.requiredEquipments.length === 0) {
+                if (typeof showToast === 'function') showToast('En az 1 alet seçili olmalıdır.');
+                return false;
+            }
+            if (draft.libraryGroup !== 'cardio' && (!Array.isArray(draft.primaryMuscles) || draft.primaryMuscles.length === 0)) {
+                if (typeof showToast === 'function') showToast('En az 1 primer kas seçin.');
+                return false;
+            }
+            if (typeof saveSingleExerciseCatalogOverride !== 'function') return false;
+            const updatedEx = saveSingleExerciseCatalogOverride(exId, draft);
+            if (!updatedEx) return false;
+            delete libEditDrafts[exId];
+
+            const isLocalPreview = typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV;
+            let cloudOk = false;
+            if (!isLocalPreview && typeof publishMasterCatalogToCloud === 'function' && typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof fbDb !== 'undefined' && fbDb) {
+                try {
+                    cloudOk = await publishMasterCatalogToCloud();
+                } catch (e) {
+                    cloudOk = false;
+                }
+            }
+            _hasPendingCloudCatalogSync = !isLocalPreview && !cloudOk;
+            closeLibExerciseEditModal();
+            updateLibraryEditSyncBarUI();
+            renderLibraryExerciseCatalog();
+
+            if (typeof renderAnalytics === 'function' && document.getElementById('analyticsTab')?.classList.contains('active')) {
+                renderAnalytics();
+            }
+            if (typeof renderGeneratedWorkout === 'function' && currentGeneratedWorkout && document.getElementById('generatorTab')?.classList.contains('active')) {
+                renderGeneratedWorkout();
+            }
+            if (typeof renderStudioExerciseCatalog === 'function') {
+                renderStudioExerciseCatalog();
+            }
+            if (typeof showToast === 'function') {
+                if (isLocalPreview) {
+                    showToast(`"${updatedEx.name}" yerel önbelleğe kaydedildi (Canlı bulut yerel testte korunur).`);
+                } else {
+                    showToast(cloudOk
+                        ? `"${updatedEx.name}" kaydedildi ve bulut veritabanına işlendi.`
+                        : `"${updatedEx.name}" yerelde kaydedildi. Buluta göndermek için Eşitle'ye basın.`);
+                }
+            }
+            return true;
+        }
+
+        async function resetLibEditCard(exId) {
+            if (!canUseLibraryEditMode()) return false;
+            const hadDraft = Boolean(libEditDrafts[exId]);
+            delete libEditDrafts[exId];
+            const overrides = (typeof getStoredAdminCatalogOverrides === 'function') ? getStoredAdminCatalogOverrides() : {};
+            const hadSavedOverride = Boolean(overrides && overrides[exId]);
+            const isLocalPreview = typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV;
+
+            if (hadSavedOverride && typeof resetSingleExerciseCatalogOverride === 'function') {
+                resetSingleExerciseCatalogOverride(exId);
+                let cloudOk = false;
+                if (!isLocalPreview && typeof publishMasterCatalogToCloud === 'function' && typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof fbDb !== 'undefined' && fbDb) {
+                    try {
+                        cloudOk = await publishMasterCatalogToCloud();
+                    } catch (e) {
+                        cloudOk = false;
+                    }
+                }
+                _hasPendingCloudCatalogSync = !isLocalPreview && !cloudOk;
+            }
+
+            updateLibraryEditSyncBarUI();
+            if (activeLibEditModalExId === exId) {
+                renderLibExerciseEditModalBody(exId);
+            }
+            renderLibraryExerciseCatalog();
+            if (typeof renderAnalytics === 'function' && document.getElementById('analyticsTab')?.classList.contains('active')) {
+                renderAnalytics();
+            }
+            if (typeof showToast === 'function') {
+                showToast(hadSavedOverride ? 'Hareket varsayılan değerlere döndürüldü.' : (hadDraft ? 'Kaydedilmemiş değişiklikler iptal edildi.' : 'Varsayılan değerde.'));
+            }
+            return true;
+        }
+
+        async function syncPendingLibraryEditsToCloud() {
+            if (!canUseLibraryEditMode()) return false;
+            if (typeof publishMasterCatalogToCloud !== 'function' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady || typeof fbDb === 'undefined' || !fbDb) {
+                if (typeof showToast === 'function') showToast('Bulut bağlantısı hazır değil.');
+                return false;
+            }
+            try {
+                const ok = await publishMasterCatalogToCloud();
+                _hasPendingCloudCatalogSync = !ok;
+                updateLibraryEditSyncBarUI();
+                if (typeof showToast === 'function') {
+                    showToast(ok ? 'Tüm değişiklikler buluta eşitlendi.' : 'Buluta eşitleme tamamlanamadı.');
+                }
+                return ok;
+            } catch (e) {
+                if (typeof showToast === 'function') showToast('Bulut eşitlemesi başarısız.');
+                return false;
+            }
+        }
+
+        function setLibraryPage(page, options = {}) {
+            const p = Math.max(1, parseInt(page, 10) || 1);
+            currentLibraryPage = p;
+            renderLibraryExerciseCatalog();
+            if (options && options.scrollToTop === true && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+                const topEl = document.getElementById('libraryTab');
+                const targetY = topEl ? Math.max(0, topEl.offsetTop - 8) : 0;
+                if (options.scrollToTop) window.scrollTo({ top: targetY, behavior: 'smooth' });
+            }
+        }
+
+        function renderLibraryPaginationBar(totalItems, totalPages) {
+            const bar = document.getElementById('libPaginationBar');
+            if (!bar) return;
+            if (totalItems === 0 || totalPages <= 1) {
+                bar.style.display = 'none';
+                bar.innerHTML = '';
+                return;
+            }
+            const pageOptions = [];
+            for (let p = 1; p <= totalPages; p++) {
+                pageOptions.push(`<option value="${p}" ${p === currentLibraryPage ? 'selected' : ''}>${p}</option>`);
+            }
+            bar.style.display = 'flex';
+            bar.innerHTML = `
+                <button type="button" class="lib-page-btn" ${currentLibraryPage <= 1 ? 'disabled' : ''} onclick="setLibraryPage(${currentLibraryPage - 1}, { scrollToTop: true })">‹ Önceki</button>
+                <div class="lib-page-center">
+                    <span>Sayfa</span>
+                    <select class="lib-page-select" aria-label="Sayfa seçin" onchange="setLibraryPage(this.value, { scrollToTop: true })">${pageOptions.join('')}</select>
+                    <span>/ ${totalPages}</span>
+                </div>
+                <button type="button" class="lib-page-btn" ${currentLibraryPage >= totalPages ? 'disabled' : ''} onclick="setLibraryPage(${currentLibraryPage + 1}, { scrollToTop: true })">Sonraki ›</button>
+            `;
+        }
+
+        function switchLibraryExerciseMode(mode) {
+            currentLibraryExerciseMode = (mode === 'cardio' || mode === 'functional') ? mode : 'fitness';
+            currentLibraryPage = 1;
+            updateLibraryModeButtons();
+            renderLibraryExerciseCatalog();
         }
 
         var activeLibSubRegion = 'all';
@@ -597,7 +1126,8 @@
          * Maps an exercise's primary muscles into Library muscle group keys.
          */
         function getLibraryMuscleGroupsForExercise(ex) {
-            const p = (ex && Array.isArray(ex.primaryMuscles)) ? ex.primaryMuscles : [];
+            const rawP = (ex && Array.isArray(ex.primaryMuscles)) ? ex.primaryMuscles : [];
+            const p = (typeof normalizeMainMuscleList === 'function') ? normalizeMainMuscleList(rawP) : rawP;
             const groups = [];
             if (p.includes('chest')) groups.push('chest');
             if (p.includes('back') || p.includes('lats')) groups.push('back');
@@ -785,6 +1315,7 @@
 
         function renderLibraryExerciseCatalog() {
             ensureBilingualExerciseNames();
+            syncLibraryViewModeAccess();
             if (typeof updateLibrarySubTabButtons === 'function') updateLibrarySubTabButtons();
             if (typeof updateLibraryModeButtons === 'function') updateLibraryModeButtons();
             renderLibSubRegionChips();
@@ -827,6 +1358,13 @@
                     smartStatus.textContent = '';
                 }
             }
+
+            const filterSig = `${q}|${muscle}|${activeLibSubRegion}|${equip}|${showExcluded ? 1 : 0}|${currentLibraryExerciseMode}|${activeLibSmartRecoveryFilter ? 1 : 0}`;
+            if (_lastLibFilterSignature && _lastLibFilterSignature !== filterSig) {
+                currentLibraryPage = 1;
+            }
+            _lastLibFilterSignature = filterSig;
+
             const excludedIds = getUserExcludedExerciseIds();
             const excludedSet = new Set(excludedIds);
 
@@ -839,40 +1377,31 @@
                 clearBtn.style.color = '#CBD5E1';
             }
 
-            const cacheKey = `${currentLibraryExerciseMode}|${EXERCISES_DB.length}|${excludedIds.join(',')}`;
-            if (container._libCatalogCacheKey !== cacheKey || !container.querySelector('[data-lib-ex-id]')) {
-                buildLibraryCatalogDOM(container, excludedIds);
-                container._libCatalogCacheKey = cacheKey;
-            }
-
             const filtered = EXERCISES_DB.filter(ex => {
                 const isExcluded = excludedSet.has(ex.id);
-                const isStandaloneCardio = /^cond_/.test(String(ex.id || ''));
-                const isFuncEx = typeof isFunctionalFitnessExercise === 'function'
-                    ? isFunctionalFitnessExercise(ex)
-                    : (Array.isArray(ex.tags) && ex.tags.includes('functional_fitness'));
+                const exMode = (typeof getExerciseLibraryMode === 'function')
+                    ? getExerciseLibraryMode(ex)
+                    : (/^cond_/.test(String(ex.id || '')) ? 'cardio' : (isFunctionalFitnessExercise(ex) ? 'functional' : 'fitness'));
                 if (currentLibraryExerciseMode === 'cardio') {
-                    if (!isStandaloneCardio) return false;
+                    if (exMode !== 'cardio') return false;
                 } else if (currentLibraryExerciseMode === 'functional') {
-                    if (isStandaloneCardio || !isFuncEx) return false;
+                    if (exMode !== 'functional') return false;
                 } else if (!q) {
-                    if (isStandaloneCardio) return false;
-                    if (isFuncEx && muscle !== 'functional_fitness') return false;
+                    if (exMode === 'cardio') return false;
+                    if (exMode === 'functional' && muscle !== 'functional_fitness') return false;
                 }
-                // Arama kutusu doluyken (q varsa) gizlenmiş egzersiz de aramayla eşleşiyorsa kullanıcıya gösterilsin (Gizli etiketiyle)
                 if (!q && (showExcluded ? !isExcluded : isExcluded)) return false;
 
                 if (equip !== 'all' && !(typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex).includes(equip) : ex.equipment === equip)) return false;
 
                 if (muscle !== 'all') {
-                    const p = ex.primaryMuscles || [];
-                    const s = ex.secondaryMuscles || [];
-                    const allM = [...p, ...s];
+                    const rawP = ex.primaryMuscles || [];
+                    const p = (typeof normalizeMainMuscleList === 'function') ? normalizeMainMuscleList(rawP) : rawP;
 
                     if (muscle === 'chest') {
                         if (!p.includes('chest')) return false;
                     } else if (muscle === 'back') {
-                        if (!p.includes('back') && !p.includes('lats')) return false;
+                        if (!p.includes('back') && !rawP.includes('lats')) return false;
                     } else if (muscle === 'shoulders') {
                         if (!p.includes('shoulders')) return false;
                     } else if (muscle === 'legs') {
@@ -881,14 +1410,11 @@
                     } else if (muscle === 'core') {
                         if (!p.includes('core')) return false;
                     } else if (muscle === 'arms') {
-                        if (!p.some(m => ['biceps', 'triceps', 'forearms'].includes(m))) return false;
+                        if (!p.some(m => ['biceps', 'triceps'].includes(m)) && !rawP.includes('forearms')) return false;
                     } else if (muscle === 'conditioning') {
                         if (ex.category !== 'conditioning' && !(ex.tags || []).includes('conditioning') && !ex.isComplex) return false;
                     } else if (muscle === 'functional_fitness') {
-                        const isFunc = typeof isFunctionalFitnessExercise === 'function'
-                            ? isFunctionalFitnessExercise(ex)
-                            : ((ex.tags || []).includes('functional_fitness'));
-                        if (!isFunc) return false;
+                        if (exMode !== 'functional') return false;
                     }
 
                     if (activeLibSubRegion !== 'all') {
@@ -909,6 +1435,10 @@
                 return true;
             });
 
+            if (currentLibraryExerciseMode === 'cardio') {
+                filtered.sort((a, b) => (/^cond_/.test(b.id) ? 1 : 0) - (/^cond_/.test(a.id) ? 1 : 0));
+            }
+
             const badgeText = `${filtered.length} ${currentLibraryExerciseMode === 'cardio' ? 'Kardiyo & Kondisyon' : 'Egzersiz'} ${showExcluded ? '(Gizlenenler)' : ''}`;
             if (countBadge) {
                 countBadge.innerText = badgeText;
@@ -921,31 +1451,30 @@
                 subCountBadge.style.color = '#CBD5E1';
             }
 
-            const visibleIdSet = new Set(filtered.map(ex => ex.id));
-            const cards = container.children;
-            for (let i = 0; i < cards.length; i++) {
-                const card = cards[i];
-                const exId = card.getAttribute('data-lib-ex-id');
-                if (!exId) continue;
-                const isVis = visibleIdSet.has(exId);
-                if (card.style.display !== (isVis ? '' : 'none')) {
-                    card.style.display = isVis ? '' : 'none';
-                }
-            }
+            stopAllLibInlineVideos('');
 
-            const emptyEl = document.getElementById('libCatalogEmptyState');
-            if (emptyEl) {
-                if (filtered.length === 0) {
-                    emptyEl.style.display = 'block';
-                    emptyEl.innerHTML = `
+            const totalPages = Math.max(1, Math.ceil(filtered.length / LIB_PAGE_SIZE));
+            if (currentLibraryPage > totalPages) currentLibraryPage = totalPages;
+            if (currentLibraryPage < 1) currentLibraryPage = 1;
+            const startIdx = (currentLibraryPage - 1) * LIB_PAGE_SIZE;
+            const pageItems = filtered.slice(startIdx, startIdx + LIB_PAGE_SIZE);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div id="libCatalogEmptyState" style="text-align:center; padding:32px 16px; background:#121024; border-radius:12px; border:1px dashed rgba(167, 139, 250, 0.25); color:#F8FAFC;">
                         <div style="font-size:13.5px; font-weight:800; color:#FFFFFF; margin-bottom:4px;">${showExcluded ? 'Kişisel Havuzunuzdan Gizlenmiş Egzersiz Yok' : 'Aramanıza Uygun Egzersiz Bulunamadı'}</div>
                         <div style="font-size:12px; color:#CBD5E1; margin-bottom:12px;">${showExcluded ? 'Bir hareketi istemediğinizde "Gizle" butonuna basarak bu listeye alabilirsiniz.' : 'Filtreleri veya arama kelimesini değiştirerek tekrar deneyebilirsiniz.'}</div>
                         ${!showExcluded ? `<button type="button" class="btn btn-outline" style="font-size:11px; padding:6px 12px; background:#181530; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.35);" onclick="activeLibSmartRecoveryFilter=false; document.getElementById('libExSearchInput').value=''; document.getElementById('libExMuscleFilter').value='all'; document.getElementById('libExEquipFilter').value='all'; renderLibraryExerciseCatalog();">Filtreleri Sıfırla</button>` : ''}
-                    `;
-                } else {
-                    emptyEl.style.display = 'none';
-                }
+                    </div>
+                `;
+            } else {
+                container.innerHTML = pageItems.map(ex => {
+                    const isExcluded = excludedSet.has(ex.id);
+                    return renderNormalLibraryCard(ex, isExcluded);
+                }).join('');
             }
+
+            renderLibraryPaginationBar(filtered.length, totalPages);
             syncLibraryProgramTrayUI();
         }
 
@@ -2107,6 +2636,18 @@
         window.updateLibraryTrayExerciseReps = updateLibraryTrayExerciseReps;
         window.removeLibraryTrayExercise = removeLibraryTrayExercise;
         window.finishLibraryTrayAction = finishLibraryTrayAction;
+        window.syncLibraryViewModeAccess = syncLibraryViewModeAccess;
+        window.switchLibraryViewMode = switchLibraryViewMode;
+        window.openLibExerciseEditModal = openLibExerciseEditModal;
+        window.closeLibExerciseEditModal = closeLibExerciseEditModal;
+        window.toggleLibCardMediaPlay = toggleLibCardMediaPlay;
+        window.setLibEditDraftGroup = setLibEditDraftGroup;
+        window.toggleLibEditDraftEquipment = toggleLibEditDraftEquipment;
+        window.toggleLibEditDraftMuscle = toggleLibEditDraftMuscle;
+        window.saveLibEditCard = saveLibEditCard;
+        window.resetLibEditCard = resetLibEditCard;
+        window.syncPendingLibraryEditsToCloud = syncPendingLibraryEditsToCloud;
+        window.setLibraryPage = setLibraryPage;
 
         function switchExDetailTab(tab) {
             document.getElementById('btnExDetailTabForm').classList.toggle('active', tab === 'form');

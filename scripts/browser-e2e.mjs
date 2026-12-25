@@ -497,10 +497,21 @@ async function run() {
       });
       await sleep(150);
 
-      const beforeCount = await page.evaluate(() => {
-        return Array.from(document.querySelectorAll('#libExercisesCatalogGrid .lib-ex-card'))
-          .filter(el => el.style.display !== 'none').length;
+      const beforeState = await page.evaluate(() => {
+        const visibleCards = Array.from(document.querySelectorAll('#libExercisesCatalogGrid .lib-ex-card'))
+          .filter(el => el.style.display !== 'none');
+        const firstCard = visibleCards[0] || null;
+        const hasPrimary = Boolean(firstCard && firstCard.querySelector('.lib-card-primary-muscle')?.textContent?.trim());
+        const hasEquip = Boolean(firstCard && firstCard.querySelector('.lib-card-equipment')?.textContent?.trim());
+        const badgeText = document.getElementById('libExCountBadge')?.innerText || '0';
+        return {
+          pageCards: visibleCards.length,
+          totalCount: parseInt(String(badgeText), 10) || 0,
+          hasPrimary,
+          hasEquip
+        };
       });
+      const beforeCount = beforeState.totalCount;
 
       // İlk görünür kartın bilgi (i) butonuna tıkla (#wkExQuickInfoModalOverlay açılır)
       await page.evaluate(() => {
@@ -525,9 +536,8 @@ async function run() {
 
       const midState = await page.evaluate(() => {
         const excluded = typeof getUserExcludedExerciseIds === 'function' ? getUserExcludedExerciseIds() : [];
-        const count = Array.from(document.querySelectorAll('#libExercisesCatalogGrid .lib-ex-card'))
-          .filter(el => el.style.display !== 'none').length;
-        return { excludedCount: excluded.length, count, firstId: excluded[0] || null };
+        const badgeText = document.getElementById('libExCountBadge')?.innerText || '0';
+        return { excludedCount: excluded.length, count: parseInt(String(badgeText), 10) || 0, firstId: excluded[0] || null };
       });
 
       // Gizlenenler kutucuğunu işaretleyip çıkan gizli karttaki geri açma butonuna tıkla
@@ -557,15 +567,14 @@ async function run() {
 
       const afterState = await page.evaluate(() => {
         const excluded = typeof getUserExcludedExerciseIds === 'function' ? getUserExcludedExerciseIds() : [];
-        const count = Array.from(document.querySelectorAll('#libExercisesCatalogGrid .lib-ex-card'))
-          .filter(el => el.style.display !== 'none').length;
-        return { excludedCount: excluded.length, count };
+        const badgeText = document.getElementById('libExCountBadge')?.innerText || '0';
+        return { excludedCount: excluded.length, count: parseInt(String(badgeText), 10) || 0 };
       });
 
-      const ok = beforeCount > 0 && midState.excludedCount === 1 && midState.count === beforeCount - 1 && afterState.excludedCount === 0 && afterState.count === beforeCount;
+      const ok = beforeCount > 0 && beforeState.pageCards >= 1 && beforeState.pageCards <= 6 && beforeState.hasPrimary && beforeState.hasEquip && midState.excludedCount === 1 && midState.count === beforeCount - 1 && afterState.excludedCount === 0 && afterState.count === beforeCount;
       return {
         ok,
-        actual: `başlangıç=${beforeCount}, gizlenince=${midState.count}(excluded=${midState.excludedCount}), geriAçılınca=${afterState.count}(excluded=${afterState.excludedCount})`
+        actual: `sayfaKart=${beforeState.pageCards}, başlangıç=${beforeCount}, gizlenince=${midState.count}(excluded=${midState.excludedCount}), geriAçılınca=${afterState.count}(excluded=${afterState.excludedCount})`
       };
     });
 

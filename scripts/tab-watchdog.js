@@ -6097,6 +6097,111 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         );
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T80',
+      owner: 'library-guard',
+      title: 'Kütüphane 6-Kart Sayfalama, Kalem İkonuyla Tekil Düzenleme Modalı & Çapraz Şef/Bulut Senkronu',
+      expected: 'Normal=6 kart/sayfa + primer/alet satırı, sporcuda kalem yok, yöneticide kalem->modal -> Kütüphane/Üretici/Analiz + Bulut override korunumu',
+      run: async () => {
+        ctx.__seedState();
+        const res = await vm.runInContext(`(async () => {
+          switchLibraryExerciseMode('fitness');
+          renderLibraryExerciseCatalog();
+
+          const grid = document.getElementById('libExercisesCatalogGrid');
+          const p1Html = String(grid ? grid.innerHTML : '');
+          const p1Count = (p1Html.match(/class="lib-ex-card /g) || []).length;
+          const badgeTotal = parseInt(String(document.getElementById('libExCountBadge')?.innerText || '0'), 10);
+          const hasPrimaryAndEquip = p1Html.includes('lib-card-primary-muscle') && p1Html.includes('lib-card-equipment');
+
+          setLibraryPage(2, { scrollToTop: false });
+          const p2Html = String(grid ? grid.innerHTML : '');
+          const p2Count = (p2Html.match(/class="lib-ex-card /g) || []).length;
+          const p2Different = p1Html !== p2Html;
+
+          setLibraryPage(1, { scrollToTop: false });
+          const nonAdminNoPencil = !String(grid ? grid.innerHTML : '').includes('lib-card-edit-btn');
+          const nonAdminModalBlocked = openLibExerciseEditModal('db_bench_press') === false;
+
+          const prevSess = getSession();
+          setSession({ userId: 'usr_admin', username: 'admin', name: 'Admin', role: 'admin', authVerified: true, status: 'approved' });
+          syncLibraryViewModeAccess();
+          renderLibraryExerciseCatalog();
+          const adminHasPencil = String(grid ? grid.innerHTML : '').includes('data-lib-edit-btn="db_bench_press"');
+
+          const modalOpened = openLibExerciseEditModal('db_bench_press') === true
+            && Boolean(document.getElementById('libExerciseEditModal')?.classList?.contains('active'))
+            && String(document.getElementById('libEditModalBody')?.innerHTML || '').includes('Kart Gösterimi');
+
+          setLibEditDraftGroup('db_bench_press', 'functional');
+          toggleLibEditDraftEquipment('db_bench_press', 'dumbbell'); // remove dumbbell
+          toggleLibEditDraftEquipment('db_bench_press', 'kettlebell'); // add kettlebell -> [bench, kettlebell]
+          toggleLibEditDraftMuscle('db_bench_press', 'primary', 'chest'); // remove chest
+          toggleLibEditDraftMuscle('db_bench_press', 'primary', 'back');
+          toggleLibEditDraftMuscle('db_bench_press', 'primary', 'shoulders');
+          toggleLibEditDraftMuscle('db_bench_press', 'secondary', 'back'); // moves back from primary -> secondary
+          toggleLibEditDraftMuscle('db_bench_press', 'primary', 'back'); // moves back from secondary -> primary
+          toggleLibEditDraftMuscle('db_bench_press', 'secondary', 'core');
+          await saveLibEditCard('db_bench_press');
+          const modalClosedAfterSave = !document.getElementById('libExerciseEditModal')?.classList?.contains('active');
+
+          const editedEx = EXERCISES_DB.find(e => e.id === 'db_bench_press');
+          const modeOk = getExerciseLibraryMode(editedEx) === 'functional' && isFunctionalFitnessExercise(editedEx) === true;
+          const reqs = getExerciseRequiredEquipments(editedEx);
+          const equipOk = reqs.includes('kettlebell') && reqs.includes('bench') && !reqs.includes('dumbbell')
+            && isExerciseEquipmentAvailable(editedEx, ['dumbbell', 'bench']) === false
+            && isExerciseEquipmentAvailable(editedEx, ['kettlebell', 'bench']) === true;
+
+          const spec = resolveExerciseBiomechanics(editedEx.name, editedEx.muscle, editedEx.category, editedEx.id);
+          const anat = getExerciseAnatomy(editedEx);
+          const allSpecPrimaries = spec ? [spec.primary, ...(Array.isArray(spec.extraPrimaries) ? spec.extraPrimaries : [])] : [];
+          const analyticsOk = Boolean(
+            spec && allSpecPrimaries.includes('Sırt') && allSpecPrimaries.includes('Omuz')
+            && spec.sec && spec.sec['Karın/Core'] === 0.35
+            && anat && Array.isArray(anat.primarySubKeys) && !anat.primarySubKeys.includes('chest_mid')
+          );
+
+          const savedOv = getStoredAdminCatalogOverrides();
+          window.applyCloudMasterCatalogPayload({
+            version: 999,
+            exercises: EXERCISES_DB.slice(0, 10),
+            exerciseOverridesJson: JSON.stringify(savedOv)
+          }, false);
+          const survivedCloudMerge = Boolean(
+            EXERCISES_DB.find(e => e.id === 'db_bench_press')?.primaryMuscles?.includes('back')
+          );
+
+          await resetLibEditCard('db_bench_press');
+          const restoredEx = EXERCISES_DB.find(e => e.id === 'db_bench_press');
+          const resetOk = Boolean(
+            restoredEx
+            && restoredEx.primaryMuscles.includes('chest')
+            && getExerciseLibraryMode(restoredEx) === 'fitness'
+            && getExerciseRequiredEquipments(restoredEx).includes('dumbbell')
+            && Object.keys(getStoredAdminCatalogOverrides()).length === 0
+          );
+
+          if (prevSess) setSession(prevSess);
+          syncLibraryViewModeAccess();
+
+          return {
+            p1Count, p2Count, badgeTotal, hasPrimaryAndEquip, p2Different,
+            nonAdminNoPencil, nonAdminModalBlocked, adminHasPencil, modalOpened, modalClosedAfterSave,
+            modeOk, equipOk, analyticsOk, survivedCloudMerge, resetOk
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.p1Count === 6 && res.p2Count === 6 && res.badgeTotal === 86
+          && res.hasPrimaryAndEquip && res.p2Different
+          && res.nonAdminNoPencil && res.nonAdminModalBlocked
+          && res.adminHasPencil && res.modalOpened && res.modalClosedAfterSave
+          && res.modeOk && res.equipOk && res.analyticsOk
+          && res.survivedCloudMerge && res.resetOk
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 
