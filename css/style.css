@@ -6371,7 +6371,7 @@
             backdrop-filter: blur(18px) !important;
             -webkit-backdrop-filter: blur(18px) !important;
             border-bottom: 1.5px solid #E2E8F0 !important;
-            padding: 12px 16px !important;
+            padding: 8px 14px !important;
             box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
         }
 
@@ -7134,7 +7134,7 @@
             background: #F0FDF4 !important;
             border: 1.5px solid #86EFAC !important;
             border-radius: 16px !important;
-            padding: 12px 16px !important;
+            padding: 8px 14px !important;
             margin-bottom: 16px !important;
             font-size: 12.5px;
             color: #166534 !important;
@@ -7811,10 +7811,10 @@
 
         /* Wish Row */
         .ai-unified-wish-row {
-            margin-top: 14px;
+            margin-top: 6px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
         }
 
         .ai-unified-wish-label {
@@ -7830,7 +7830,7 @@
             background: #FFFFFF !important;
             border: 1.5px solid #CBD5E1 !important;
             border-radius: 12px !important;
-            padding: 12px 16px !important;
+            padding: 8px 14px !important;
             color: #0F172A !important;
             font-size: 13px !important;
             outline: none !important;
@@ -7849,12 +7849,12 @@
 
         /* CTA */
         .ai-unified-cta-row {
-            margin-top: 22px !important;
+            margin-top: 10px !important;
         }
 
         .btn-ai-unified-cta {
             width: 100% !important;
-            padding: 15px 22px !important;
+            padding: 12px 18px !important;
             font-size: 15.5px !important;
             font-weight: 900 !important;
             letter-spacing: 0.3px !important;
@@ -17262,7 +17262,7 @@ body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap.is-list-mode {
     background: transparent;
     border: none;
     border-top: 1px solid rgba(255, 255, 255, 0.07);
-    padding: 7px 4px;
+    padding: 5px 4px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -18591,4 +18591,62 @@ body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap.is-list-mode {
     object-fit: contain;
     display: block;
     margin: 0 auto;
+}
+
+/* Üretici Ortak Fonksiyonel Fitness Önceliklendirme Butonu */
+.gen-func-priority-bar {
+    margin: 2px 0 4px;
+    display: flex;
+    align-items: center;
+}
+.gen-func-priority-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    background: #121024;
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    border-radius: 9px;
+    padding: 5px 10px;
+    color: #E2E8F0;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.gen-func-priority-btn:hover {
+    border-color: rgba(167, 139, 250, 0.55);
+    color: #FFFFFF;
+}
+.gen-func-priority-btn.active {
+    background: rgba(139, 92, 246, 0.22);
+    border-color: #8B5CF6;
+    color: #FFFFFF;
+}
+.gen-func-check {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border-radius: 4px;
+    border: 1.5px solid rgba(167, 139, 250, 0.6);
+    background: #0B0A14;
+    position: relative;
+    display: inline-block;
+}
+.gen-func-priority-btn.active .gen-func-check {
+    background: #8B5CF6;
+    border-color: #8B5CF6;
+}
+.gen-func-priority-btn.active .gen-func-check::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 5px;
+    height: 9px;
+    border: solid #FFFFFF;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
 }

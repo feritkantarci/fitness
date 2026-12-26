@@ -2296,7 +2296,7 @@
       "upper"
     ],
     "weightKey": "",
-    "primarySubMuscles": "Orta Göğüs, Alt Göğüs",
+    "primarySubMuscles": "Orta Göğüs",
     "secondarySubMuscles": "Ön Omuz",
     "biomechanicalProof": "Dirsekleri büküp açmadan kolları önde birbirine kavuşturmak (sarılmak gibi), tricepsi devre dışı bırakır ve doğrudan orta ile iç göğüs liflerini sıkıştırır.",
     "fitCategory": "flye",
@@ -3585,66 +3585,6 @@
       "TRICEPS"
     ],
     "garminMatchType": "exact_verified"
-  },
-  {
-    "category": "core",
-    "cue": "Bir elinde baş üstünde dambıl, diğer elinde bacak yanında ağır dambıl tut. Asimetrik yüke direnerek dimdik yürü.",
-    "diagram": "assets/diagrams/seq_farmers_walk.svg",
-    "equipment": "dumbbell",
-    "id": "cross_body_carry",
-    "isComplex": false,
-    "mechanic": "compound",
-    "muscle": "Yan Karın, Derin İç Karın, Ön Omuz",
-    "name": "Çapraz Dambıl Taşıma",
-    "positions": [
-      {
-        "badge": "setup",
-        "desc": "Bir el baş üstünde kilitli, diğer el bacak yanında ağır dambılla dik duruş al.",
-        "phase": "1. Çapraz Yük Kurulumu"
-      },
-      {
-        "badge": "action",
-        "desc": "Vücudun eğilmesine izin vermeden yan karın kaslarını sıkarak dik bir çizgide yürü.",
-        "phase": "2. Asimetrik Yürüyüş"
-      },
-      {
-        "badge": "finish",
-        "desc": "Ağırlıkları kontrollü indirip ellerin görevini değiştirerek aynı mesafeyi tekrarla.",
-        "phase": "3. Kol Değişimi"
-      }
-    ],
-    "primaryMuscles": [
-      "core",
-      "shoulders"
-    ],
-    "secondaryMuscles": [
-      "glutes",
-      "core"
-    ],
-    "tags": [
-      "core",
-      "full_body",
-      "functional_fitness"
-    ],
-    "weightKey": "",
-    "primarySubMuscles": "Yan Karın, Derin İç Karın, Ön Omuz",
-    "secondarySubMuscles": "Yan Omuz, Üst Sırt & Trapez, Ön Kol & Dış Pazı, Yan Kalça",
-    "biomechanicalProof": "Bir dambılı baş üstünde, diğerini yanda tutarak yürümek; hem üstteki omuz denge kaslarını hem de çapraz yan karın ve bel kaslarını çalıştırır.",
-    "fitCategory": "carry",
-    "fitName": "farmers_walk",
-    "fitNote": "Çapraz Carry",
-    "garminPrimaryMuscles": [
-      "FOREARM"
-    ],
-    "garminSecondaryMuscles": [
-      "HAMSTRINGS",
-      "QUADS",
-      "LOWER_BACK",
-      "TRAPS",
-      "SHOULDERS"
-    ],
-    "garminMatchType": "exact_verified",
-    "searchAliases": "Çapraz Taşıma (Cross-Body Carry)"
   },
   {
     "category": "legs_quad",
@@ -6180,6 +6120,560 @@
     ],
     "garminSecondaryMuscles": [
       "GLUTES",
+      "SHOULDERS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "Vücudu baş-topuk düz çizgide tut, dirsekleri 45° geriye bükerek göğsü yere yaklaştır ve güçlüce it.",
+    "diagram": "assets/diagrams/seq_pushup.svg",
+    "equipment": "bodyweight",
+    "id": "bw_classic_pushup",
+    "isComplex": false,
+    "mechanic": "compound",
+    "difficulty": "beginner",
+    "muscle": "Orta Göğüs",
+    "name": "Klasik Şınav",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Eller omuz genişliğinden biraz açık, kalça ve karın sıkı, vücut düz bir plank hattında.",
+        "phase": "1. Başlangıç (Plank Kurulumu)"
+      },
+      {
+        "badge": "action",
+        "desc": "Nefes alarak dirsekleri gövdeye 45° açıyla indir ve göğsü yere 2-3 cm kalana kadar yaklaştır.",
+        "phase": "2. Kontrollü İniş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Nefes vererek avuç içleriyle yeri it, kolları kilitle ve göğsü sık.",
+        "phase": "3. Tepe İtiş"
+      }
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "shoulders",
+      "core"
+    ],
+    "tags": [
+      "full_body",
+      "upper_push",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Orta Göğüs",
+    "secondarySubMuscles": "Ön Omuz, Arka Kol Dış Baş, Ön Karın",
+    "biomechanicalProof": "Yatay düzlemde vücut ağırlığını 45° dirsek açısıyla itmek orta ve alt göğsü dengeli çalıştırırken karın duvarını izometrik korur.",
+    "fitCategory": "push_up",
+    "fitName": "push_up",
+    "fitNote": "",
+    "garminPrimaryMuscles": [
+      "CHEST"
+    ],
+    "garminSecondaryMuscles": [
+      "TRICEPS",
+      "SHOULDERS",
+      "ABS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "Elleri sağlam bir yükseltiye koy, beli çukurlaştırmadan göğsü kenara indirip it.",
+    "diagram": "assets/diagrams/seq_pushup.svg",
+    "equipment": "bodyweight",
+    "id": "bw_incline_pushup",
+    "isComplex": false,
+    "mechanic": "compound",
+    "difficulty": "beginner",
+    "muscle": "Alt Göğüs",
+    "name": "Eğimli Şınav",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Elleri masa veya sağlam yükselti üzerine omuz genişliğinde yerleştir, gövde düz.",
+        "phase": "1. Yüksek Destek Kurulumu"
+      },
+      {
+        "badge": "action",
+        "desc": "Dirsekleri 45° açıyla büküp göğsü destek kenarına kontrollü indir.",
+        "phase": "2. Kontrollü İniş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Nefes vererek gövde bütünlüğünü bozmadan başlangıca it.",
+        "phase": "3. Tepe İtiş"
+      }
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "shoulders"
+    ],
+    "tags": [
+      "full_body",
+      "upper_push",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Alt Göğüs",
+    "secondarySubMuscles": "Ön Omuz, Arka Kol Dış Baş",
+    "biomechanicalProof": "Gövde açısını yükseltmek eklem ve omuz yükünü azaltarak başlangıç seviyesinde göğüs itişini güvenli kılar.",
+    "fitCategory": "push_up",
+    "fitName": "incline_push_up",
+    "fitNote": "",
+    "garminPrimaryMuscles": [
+      "CHEST"
+    ],
+    "garminSecondaryMuscles": [
+      "TRICEPS",
+      "SHOULDERS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "legs_hinge",
+    "cue": "Topuklardan yere bas, beli aşırı bükmeden kalçayı yukarı kaldır ve tepede 1 saniye sık.",
+    "diagram": "assets/diagrams/seq_db_rdl.svg",
+    "equipment": "bodyweight",
+    "id": "bw_hip_bridge",
+    "isComplex": false,
+    "mechanic": "compound",
+    "difficulty": "beginner",
+    "muscle": "Ana Kalça",
+    "name": "Kalça Köprüsü",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Sırtüstü uzan, dizler bükülü ve ayak tabanları kalça genişliğinde yere tam basılı.",
+        "phase": "1. Sırtüstü Kurulum"
+      },
+      {
+        "badge": "action",
+        "desc": "Topuklarla yeri iterek kalçayı diz-kalça-omuz düz hattına kadar yukarı kaldır.",
+        "phase": "2. Kalça İtişi"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepede kalçayı 1 saniye sık, belini çukurlaştırmadan kontrollü yere indir.",
+        "phase": "3. Tepe Sıkıştırma"
+      }
+    ],
+    "primaryMuscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "secondaryMuscles": [
+      "core"
+    ],
+    "tags": [
+      "full_body",
+      "legs_hinge",
+      "lower"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Ana Kalça, Arka Bacak",
+    "secondarySubMuscles": "Ön Karın, Derin İç Karın",
+    "biomechanicalProof": "Sırtüstü kalça ekstansiyonu omurgaya dikey yük bindirmeden kalça ve arka bacağı güvenli şekilde aktive eder.",
+    "fitCategory": "hip_raise",
+    "fitName": "glute_bridge",
+    "fitNote": "",
+    "garminPrimaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS"
+    ],
+    "garminSecondaryMuscles": [
+      "ABS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Yüzüstü uzan, göğsü yerden hafifçe kaldırıp dirsekleri kaburgaya doğru çekerek kürek kemiklerini sık.",
+    "diagram": "assets/diagrams/seq_db_row.svg",
+    "equipment": "bodyweight",
+    "id": "bw_superman_pull",
+    "isComplex": false,
+    "mechanic": "compound",
+    "difficulty": "beginner",
+    "muscle": "Orta Sırt",
+    "name": "Yüzüstü Sırt Çekiş",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Yüzüstü uzan, kolları baş üstüne uzat, boyun nötr ve bakışlar yere dönük.",
+        "phase": "1. Yüzüstü Kurulum"
+      },
+      {
+        "badge": "action",
+        "desc": "Göğsü yerden hafifçe kaldırırken dirsekleri gövde yanına doğru çekip W formu oluştur.",
+        "phase": "2. Kürek Kemiği Çekişi"
+      },
+      {
+        "badge": "finish",
+        "desc": "Orta sırtı 1 saniye sıkıp kolları kontrollü ileri uzat.",
+        "phase": "3. Tepe Sıkıştırma"
+      }
+    ],
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "glutes"
+    ],
+    "tags": [
+      "full_body",
+      "upper_pull",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Orta Sırt, Kanatlar",
+    "secondarySubMuscles": "Arka Omuz, Ana Kalça",
+    "biomechanicalProof": "Ekipmansız ortamda yerçekimine karşı skapular retraksiyon ile orta sırt ve kanat kaslarını çalıştırır.",
+    "fitCategory": "back_extension",
+    "fitName": "superman",
+    "fitNote": "Yüzüstü Sırt Çekiş",
+    "garminPrimaryMuscles": [
+      "LATS",
+      "MIDDLE_BACK"
+    ],
+    "garminSecondaryMuscles": [
+      "SHOULDERS",
+      "GLUTES"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Başparmaklar tavana dönük şekilde kolları Y ve T açılarında yukarı kaldırıp kürek kemiklerini birleştir.",
+    "diagram": "assets/diagrams/seq_db_row.svg",
+    "equipment": "bodyweight",
+    "id": "bw_prone_y_raise",
+    "isComplex": false,
+    "mechanic": "isolation",
+    "difficulty": "beginner",
+    "muscle": "Orta Sırt",
+    "name": "Yüzüstü Y-T Sırt Açışı",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Yüzüstü uzan, alın yere yakın ve boyun rahat, kollar Y açısında ileri uzatılı.",
+        "phase": "1. Başlangıç (Y Pozisyonu)"
+      },
+      {
+        "badge": "action",
+        "desc": "Omuzları kulaklardan uzak tutarak kolları yukarı kaldır ve sonra T açısına aç.",
+        "phase": "2. Y-T Kaldırış"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepede arka omuz ve orta sırtı 1 saniye sıkıp yavaşça indir.",
+        "phase": "3. Kontrollü İniş"
+      }
+    ],
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "traps"
+    ],
+    "tags": [
+      "full_body",
+      "upper_pull",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Orta Sırt",
+    "secondarySubMuscles": "Üst Sırt & Trapez",
+    "biomechanicalProof": "Düşük eklem stresiyle alt trapez ve arka omuzu izole ederek postür dengesini güçlendirir.",
+    "fitCategory": "shoulder_raise",
+    "fitName": "prone_y_raise",
+    "fitNote": "Yüzüstü Y-T Sırt Açışı",
+    "garminPrimaryMuscles": [
+      "MIDDLE_BACK",
+      "SHOULDERS"
+    ],
+    "garminSecondaryMuscles": [
+      "TRAPS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "Bandı sırt arkasına sabitle, dirsekleri 45° açıda tutarak elleri göğüs hizasından ileri it.",
+    "diagram": "assets/diagrams/seq_floor_press.svg",
+    "equipment": "resistance_band",
+    "id": "rb_chest_press",
+    "isComplex": false,
+    "mechanic": "compound",
+    "difficulty": "beginner",
+    "muscle": "Orta Göğüs",
+    "name": "Direnç Bandı Göğüs Presi",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Bandı kürek kemiklerinin altından geçirip iki ucunu avuçla, dirsekler göğüs hizasında.",
+        "phase": "1. Bant Kurulumu"
+      },
+      {
+        "badge": "action",
+        "desc": "Nefes vererek elleri göğüs önünde birbirine yaklaştıracak şekilde ileri it.",
+        "phase": "2. İleri İtiş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepede göğsü 1 saniye sık ve gerginliği bırakmadan geri getir.",
+        "phase": "3. Tepe Sıkıştırma"
+      }
+    ],
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "shoulders"
+    ],
+    "tags": [
+      "full_body",
+      "upper_push",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Orta Göğüs",
+    "secondarySubMuscles": "Ön Omuz, Arka Kol Dış Baş",
+    "biomechanicalProof": "Artan bant direnciyle itişin sonunda göğüs kasında yüksek kasılma sağlar ve ekleme nazik yük bindirir.",
+    "fitCategory": "bench_press",
+    "fitName": "band_chest_press",
+    "fitNote": "Direnç Bandı Göğüs Presi",
+    "garminPrimaryMuscles": [
+      "CHEST"
+    ],
+    "garminSecondaryMuscles": [
+      "TRICEPS",
+      "SHOULDERS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Bandı göz hizasına sabitle, dirsekleri yukarıda tutarak bandı alnına doğru çek ve dışa döndür.",
+    "diagram": "assets/diagrams/seq_db_row.svg",
+    "equipment": "resistance_band",
+    "id": "rb_face_pull",
+    "isComplex": false,
+    "mechanic": "isolation",
+    "difficulty": "beginner",
+    "muscle": "Arka Omuz & Sırt",
+    "name": "Direnç Bandı Face Pull",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Bandı sabit noktaya geçir, kollar önde gergin, ayaklar dengeli.",
+        "phase": "1. Sabit Kurulum"
+      },
+      {
+        "badge": "action",
+        "desc": "Dirsekleri omuz hizasında tutarak bandı yüzüne doğru çek ve elleri iki yana aç.",
+        "phase": "2. Yüz Hizası Çekiş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Kürek kemiklerini ve arka omuzu 1 saniye sıkıp kontrollü uzat.",
+        "phase": "3. Dış Rotasyon Sıkışı"
+      }
+    ],
+    "primaryMuscles": [
+      "back",
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "tags": [
+      "full_body",
+      "upper_pull",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Arka Omuz, Orta Sırt",
+    "secondarySubMuscles": "Pazı Dış Baş",
+    "biomechanicalProof": "Direnç bandıyla dış rotasyon ve yatay çekişi birleştirerek omuz sağlığını ve postürü korur.",
+    "fitCategory": "row",
+    "fitName": "band_face_pull",
+    "fitNote": "Direnç Bandı Face Pull",
+    "garminPrimaryMuscles": [
+      "SHOULDERS",
+      "MIDDLE_BACK"
+    ],
+    "garminSecondaryMuscles": [
+      "BICEPS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Bandın ortasına bas, dirsekleri gövde yanında kilitleyip avuçlar yukarı bakacak şekilde bük.",
+    "diagram": "assets/diagrams/seq_biceps_curl.svg",
+    "equipment": "resistance_band",
+    "id": "rb_biceps_curl",
+    "isComplex": false,
+    "mechanic": "isolation",
+    "difficulty": "beginner",
+    "muscle": "Ön Kol",
+    "name": "Direnç Bandı Biceps Curl",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "İki ayakla bandın ortasına bas, dirsekler yanlarda sabit, sırt dik.",
+        "phase": "1. Başlangıç (Gergin Bant)"
+      },
+      {
+        "badge": "action",
+        "desc": "Üst kolları oynatmadan bandı omuzlara doğru bük.",
+        "phase": "2. Yukarı Büküş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepede pazıyı 1 saniye sıkıp kontrollü indir.",
+        "phase": "3. Tepe Sıkıştırma"
+      }
+    ],
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "forearms"
+    ],
+    "tags": [
+      "upper_pull",
+      "upper"
+    ],
+    "weightKey": "",
+    "primarySubMuscles": "Pazı İç Baş, Pazı Dış Baş",
+    "secondarySubMuscles": "Ön Kol & Dış Pazı",
+    "biomechanicalProof": "Bant gerilimi hareketin tepe noktasında direnci artırarak ön kol ve pazıyı sürekli gerilim altında tutar.",
+    "fitCategory": "curl",
+    "fitName": "band_biceps_curl",
+    "fitNote": "Direnç Bandı Biceps Curl",
+    "garminPrimaryMuscles": [
+      "BICEPS"
+    ],
+    "garminSecondaryMuscles": [
+      "FOREARMS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "pull",
+    "cue": "Dirsekleri bel yanında sabitle, belden savurma yapmadan dambılları kontrollü yukarı bük.",
+    "diagram": "assets/diagrams/seq_biceps_curl.svg",
+    "equipment": "dumbbell",
+    "id": "db_biceps_curl",
+    "isComplex": false,
+    "mechanic": "isolation",
+    "difficulty": "beginner",
+    "muscle": "Ön Kol",
+    "name": "Dambıl Biceps Curl",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Ayakta dik dur, avuç içleri karşıya dönük, dirsekler gövde yanında sabit.",
+        "phase": "1. Başlangıç Duruşu"
+      },
+      {
+        "badge": "action",
+        "desc": "Sadece dirsek ekleminden bükerek dambılları omuz hizasına kaldır.",
+        "phase": "2. Kontrollü Büküş"
+      },
+      {
+        "badge": "finish",
+        "desc": "Tepede 1 saniye sıkıp 2-3 saniyede yavaşça başlangıca indir.",
+        "phase": "3. Eksantrik İniş"
+      }
+    ],
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "forearms"
+    ],
+    "tags": [
+      "upper_pull",
+      "upper"
+    ],
+    "weightKey": "curl",
+    "primarySubMuscles": "Pazı İç Baş, Pazı Dış Baş",
+    "secondarySubMuscles": "Ön Kol & Dış Pazı",
+    "biomechanicalProof": "Avuç içleri yukarı dönük (supine) büküş pazının her iki başını doğrudan ve izole çalıştırır.",
+    "fitCategory": "curl",
+    "fitName": "dumbbell_biceps_curl",
+    "fitNote": "",
+    "garminPrimaryMuscles": [
+      "BICEPS"
+    ],
+    "garminSecondaryMuscles": [
+      "FOREARMS"
+    ],
+    "garminMatchType": "exact_verified"
+  },
+  {
+    "category": "push",
+    "cue": "Gövdeyi öne eğ, üst kolu yere paralel sabitle ve yalnızca ön kolu geriye doğru düzleştir.",
+    "diagram": "assets/diagrams/seq_overhead_triceps.svg",
+    "equipment": "dumbbell",
+    "id": "db_triceps_kickback",
+    "isComplex": false,
+    "mechanic": "isolation",
+    "difficulty": "beginner",
+    "muscle": "Arka Kol",
+    "name": "Dambıl Triceps Kickback",
+    "positions": [
+      {
+        "badge": "setup",
+        "desc": "Dizler hafif bükülü, gövde düz ve öne eğik, dirsekler gövde yanında yukarıda sabit.",
+        "phase": "1. Menteşe Kurulumu"
+      },
+      {
+        "badge": "action",
+        "desc": "Dirseği düşürmeden ön kolu geriye doğru tam düz olana kadar it.",
+        "phase": "2. Geriye Kilitleme"
+      },
+      {
+        "badge": "finish",
+        "desc": "Arka kolda 1 saniye sıkıştırma yapıp 90° açıya geri dön.",
+        "phase": "3. Tepe Sıkıştırma"
+      }
+    ],
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [
+      "shoulders"
+    ],
+    "tags": [
+      "upper_push",
+      "upper"
+    ],
+    "weightKey": "triceps",
+    "primarySubMuscles": "Arka Kol Dış Baş, Arka Kol Uzun Baş",
+    "secondarySubMuscles": "Arka Omuz",
+    "biomechanicalProof": "Üst kol gövde arkasında sabitken dirseği tam düzleştirmek arka kolun uzun ve dış başını zirve gerilimde çalıştırır.",
+    "fitCategory": "triceps_extension",
+    "fitName": "dumbbell_kickback",
+    "fitNote": "",
+    "garminPrimaryMuscles": [
+      "TRICEPS"
+    ],
+    "garminSecondaryMuscles": [
       "SHOULDERS"
     ],
     "garminMatchType": "exact_verified"

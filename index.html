@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=386">
+    <link rel="stylesheet" href="css/style.css?v=387">
     <style>
         /* CRITICAL STYLES TO PREVENT FOUC / UNSTYLED FLASH */
         html, body { background-color: #0B0A14; color: #F8FAFC; color-scheme: dark; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -260,7 +260,7 @@
                         <span class="modern-brand-title" translate="no">Çelik Kodu</span>
                         <div class="modern-brand-subrow">
                             <span id="headerActiveTabLabel">ÜRETİCİ</span>
-                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v386</span>
+                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v387</span>
                         </div>
                     </div>
                 </div>
@@ -292,7 +292,7 @@
                         <div class="header-popup-status-row">
                             <span class="header-popup-status-label">Sistem Durumu</span>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v386</span>
+                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v387</span>
                                 <span class="cloud-sync-badge" id="headerCloudSyncBadge" onclick="if(this.classList.contains('auth-required') && typeof reauthToLoginScreenPreservingLocalData === 'function'){ closeHeaderPopupMenu(); reauthToLoginScreenPreservingLocalData(); }" title="Bulut Eşitleme Durumu">Bulut Aktif</span>
                             </div>
                         </div>
@@ -374,6 +374,14 @@
                         <button type="button" id="genModeTabClassic" class="gen-mode-tab" role="tab" aria-selected="false" onclick="setGeneratorUiMode('classic')">Klasik Seçim</button>
                     </div>
 
+                    <!-- ORTAK FONKSİYONEL FİTNESS ÖNCELİKLENDİRME BUTONU -->
+                    <div class="gen-func-priority-bar" id="genFuncPriorityBar">
+                        <button type="button" id="btnToggleFunctionalOnly" class="gen-func-priority-btn" aria-pressed="false" onclick="toggleGeneratorFunctionalOnly()">
+                            <span class="gen-func-check" aria-hidden="true"></span>
+                            <span>Fonksiyonel Fitness Önceliklendir</span>
+                        </button>
+                    </div>
+
                     <!-- MOD 1: YAPAY ZEKÂ KOÇU SAHNESİ -->
                     <div id="genAiCoachPanel" class="gen-ai-coach-panel">
                         <!-- Bağlantı Durumu & Hazır Bağlam Satırı -->
@@ -446,7 +454,7 @@
                         <!-- Çok Satırlı Koç Yazma Kutusu -->
                         <div class="ai-unified-wish-row">
                             <label for="aiUnifiedWishInput" class="ai-unified-wish-label">KOÇA İSTEĞİNİ YAZ</label>
-                            <textarea id="aiUnifiedWishInput" name="ai_wish_note" rows="2" class="ai-unified-wish-input" placeholder="Bugün nasıl bir antrenman istersin? (Örn: Omuz dostu üst vücut, biraz yorgunum...)" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" oninput="autoResizeAiWishInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault(); handleUnifiedGeneratorCta();}"></textarea>
+                            <textarea id="aiUnifiedWishInput" name="ai_wish_note" rows="1" class="ai-unified-wish-input" placeholder="Bugün nasıl bir antrenman istersin? (Örn: Omuz dostu üst vücut, biraz yorgunum...)" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" oninput="autoResizeAiWishInput(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault(); handleUnifiedGeneratorCta();}"></textarea>
                         </div>
                     </div>
 
@@ -652,10 +660,9 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- B. Set Düzeni -->
+                            <!-- B. Set Düzeni & Hedef -->
                             <div class="gen-adv-block" id="paramSection">
-                                <input type="hidden" id="paramGoal" value="hypertrophy">
-                                <div class="gen-adv-title">Set Düzeni</div>
+                                <div class="gen-adv-title">Set Düzeni &amp; Hedef</div>
                                 <p class="gen-adv-desc" id="paramStyleDesc">Ana bileşik hareketler düz set, destek hareketler ikişerli süperset (dinlenmesiz peş peşe) kurulur.</p>
                                 <span id="selectedParamLabel" style="display:none;">Orta Süperset • 45 Dk</span>
                                 <div class="param-grid">
@@ -670,6 +677,14 @@
                                             <option value="paced_strength">Süreli Tur: Güç</option>
                                             <option value="paced_hypertrophy">Süreli Tur: Kas</option>
                                             <option value="paced_conditioning">Süreli Tur: Kondisyon</option>
+                                        </select>
+                                    </div>
+                                    <div class="param-group">
+                                        <label for="paramGoal">ANTRENMAN HEDEFİ</label>
+                                        <select id="paramGoal" class="param-select" onchange="updateSelectedParamLabel()">
+                                            <option value="hypertrophy" selected>Kas Gelişimi</option>
+                                            <option value="strength">Kuvvet</option>
+                                            <option value="endurance">Kondisyon &amp; Yağ Yakımı</option>
                                         </select>
                                     </div>
                                 </div>
@@ -2577,17 +2592,17 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" async></script>
 
     <!-- ==================== JAVASCRIPT APPLICATION CORE ==================== -->
-    <script src="js/exercises-db.js?v=386"></script>
-    <script src="js/chiefs/shared-core.js?v=386"></script>
-    <script src="js/chiefs/bridge-customs.js?v=386"></script>
-    <script src="js/chiefs/liaison-subchiefs.js?v=386"></script>
-    <script src="js/chiefs/profile-chief.js?v=386"></script>
-    <script src="js/chiefs/library-chief.js?v=386"></script>
-    <script src="js/chiefs/history-chief.js?v=386"></script>
-    <script src="js/chiefs/analytics-chief.js?v=386"></script>
-    <script src="js/chiefs/generator-chief.js?v=386"></script>
-    <script src="js/chiefs/workout-chief.js?v=386"></script>
-    <script src="js/app.js?v=386"></script>
+    <script src="js/exercises-db.js?v=387"></script>
+    <script src="js/chiefs/shared-core.js?v=387"></script>
+    <script src="js/chiefs/bridge-customs.js?v=387"></script>
+    <script src="js/chiefs/liaison-subchiefs.js?v=387"></script>
+    <script src="js/chiefs/profile-chief.js?v=387"></script>
+    <script src="js/chiefs/library-chief.js?v=387"></script>
+    <script src="js/chiefs/history-chief.js?v=387"></script>
+    <script src="js/chiefs/analytics-chief.js?v=387"></script>
+    <script src="js/chiefs/generator-chief.js?v=387"></script>
+    <script src="js/chiefs/workout-chief.js?v=387"></script>
+    <script src="js/app.js?v=387"></script>
     <script>
         function getNotifStorageKey() {
             const uid = localStorage.getItem('celik_kodu_active_user_id') || 'default';
@@ -2784,6 +2799,6 @@
             </div>
         </div>
     </div>
-    <script src="js/garmin-tredict-bridge.js?v=386" defer></script>
+    <script src="js/garmin-tredict-bridge.js?v=387" defer></script>
 </body>
 </html>

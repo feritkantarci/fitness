@@ -606,16 +606,16 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             libModeCounts
           };
         })()`, ctx);
-        const ok = counts.cardio_min === 3 && counts.time_sec === 5 && counts.reps === 101
+        const ok = counts.cardio_min === 3 && counts.time_sec === 4 && counts.reps === 110
           && latShuffle.retiredPurged === true
           && latShuffle.equip === 'mini_band'
           && latShuffle.reqs.includes('mini_band')
           && latShuffle.availWithoutBand === false
           && latShuffle.availWithBand === true
-          && latShuffle.funcCount === 55
+          && latShuffle.funcCount === 54
           && latShuffle.funcNoCond === true
           && latShuffle.hasAllNew8 === true
-          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 51 && latShuffle.libModeCounts.functional === 55 && latShuffle.libModeCounts.cardio === 3
+          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 60 && latShuffle.libModeCounts.functional === 54 && latShuffle.libModeCounts.cardio === 3
           && hMode === 'time_sec'
           && Boolean(h1 && h1.category === 'normal_fatigue' && String(h1.setChainText).includes('sn') && !String(h1.adviceText).includes('kiloya'))
           && Boolean(h2 && h2.category === 'early_drop' && String(h2.badgeText).includes('Süre Düşüşü'));
@@ -3202,9 +3202,11 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           genHtml.includes('id="paramStyleDesc"') &&
           genHtml.includes('<input type="hidden" id="paramDuration"') &&
           !genHtml.includes('<select id="paramDuration"') &&
-          genHtml.includes('<input type="hidden" id="paramGoal"') &&
-          !genHtml.includes('<select id="paramGoal"') &&
-          genHtml.includes('>Set Düzeni<') &&
+          genHtml.includes('<select id="paramGoal"') &&
+          genHtml.includes('value="hypertrophy"') &&
+          genHtml.includes('value="strength"') &&
+          genHtml.includes('value="endurance"') &&
+          genHtml.includes('Set Düzeni') &&
           genHtml.includes('Süreli Tur: Güç') &&
           genHtml.includes('Süreli Tur: Kas') &&
           genHtml.includes('Süreli Tur: Kondisyon') &&
@@ -6196,7 +6198,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         })()`, ctx);
 
         const ok = Boolean(
-          res.p1Count === 6 && res.p2Count === 6 && res.badgeTotal === 51
+          res.p1Count === 6 && res.p2Count === 6 && res.badgeTotal === 60
           && res.hasPrimaryAndEquip && res.p2Different
           && res.nonAdminNoPencil && res.nonAdminModalBlocked
           && res.adminHasPencil && res.modalOpened && res.modalClosedAfterSave
@@ -6666,6 +6668,263 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           res.rearWorked === true &&
           res.midBackWorked === true &&
           res.multiMismatchCount === 0
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T84',
+      owner: 'generator-guard',
+      title: 'Faz 3 Evrensel Güvenlik, Seviye, 3lu Hedef, Ev/Bant Havuzu, Sekme İzolasyonu & Haftalık Süresiz Koruması',
+      expected: 'Aksansız/koruyucu ağrı filtreleri, başlangıç seviyesi ileri hareket engeli, 3lu paramGoal hedefi, ekipmansız göğüs/sırt/bant >=2 hareket, boş programda finisher null, flow_complex geri yükleme ve haftalık unlimited NaN olmaması',
+      run: () => {
+        const ctx = createAppVmSandbox(moduleSources, dbText);
+        const res = vm.runInContext(`(() => {
+          const w1 = parseUserWishConstraints('dizim agriyor');
+          const w2 = parseUserWishConstraints('bel fitigim var');
+          const w3 = parseUserWishConstraints('Sadece üst vücut omuz dostu hızlı bir süperset kur');
+          const w4 = parseUserWishConstraints('Belimi yormadan tüm vücut dengeli antrenman hazırla');
+          const w5 = parseUserWishConstraints('bilegim agriyor');
+
+          // Açık notta kolay/yeni başlayan talebi testi
+          selectedSplits = ['full_body'];
+          selectedEquipments = ['dumbbell', 'bodyweight'];
+          document.getElementById('paramDuration').value = '30';
+          document.getElementById('paramStyle').value = 'straight';
+          document.getElementById('paramGoal').value = 'strength';
+          handleGenerateWorkout('bb_hybrid', 'kolay hareketler olsun');
+          const begWorkout = currentGeneratedWorkout;
+          const begHasAdvanced = (begWorkout && begWorkout.exercises || []).some(e => getExerciseDifficultyLevel(e) === 'advanced');
+          const strengthSchemeSets = begWorkout && begWorkout.scheme ? begWorkout.scheme.sets : 0;
+
+          // Ekipmansız Göğüs ve Sırt + Direnç Bandı testi
+          selectedEquipments = ['bodyweight'];
+          selectedSplits = ['iso_chest'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const bwChestCount = (currentGeneratedWorkout && currentGeneratedWorkout.exercises || []).length;
+
+          selectedSplits = ['iso_back'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const bwBackCount = (currentGeneratedWorkout && currentGeneratedWorkout.exercises || []).length;
+
+          selectedEquipments = ['resistance_band'];
+          selectedSplits = ['full_body'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const rbCount = (currentGeneratedWorkout && currentGeneratedWorkout.exercises || []).length;
+
+          // Boş programda finisher null kontrolü (ör. ekipmansız omuz)
+          selectedEquipments = ['barbell'];
+          selectedSplits = ['iso_chest'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const emptyFinisher = (currentGeneratedWorkout && currentGeneratedWorkout.exercises && currentGeneratedWorkout.exercises.length === 0)
+            ? currentGeneratedWorkout.finisher
+            : 'SKIP';
+
+          // flow_complex geri yükleme kontrolü
+          selectedEquipments = ['kettlebell', 'bodyweight'];
+          document.getElementById('paramDuration').value = '45';
+          document.getElementById('paramStyle').value = 'straight';
+          setAiGeneratorScope('flow_complex');
+          setAiGeneratorScope('single');
+          const restoredEquipOk = selectedEquipments.includes('kettlebell') && selectedEquipments.includes('bodyweight');
+          const restoredDur = document.getElementById('paramDuration').value;
+
+          // Haftalık unlimited NaN kontrolü
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          document.getElementById('paramDuration').value = 'unlimited';
+          applyAiWeeklySchedule('upper_lower_full');
+          const wkDurVal = document.getElementById('aiModalDurationSelect').value;
+
+          return {
+            dizExcl: w1.excludedIds.size,
+            belExcl: w2.excludedIds.size,
+            omuzDostuFocusHasOmuz: w3.focusMuscles.includes('omuz'),
+            omuzDostuExcl: w3.excludedIds.size,
+            belYormadanExcl: w4.excludedIds.size,
+            bilekExcl: w5.excludedIds.size,
+            begHasAdvanced,
+            strengthSchemeSets,
+            bwChestCount,
+            bwBackCount,
+            rbCount,
+            emptyFinisher,
+            restoredEquipOk,
+            restoredDur,
+            wkDurVal
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.dizExcl >= 10 &&
+          res.belExcl >= 10 &&
+          res.omuzDostuFocusHasOmuz === false &&
+          res.omuzDostuExcl >= 10 &&
+          res.belYormadanExcl >= 10 &&
+          res.bilekExcl >= 10 &&
+          res.begHasAdvanced === false &&
+          res.strengthSchemeSets === 4 &&
+          res.bwChestCount >= 2 &&
+          res.bwBackCount >= 2 &&
+          res.rbCount >= 3 &&
+          (res.emptyFinisher === null || res.emptyFinisher === 'SKIP') &&
+          res.restoredEquipOk === true &&
+          res.restoredDur === '45' &&
+          res.wkDurVal !== 'NaN'
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T85',
+      owner: 'generator-guard',
+      title: 'Yapay Zekâ Koçu Kapsam Sınırı, Haftalık Yönlendirme, Çoklu Ağrı Yayılımı & Ortam/Sağlık Kuralları',
+      expected: 'Konu dışı sohbete sabit destek sınırı uyarısı, koçtan haftalık plan [1,3,5], "ve" ile diz+bel çoklu eleme, sessiz/denge/tansiyon/skolyoz elemeleri, dünkü tekrar izni, açık kardiyo ve katalog dışı uyarı',
+      run: async () => {
+        const ctx = createAppVmSandbox(moduleSources, dbText);
+        const res = await vm.runInContext(`(async () => {
+          const offWish = parseUserWishConstraints('Antrenman sonrası ne yemeliyim?');
+          const mobWish = parseUserWishConstraints('Sadece 20 dk mobilite ve esneme programı yap');
+          const wkWish = parseUserWishConstraints('Pazartesi Çarşamba Cuma 3 günlük haftalık program hazırla');
+          const multiPain = parseUserWishConstraints('Dizim ve belim ağrıyor ama bacak çalışmak istiyorum');
+          const quietWish = parseUserWishConstraints('Otel odasındayım sessiz olsun zıplama olmasın');
+          const balWish = parseUserWishConstraints('65 yaşındayım dengem zayıf tek bacak hareket olmasın');
+          const bpWish = parseUserWishConstraints('Yüksek tansiyonum var başım dönmesin ağır ıkınma olmasın');
+          const scolWish = parseUserWishConstraints('Skolyozum var omurgaya asimetrik yük binmesin');
+          const repWish = parseUserWishConstraints('Dünkü antrenmandaki hareketlerin aynısını tekrar yapmak istiyorum');
+          const cardWish = parseUserWishConstraints('Sadece koşu ve kürek içeren 30 dk kardiyo programı kur');
+          const missWish = parseUserWishConstraints('Hip Thrust ve Leg Press içeren bacak günü yap');
+
+          resetAiCoachThread();
+          await sendAiCoachMessage('Antrenman sonrası ne yemeliyim?');
+          const offCoachMsgs = (window.aiCoachState && window.aiCoachState.messages) || [];
+          const offReply = offCoachMsgs.length ? offCoachMsgs[offCoachMsgs.length - 1] : null;
+
+          resetAiCoachThread();
+          await sendAiCoachMessage('Pazartesi Çarşamba Cuma 3 günlük haftalık program hazırla');
+          const wkPlanDays = (window.pendingAiWeeklyPlan && Array.isArray(window.pendingAiWeeklyPlan.days))
+            ? window.pendingAiWeeklyPlan.days.map(d => d.dayIdx)
+            : [];
+
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          const cardioCat = buildCompactCatalogForAiPrompt(cardWish, 180);
+          const hasRunningInCardio = cardioCat.some(e => e.id === 'cond_running');
+
+          return {
+            isOffTopic: offWish.isOffTopicQuery,
+            offReplyText: offReply ? offReply.text : '',
+            offReplyKind: offReply ? offReply.kind : '',
+            wantsMob: mobWish.wantsMobilityOnly,
+            wantsWk: wkWish.wantsWeeklyPlan,
+            wkPlanDays,
+            multiPainFilters: multiPain.appliedFilters.length,
+            multiPainExcl: multiPain.excludedIds.size,
+            quietExcl: quietWish.excludedIds.size,
+            balExcl: balWish.excludedIds.size,
+            bpExcl: bpWish.excludedIds.size,
+            scolExcl: scolWish.excludedIds.size,
+            repPrev: repWish.wantsRepeatPrevWorkout,
+            hasRunningInCardio,
+            missingReqs: missWish.missingCatalogRequests
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.isOffTopic === true &&
+          res.offReplyKind === 'decline' &&
+          res.offReplyText === 'Ben sadece program hareketleri konusunda destek verebiliyorum.' &&
+          res.wantsMob === true &&
+          res.wantsWk === true &&
+          JSON.stringify(res.wkPlanDays) === JSON.stringify([1, 3, 5]) &&
+          res.multiPainFilters >= 2 &&
+          res.multiPainExcl >= 25 &&
+          res.quietExcl >= 5 &&
+          res.balExcl >= 6 &&
+          res.bpExcl >= 6 &&
+          res.scolExcl >= 6 &&
+          res.repPrev === true &&
+          res.hasRunningInCardio === true &&
+          Array.isArray(res.missingReqs) && res.missingReqs.includes('Hip Thrust') && res.missingReqs.includes('Leg Press')
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T86',
+      owner: 'generator-guard',
+      title: 'Geçmiş Odaklı Yorgunluk Yükü Motoru (7+ Gün Zor Başlangıç, Sonraki Seansta Kas Yumuşatma) & %100 Fonksiyonel Fitness Butonu',
+      expected: '8 gün önceki geçmişte isFreshStart=true + en az 1 high yüklü hareket; dün omuzda high yük varsa sonraki omuzda high seçilmez; Fonksiyonel Önceliklendir aktifken hem klasik hem koç kataloğu %100 fonksiyonel',
+      run: () => {
+        const ctx = createAppVmSandbox(moduleSources, dbText);
+        const res = vm.runInContext(`(() => {
+          const nowMs = new Date('2026-12-26T12:00:00Z').getTime();
+          __mockNowMs = nowMs;
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          document.getElementById('paramDuration').value = '45';
+          document.getElementById('paramStyle').value = 'straight';
+          document.getElementById('paramGoal').value = 'hypertrophy';
+
+          // 1. 8 gün önceki antrenman -> isFreshStart=true ve high yüklü hareket gelmeli
+          const eightDaysAgo = nowMs - (8 * 24 * 3600 * 1000);
+          setWorkoutLogs([{
+            id: 'log_old_8d',
+            date: toIsoDateKeyLocal(new Date(eightDaysAgo)),
+            timestamp: eightDaysAgo,
+            program: 'Eski Omuz',
+            exercises: [{ id: 'db_overhead_press', name: 'Dambıl Omuz Press', sets: [{ weight: 15, reps: 10, completed: true }] }]
+          }]);
+          const rec8d = getRecentLoadRecoveryProfile(nowMs);
+          selectedSplits = ['iso_shoulders'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const ex8d = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const hasHighAfter8d = ex8d.some(e => getExerciseFatigueLoad(e) === 'high');
+
+          // 2. Dün (24s önce) omuzda high yüklü hareket -> sonraki günde omuz için high yüklü hareket elenir
+          const oneDayAgo = nowMs - (24 * 3600 * 1000);
+          setWorkoutLogs([{
+            id: 'log_yest_sh',
+            date: toIsoDateKeyLocal(new Date(oneDayAgo)),
+            timestamp: oneDayAgo,
+            program: 'Dünkü Omuz',
+            exercises: [{ id: 'db_overhead_press', name: 'Dambıl Omuz Press', sets: [{ weight: 15, reps: 10, completed: true }] }]
+          }]);
+          const rec1d = getRecentLoadRecoveryProfile(nowMs);
+          selectedSplits = ['iso_shoulders'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const ex1d = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const anyHighOnSoftenedShoulders = ex1d.some(e => getExerciseFatigueLoad(e) === 'high');
+
+          // 3. Fonksiyonel Fitness Önceliklendir açık -> %100 fonksiyonel
+          setWorkoutLogs([]);
+          toggleGeneratorFunctionalOnly(true);
+          selectedSplits = ['full_body'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const funcExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const allGenFunc = funcExs.length >= 4 && funcExs.every(e => isFunctionalFitnessExercise(e));
+          const aiCatFunc = buildCompactCatalogForAiPrompt(null, 180);
+          const allAiCatFunc = aiCatFunc.length >= 10 && aiCatFunc.every(e => isFunctionalFitnessExercise(e));
+          toggleGeneratorFunctionalOnly(false);
+
+          return {
+            fresh8d: rec8d.isFreshStart,
+            hasHighAfter8d,
+            fresh1d: rec1d.isFreshStart,
+            softenHasShoulders: rec1d.softenMuscleGroups.has('shoulders'),
+            ex1dCount: ex1d.length,
+            anyHighOnSoftenedShoulders,
+            allGenFunc,
+            allAiCatFunc
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.fresh8d === true &&
+          res.hasHighAfter8d === true &&
+          res.fresh1d === false &&
+          res.softenHasShoulders === true &&
+          res.ex1dCount >= 1 &&
+          res.anyHighOnSoftenedShoulders === false &&
+          res.allGenFunc === true &&
+          res.allAiCatFunc === true
         );
         return { ok, actual: JSON.stringify(res) };
       }

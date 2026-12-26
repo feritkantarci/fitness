@@ -155,8 +155,7 @@
                 if (goalGroup) goalGroup.style.display = 'none';
                 if (styleEl && styleEl.dataset) styleEl.dataset.prevWasPaced = '1';
             } else {
-                if (goalEl && styleEl && styleEl.dataset && styleEl.dataset.prevWasPaced === '1') {
-                    goalEl.value = 'hypertrophy';
+                if (styleEl && styleEl.dataset && styleEl.dataset.prevWasPaced === '1') {
                     delete styleEl.dataset.prevWasPaced;
                 }
                 if (goalGroup) goalGroup.style.display = '';
@@ -1280,6 +1279,17 @@
             }
 
             if (window.aiGeneratorScope === 'flow_complex') {
+                if (!window._preFlowGeneratorSnapshot) {
+                    const sEl = document.getElementById('paramStyle');
+                    const gEl = document.getElementById('paramGoal');
+                    const dEl = document.getElementById('paramDuration');
+                    window._preFlowGeneratorSnapshot = {
+                        equipments: Array.isArray(selectedEquipments) ? [...selectedEquipments] : ['dumbbell', 'bodyweight'],
+                        style: sEl ? sEl.value : 'superset',
+                        goal: gEl ? gEl.value : 'hypertrophy',
+                        duration: dEl ? dEl.value : '45'
+                    };
+                }
                 if (lblSplit) lblSplit.innerText = 'Çelik Akışı (20 Dk Dambıl Kompleksi)';
 
                 if (equipWrap) equipWrap.classList.add('is-flow-locked');
@@ -1302,6 +1312,19 @@
                 if (ctaBtn) ctaBtn.innerHTML = `${CANVA_ICONS.bolt} Çelik Akışını Oluştur`;
                 if (hintEl) hintEl.textContent = '20 dk kesintisiz akış taslağı hazırlanır • Onaylamadan takvime eklenmez';
             } else {
+                if (window._preFlowGeneratorSnapshot) {
+                    const snap = window._preFlowGeneratorSnapshot;
+                    window._preFlowGeneratorSnapshot = null;
+                    if (Array.isArray(snap.equipments) && snap.equipments.length > 0) {
+                        selectedEquipments = [...snap.equipments];
+                    }
+                    const styleEl = document.getElementById('paramStyle');
+                    const goalEl = document.getElementById('paramGoal');
+                    const durEl = document.getElementById('paramDuration');
+                    if (styleEl && snap.style) styleEl.value = snap.style;
+                    if (goalEl && snap.goal) goalEl.value = snap.goal;
+                    if (durEl && snap.duration) durEl.value = snap.duration;
+                }
                 if (equipWrap) equipWrap.classList.remove('is-flow-locked');
                 if (paramGrid) paramGrid.classList.remove('is-flow-locked');
                 if (flowNotice) flowNotice.style.display = 'none';
@@ -1729,15 +1752,54 @@
         }
         window.getLatestCompletedStrengthSessionContext = getLatestCompletedStrengthSessionContext;
 
+        if (typeof window !== 'undefined' && typeof window.generatorFunctionalOnly !== 'boolean') {
+            window.generatorFunctionalOnly = false;
+        }
+        function toggleGeneratorFunctionalOnly(forceVal = null) {
+            const next = (forceVal === null || forceVal === undefined)
+                ? !Boolean(typeof window !== 'undefined' && window.generatorFunctionalOnly)
+                : Boolean(forceVal);
+            if (typeof window !== 'undefined') window.generatorFunctionalOnly = next;
+            const btn = document.getElementById('btnToggleFunctionalOnly');
+            if (btn) {
+                btn.classList.toggle('active', next);
+                btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+            }
+            return next;
+        }
+        window.toggleGeneratorFunctionalOnly = toggleGeneratorFunctionalOnly;
+
+        function doesExerciseHitSoftenGroup(ex, softenGroups) {
+            if (!ex || !(softenGroups instanceof Set) || softenGroups.size === 0) return false;
+            const pMuscles = Array.isArray(ex.primaryMuscles) && ex.primaryMuscles.length > 0
+                ? ex.primaryMuscles
+                : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(ex) : []);
+            return pMuscles.some(pm => {
+                const s = String(pm || '').toLowerCase();
+                if (s.startsWith('chest')) return softenGroups.has('chest');
+                if (s.startsWith('back') || s === 'traps') return softenGroups.has('back');
+                if (s.startsWith('shoulder')) return softenGroups.has('shoulders');
+                if (s === 'biceps' || s.startsWith('triceps') || s === 'forearms' || s === 'brachialis') return softenGroups.has('arms');
+                if (s.startsWith('legs') || s === 'quads' || s === 'hamstrings' || s === 'glutes' || s === 'calves') return softenGroups.has('legs');
+                if (s.startsWith('core') || s === 'abs' || s === 'obliques') return softenGroups.has('core');
+                return false;
+            });
+        }
+
         function buildCompactCatalogForAiPrompt(wishParsed = null, maxItems = 180, opts = {}) {
             if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return [];
             const excludedIds = (wishParsed && wishParsed.excludedIds) ? wishParsed.excludedIds : new Set();
             const excludedKws = (wishParsed && Array.isArray(wishParsed.excludedKeywords)) ? wishParsed.excludedKeywords : [];
             const bannedPrevIds = (opts && opts.bannedExerciseIds instanceof Set) ? opts.bannedExerciseIds : new Set();
+            const allowExplicitCardio = Boolean(wishParsed && wishParsed.wantsExplicitCardio);
+            const functionalOnly = Boolean(typeof window !== 'undefined' && window.generatorFunctionalOnly === true);
+            const loadRecovery = (typeof getRecentLoadRecoveryProfile === 'function') ? getRecentLoadRecoveryProfile() : { isFreshStart: true, softenMuscleGroups: new Set() };
             const eligible = EXERCISES_DB.filter(ex => {
                 if (!ex || !ex.id) return false;
-                if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(ex.id)) return false;
+                if (!allowExplicitCardio && typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(ex.id)) return false;
                 if (bannedPrevIds.has(ex.id)) return false;
+                if (functionalOnly && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(ex))) return false;
+                if (!loadRecovery.isFreshStart && loadRecovery.softenMuscleGroups.size > 0 && typeof getExerciseFatigueLoad === 'function' && getExerciseFatigueLoad(ex) === 'high' && doesExerciseHitSoftenGroup(ex, loadRecovery.softenMuscleGroups)) return false;
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(ex.id)) return false;
                 if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(ex)) return false;
                 if (excludedIds.has(ex.id)) return false;
@@ -1840,7 +1902,8 @@
                 const cleanId = String(rawId).trim();
                 const origEx = byId.get(cleanId);
                 if (!origEx) continue;
-                if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(origEx.id)) continue;
+                if (typeof window !== 'undefined' && window.generatorFunctionalOnly === true && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(origEx))) continue;
+                if (!(wishParsed && wishParsed.wantsExplicitCardio) && typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(origEx.id)) continue;
                 if (bannedPrevIds.has(origEx.id)) continue;
                 if (usedIds.has(origEx.id)) continue;
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(origEx.id)) continue;
@@ -1889,8 +1952,9 @@
                 const isEligibleReplacement = (cand) => {
                     if (!cand || !cand.id) return false;
                     if (usedIds.has(cand.id) || bannedPrevIds.has(cand.id)) return false;
-                    if (typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(cand.id)) return false;
-                    if (/jumping_jack|high_knees|running|walking|jump_rope|skater|shuffle|squat_thrust/i.test(cand.id || '')) return false;
+                    if (typeof window !== 'undefined' && window.generatorFunctionalOnly === true && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(cand))) return false;
+                    if (!(wishParsed && wishParsed.wantsExplicitCardio) && typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(cand.id)) return false;
+                    if (!(wishParsed && wishParsed.wantsExplicitCardio) && /jumping_jack|high_knees|running|walking|jump_rope|skater|shuffle|squat_thrust/i.test(cand.id || '')) return false;
                     if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(cand.id)) return false;
                     if (typeof isExerciseEquipmentAvailable === 'function' && !isExerciseEquipmentAvailable(cand)) return false;
                     if (cand.id === 'db_floor_press' && typeof selectedEquipments !== 'undefined' && Array.isArray(selectedEquipments) && selectedEquipments.includes('bench')) return false;
@@ -2014,15 +2078,44 @@
 
             if (chosenExercises.length < 2) return null;
 
-            const structuredExercises = (typeof assignAcademicBlockStructure === 'function')
-                ? assignAcademicBlockStructure(chosenExercises, style, scheme)
-                : chosenExercises;
-            const estDurationResult = (typeof estimateWorkoutMainDurationSec === 'function')
+            // Mükerrer hareket ailesini buda (en az 2 hareket kalacak şekilde)
+            const dedupedFamilies = new Set();
+            const dedupedAiExercises = [];
+            for (const ex of chosenExercises) {
+                const fam = (typeof getExerciseMovementFamily === 'function') ? getExerciseMovementFamily(ex) : '';
+                if (fam && dedupedFamilies.has(fam) && (chosenExercises.length - (dedupedAiExercises.length + 1) + dedupedAiExercises.length) >= 2) {
+                    if (dedupedAiExercises.length >= 2) continue;
+                }
+                if (fam) dedupedFamilies.add(fam);
+                dedupedAiExercises.push(ex);
+            }
+            const orderedAiExercises = (typeof enforceUniversalBiomechanicalOrder === 'function')
+                ? enforceUniversalBiomechanicalOrder(dedupedAiExercises, style)
+                : dedupedAiExercises;
+
+            let structuredExercises = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(orderedAiExercises, style, scheme)
+                : orderedAiExercises;
+            let estDurationResult = (typeof estimateWorkoutMainDurationSec === 'function')
                 ? estimateWorkoutMainDurationSec(structuredExercises, style, scheme)
                 : { totalSec: structuredExercises.length * 320, totalMinutes: Math.max(1, Math.round((structuredExercises.length * 320) / 60)), totalSets: structuredExercises.length * 3 };
 
             const isUnlimitedDuration = Boolean(context.isUnlimitedDuration);
             const requestedDurationMin = Number(context.requestedDurationMin || 45);
+            if (!isUnlimitedDuration && requestedDurationMin > 0 && estDurationResult.totalMinutes > Math.round(requestedDurationMin * 1.35)) {
+                while (structuredExercises.length > 3 && estDurationResult.totalMinutes > Math.round(requestedDurationMin * 1.35)) {
+                    structuredExercises.pop();
+                    estDurationResult = (typeof estimateWorkoutMainDurationSec === 'function')
+                        ? estimateWorkoutMainDurationSec(structuredExercises, style, scheme)
+                        : { totalSec: structuredExercises.length * 320, totalMinutes: Math.max(1, Math.round((structuredExercises.length * 320) / 60)), totalSets: structuredExercises.length * 3 };
+                }
+                if (estDurationResult.totalMinutes > Math.round(requestedDurationMin * 1.35)) {
+                    structuredExercises = structuredExercises.map(ex => Object.assign({}, ex, { sets: Math.max(2, (Number(ex.sets) || 3) - 1) }));
+                    estDurationResult = (typeof estimateWorkoutMainDurationSec === 'function')
+                        ? estimateWorkoutMainDurationSec(structuredExercises, style, scheme)
+                        : estDurationResult;
+                }
+            }
             const finalWorkoutDurationMin = isUnlimitedDuration ? estDurationResult.totalMinutes : requestedDurationMin;
 
             const usedFamilies = new Set();
@@ -2033,8 +2126,9 @@
                 }
             });
 
+            const aiUserLevel = (typeof getActiveUserExperienceLevel === 'function') ? getActiveUserExperienceLevel(wishParsed) : 'intermediate';
             const selectedFinisher = (typeof resolveSafeWorkoutFinisher === 'function')
-                ? resolveSafeWorkoutFinisher(Array.from(usedIds), usedFamilies, wishParsed, new Set())
+                ? resolveSafeWorkoutFinisher(Array.from(usedIds), usedFamilies, wishParsed, new Set(), aiUserLevel)
                 : null;
 
             const warmups = [
@@ -2414,6 +2508,10 @@ KURALLAR:
                     else if (st.status === 'error') ctaLabel = 'Tekrar Dene';
                     else if (st.status === 'generated') ctaLabel = 'Programı Güncelle';
                     else ctaLabel = 'Koçla Program Oluştur';
+                } else {
+                    if (window.aiGeneratorScope === 'weekly') ctaLabel = 'Haftalık Program Oluştur';
+                    else if (window.aiGeneratorScope === 'flow_complex') ctaLabel = 'Çelik Akışını Oluştur';
+                    else ctaLabel = 'Program Oluştur';
                 }
                 ctaBtn.innerHTML = `<svg class="cv-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 1.5L3 9h4.5L6.8 14.5L13 7H8.5L9 1.5Z"/></svg> ${escapeHTML(ctaLabel)}`;
             }
@@ -2509,6 +2607,12 @@ KURALLAR:
             if (!parsed || typeof parsed !== 'object') return null;
 
             const actionRaw = String(parsed.action || '').trim().toLowerCase();
+            if (actionRaw === 'decline') {
+                return {
+                    action: 'decline',
+                    message: stripCoachEmojis(parsed.message || '') || 'Ben sadece program hareketleri konusunda destek verebiliyorum.'
+                };
+            }
             const cleanQ = stripCoachEmojis(parsed.question || '');
             if (actionRaw === 'ask' && !forceGenerate && questionCount < maxQuestions && cleanQ) {
                 const rawOpts = Array.isArray(parsed.quickOptions)
@@ -2607,6 +2711,8 @@ KURALLAR:
                         `<button type="button" class="ai-coach-opt-btn" onclick="sendAiCoachMessage(decodeURIComponent('${encodeURIComponent(opt)}'))">${escapeHTML(opt)}</button>`
                     ).join('');
                     extrasHtml = `<div class="ai-coach-rev-bar" id="aiCoachRevisionBar">${revBtns}</div>`;
+                } else if (m.kind === 'decline') {
+                    metaHtml = `<div class="ai-coach-turn-meta">KOÇ KAPSAMI</div>`;
                 }
 
                 return `<div class="ai-coach-msg-coach">${metaHtml}<div>${escapeHTML(m.text)}</div>${extrasHtml}</div>`;
@@ -2674,13 +2780,31 @@ KURALLAR:
 - Son 7 Gün Eksik Kaslar: ${(Array.isArray(neglected7d) && neglected7d.length > 0) ? neglected7d.join(', ') : 'Yok'}`
                 : '';
 
+            const loadRecForPrompt = (typeof getRecentLoadRecoveryProfile === 'function') ? getRecentLoadRecoveryProfile() : { isFreshStart: true, softenMuscleGroups: new Set() };
+            const loadRecLabel = loadRecForPrompt.isFreshStart
+                ? 'Taze başlangıç (son antrenman yok veya 7+ gün önce — ana hareketlerde zor/yüksek yüklü hareketlerden başla)'
+                : (loadRecForPrompt.softenMuscleGroups.size > 0
+                    ? `Son antrenmanda ağır yüklenen kasları (${Array.from(loadRecForPrompt.softenMuscleGroups).join(', ')}) bu seansta daha hafif/eklem dostu hareketlerle yumuşat`
+                    : 'Normal toparlanma dengesi');
+            const funcOnlyPromptNote = (typeof window !== 'undefined' && window.generatorFunctionalOnly === true)
+                ? `\n- ÖNCELİK KİLİDİ (KESİN): Kullanıcı "Fonksiyonel Fitness Önceliklendir" seçeneğini açtı; YALNIZCA fonksiyonel hareketleri seç.`
+                : '';
+
+            const missingCatalogNote = (contextData && Array.isArray(contextData.missingCatalogRequests) && contextData.missingCatalogRequests.length > 0)
+                ? `\n- Katalog Dışı İstek Uyarısı: Kullanıcının istediği şu hareketler katalogda yok (${contextData.missingCatalogRequests.join(', ')}); coachNote içinde bunu dürüstçe belirtip aynı kas için katalogdan en iyi alternatifi seç.`
+                : '';
+
             return `${modeRule}
 
+KAPSAM KISITI (KESİN):
+- Sen yalnızca antrenman programı ve egzersiz hareketleri konusunda destek verirsin. Beslenme, takviye, kalori, sohbet veya program dışı bir soru gelirse KESİNLİKLE soru sorma ve program üretme; yalnızca {"action":"decline","message":"Ben sadece program hareketleri konusunda destek verebiliyorum."} döndür.
+
 HAZIR KULLANICI BAĞLAMI:
+- Geçmiş Yük Durumu: ${loadRecLabel}
 - Hedef Süre: ${durationHint}
 - Set Düzeni: ${style}
 - Mevcut Ekipmanlar: ${equipNames}
-- Son 48 Saat Yorgun Kaslar: ${fatiguedInfo}${prevCompletedBlock}
+- Son 48 Saat Yorgun Kaslar: ${fatiguedInfo}${prevCompletedBlock}${funcOnlyPromptNote}${missingCatalogNote}
 ${isRevision ? `\nMEVCUT PROGRAM HAREKETLERİ (Revizyonda değişmeyenleri koru):\n${liveLines}\n` : ''}
 KONUŞMA GEÇMİŞİ:
 ${transcriptLines}
@@ -2732,24 +2856,6 @@ PROGRAM ÜRETİMİ İÇİN:
                 return;
             }
 
-            const personalKey = typeof getGeminiApiKey === 'function' ? getGeminiApiKey() : '';
-            if (!personalKey) {
-                const bridgeOk = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true)
-                    ? true
-                    : await checkCentralAiBridgeStatus(false);
-                if (!bridgeOk) {
-                    if (typeof handleQuickAiGenerate === 'function') {
-                        await handleQuickAiGenerate();
-                    }
-                    syncAiCoachContextUI();
-                    return;
-                }
-            }
-
-            while (st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'coach' && st.messages[st.messages.length - 1].kind === 'error') {
-                st.messages.pop();
-            }
-
             const userTurnText = rawText || 'Yeterli, mevcut bilgilerle programı oluştur.';
             const normTurn = (typeof normSearchText === 'function') ? normSearchText(userTurnText) : userTurnText.toLowerCase();
             const isNewProgramIntent = /(yeni\s+(?:bir\s+)?(?:antrenman|antreman|program)|onceki\s+(?:antrenman|antreman|idman|seans)|eksik\s*(?:kalan\s*)?kas|calismayan\s*kas|siradaki\s+(?:antrenman|antreman)|bastan\s+(?:kur|olustur)|antrenman\s+programi\s+olustur|antreman\s+programi\s+olustur)/.test(normTurn);
@@ -2767,6 +2873,72 @@ PROGRAM ÜRETİMİ İÇİN:
                     inputEl.value = '';
                     autoResizeAiWishInput(inputEl);
                 }
+            }
+
+            // Erken Yerel Kapılar (Sohbet Kısıtı, Mobilite Sınırı, Haftalık Plan Yönlendirmesi)
+            const turnWishCheck = parseUserWishConstraints(userTurnText, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
+            if (!wasGeneratedRevision && !forceGenerate && turnWishCheck.isOffTopicQuery) {
+                st.status = 'idle';
+                st.busy = false;
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'decline',
+                    text: 'Ben sadece program hareketleri konusunda destek verebiliyorum.'
+                });
+                renderAiCoachThread();
+                syncAiCoachContextUI();
+                return;
+            }
+            if (!wasGeneratedRevision && !forceGenerate && turnWishCheck.wantsMobilityOnly) {
+                st.status = 'idle';
+                st.busy = false;
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'decline',
+                    text: 'Ben sadece program hareketleri konusunda destek verebiliyorum. Esneme ve mobilite blokları her programın ısınma bölümünde otomatik yer alır.'
+                });
+                renderAiCoachThread();
+                syncAiCoachContextUI();
+                return;
+            }
+            if (!wasGeneratedRevision && turnWishCheck.wantsWeeklyPlan) {
+                const combinedWeeklyWish = st.messages.filter(m => m.role === 'user').map(m => m.text).join(' | ');
+                const tplKey = turnWishCheck.requestedWeeklyTemplateKey || 'upper_lower_full';
+                applyAiWeeklySchedule(tplKey, {
+                    customDayIndices: turnWishCheck.requestedWeeklyDayIndices,
+                    wishOverride: combinedWeeklyWish
+                });
+                const tplObj = (typeof AI_WEEKLY_TEMPLATES !== 'undefined' && AI_WEEKLY_TEMPLATES[tplKey]) ? AI_WEEKLY_TEMPLATES[tplKey] : null;
+                const tplLabel = tplObj ? tplObj.name : 'Haftalık Program';
+                st.status = 'generated';
+                st.busy = false;
+                st.pendingOptions = [];
+                st.messages.push({
+                    role: 'coach',
+                    kind: 'generated',
+                    text: `${tplLabel} haftalık taslağın hazırlandı, aşağıdan gün gün inceleyip onaylayabilirsin.`
+                });
+                renderAiCoachThread();
+                syncAiCoachContextUI();
+                return;
+            }
+
+            const personalKey = typeof getGeminiApiKey === 'function' ? getGeminiApiKey() : '';
+            if (!personalKey) {
+                const bridgeOk = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true)
+                    ? true
+                    : await checkCentralAiBridgeStatus(false);
+                if (!bridgeOk) {
+                    if (typeof handleQuickAiGenerate === 'function') {
+                        await handleQuickAiGenerate();
+                    }
+                    syncAiCoachContextUI();
+                    return;
+                }
+            }
+
+            while (st.messages.length > 0 && st.messages[st.messages.length - 1].role === 'coach' && st.messages[st.messages.length - 1].kind === 'error') {
+                st.messages.pop();
             }
 
             const cancelToken = createAiCancelToken();
@@ -2793,7 +2965,7 @@ PROGRAM ÜRETİMİ İÇİN:
                     .map(m => m.text)
                     .join(' | ');
                 const wishParsed = parseUserWishConstraints(combinedUserWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
-                const lastCompleted = (!wasGeneratedRevision && typeof getLatestCompletedStrengthSessionContext === 'function')
+                const lastCompleted = (!wasGeneratedRevision && !wishParsed.wantsRepeatPrevWorkout && typeof getLatestCompletedStrengthSessionContext === 'function')
                     ? getLatestCompletedStrengthSessionContext()
                     : null;
                 const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180, {
@@ -2850,7 +3022,8 @@ PROGRAM ÜRETİMİ İÇİN:
                     forceGenerate: forceGenerate || st.questionCount >= st.maxQuestions,
                     liveWorkout: wasGeneratedRevision ? currentGeneratedWorkout : null,
                     lastCompleted,
-                    neglected7d: Array.isArray(activeWeeklyCtx.neglectedMuscles7d) ? activeWeeklyCtx.neglectedMuscles7d : []
+                    neglected7d: Array.isArray(activeWeeklyCtx.neglectedMuscles7d) ? activeWeeklyCtx.neglectedMuscles7d : [],
+                    missingCatalogRequests: Array.isArray(wishParsed.missingCatalogRequests) ? wishParsed.missingCatalogRequests : []
                 });
 
                 const sysPrompt = "Sen Çelik Kodu spor koçusun. Gereksiz soru sormadan, yalnızca gerçek belirsizlikte en fazla 5 tura kadar kısa teyit alıp hazır katalogdan güvenli JSON antrenman üretirsin.";
@@ -2862,6 +3035,22 @@ PROGRAM ÜRETİMİ İÇİN:
                 });
 
                 if (!turnRes) throw new Error('parse_failed');
+
+                if (turnRes.action === 'decline') {
+                    st.status = 'idle';
+                    st.pendingOptions = [];
+                    st.messages.push({
+                        role: 'coach',
+                        kind: 'decline',
+                        text: turnRes.message || 'Ben sadece program hareketleri konusunda destek verebiliyorum.'
+                    });
+                    renderAiCoachThread();
+                    if (hintEl) {
+                        hintEl.textContent = 'Koç yalnızca program hareketleri konusunda destek verir';
+                        hintEl.style.color = '#94A3B8';
+                    }
+                    return;
+                }
 
                 if (turnRes.action === 'ask') {
                     st.questionCount = Math.min(st.maxQuestions, st.questionCount + 1);
@@ -3140,9 +3329,10 @@ PROGRAM ÜRETİMİ İÇİN:
                 }
             }
 
+            const isAiTabActive = Boolean(typeof window !== 'undefined' && window.aiCoachState && window.aiCoachState.uiMode === 'ai');
             const unifiedWishEl = document.getElementById('aiUnifiedWishInput');
             const modalWishEl = document.getElementById('aiModalUserWishInput');
-            const userWish = (unifiedWishEl && unifiedWishEl.value.trim())
+            const userWish = (isAiTabActive && unifiedWishEl && unifiedWishEl.value.trim())
                 ? unifiedWishEl.value.trim()
                 : (modalWishEl ? modalWishEl.value.trim() : '');
 
@@ -3312,9 +3502,10 @@ PROGRAM ÜRETİMİ İÇİN:
         async function switchQuickAiToSingleDay() {
             setAiGeneratorScope('single');
             window.pendingAiWeeklyPlan = null;
+            const isAiTabActive = Boolean(typeof window !== 'undefined' && window.aiCoachState && window.aiCoachState.uiMode === 'ai');
             const unifiedWishEl = document.getElementById('aiUnifiedWishInput');
             const modalWishEl = document.getElementById('aiModalUserWishInput');
-            const userWish = (unifiedWishEl && unifiedWishEl.value.trim())
+            const userWish = (isAiTabActive && unifiedWishEl && unifiedWishEl.value.trim())
                 ? unifiedWishEl.value.trim()
                 : (modalWishEl ? modalWishEl.value.trim() : '');
 
@@ -3580,7 +3771,7 @@ Türkçe, sade, motive edici ve net yaz.`;
         });
         window.AI_WEEKLY_TEMPLATES = AI_WEEKLY_TEMPLATES;
 
-        function applyAiWeeklySchedule(overrideTplKey = null) {
+        function applyAiWeeklySchedule(overrideTplKey = null, scheduleOpts = null) {
             const paramDurEl = document.getElementById('paramDuration');
             const paramStyleEl = document.getElementById('paramStyle');
             const durSelect = document.getElementById('aiModalDurationSelect');
@@ -3589,7 +3780,10 @@ Türkçe, sade, motive edici ve net yaz.`;
             const unifiedWishEl = document.getElementById('aiUnifiedWishInput');
             const modalWishEl = document.getElementById('aiModalUserWishInput');
 
-            let chosenDur = paramDurEl ? parseInt(paramDurEl.value, 10) : (durSelect ? parseInt(durSelect.value, 10) : 45);
+            const prevSplitsSnapshot = Array.isArray(selectedSplits) && selectedSplits.length > 0 ? [...selectedSplits] : ['full_body'];
+            const rawDurVal = paramDurEl ? String(paramDurEl.value || '').trim() : (durSelect ? String(durSelect.value || '').trim() : '45');
+            const isUnlimitedDur = rawDurVal === 'unlimited';
+            let chosenDur = isUnlimitedDur ? 45 : (parseInt(rawDurVal, 10) || 45);
             let chosenStyle = paramStyleEl ? paramStyleEl.value : (styleSelect ? styleSelect.value : 'superset');
             const rawTplCandidate = overrideTplKey
                 || ((window.selectedAiWeeklyTemplate && window.selectedAiWeeklyTemplate !== 'ai_auto') ? window.selectedAiWeeklyTemplate : '')
@@ -3600,7 +3794,7 @@ Türkçe, sade, motive edici ve net yaz.`;
                 chosenStyle = 'complex';
                 if (paramStyleEl) paramStyleEl.value = 'complex';
                 if (styleSelect) styleSelect.value = 'complex';
-                if (chosenDur > 25) {
+                if (isUnlimitedDur || chosenDur > 25) {
                     chosenDur = 25;
                     if (paramDurEl) paramDurEl.value = '30';
                 }
@@ -3608,11 +3802,15 @@ Türkçe, sade, motive edici ve net yaz.`;
             if (wkTplSelect && wkTplSelect.value !== chosenTplKey) {
                 wkTplSelect.value = chosenTplKey;
             }
-            const userWish = (unifiedWishEl && unifiedWishEl.value.trim())
-                ? unifiedWishEl.value.trim()
-                : (modalWishEl ? modalWishEl.value.trim() : '');
+            const isAiTabActiveForWeekly = Boolean(typeof window !== 'undefined' && window.aiCoachState && window.aiCoachState.uiMode === 'ai');
+            const wishOverride = (scheduleOpts && typeof scheduleOpts.wishOverride === 'string') ? scheduleOpts.wishOverride.trim() : '';
+            const userWish = wishOverride
+                ? wishOverride
+                : ((isAiTabActiveForWeekly && unifiedWishEl && unifiedWishEl.value.trim())
+                    ? unifiedWishEl.value.trim()
+                    : (modalWishEl ? modalWishEl.value.trim() : ''));
 
-            if (durSelect) durSelect.value = String(chosenDur);
+            if (durSelect) durSelect.value = (isUnlimitedDur && chosenTplKey !== 'flow_complex_3day') ? 'unlimited' : String(chosenDur);
             if (styleSelect && chosenStyle) styleSelect.value = chosenStyle;
             if (typeof updateSelectedParamLabel === 'function') updateSelectedParamLabel();
 
@@ -3672,43 +3870,61 @@ Türkçe, sade, motive edici ve net yaz.`;
                 const availableDays = (restedAvailableDays.length >= wCountTarget) ? restedAvailableDays : allRemainingDays;
 
                 if (availableDays.length > 0) {
-                    if (weeklyDays.length > availableDays.length) {
-                        weeklyDays = weeklyDays.slice(0, availableDays.length);
-                    }
-                    const wCount = weeklyDays.length;
-                    const assignedDays = [];
-                    if (wCount === 1) {
-                        assignedDays.push(availableDays[0]);
-                    } else if (wCount === 2) {
-                        const firstDay = availableDays[0];
-                        const firstIso = isoMap(firstDay);
-                        const idealSecond = availableDays.find(d => isoMap(d) === firstIso + 2)
-                            || availableDays.find(d => isoMap(d) > firstIso + 1)
-                            || availableDays[availableDays.length - 1];
-                        assignedDays.push(firstDay);
-                        if (idealSecond !== undefined && idealSecond !== firstDay) {
-                            assignedDays.push(idealSecond);
-                        } else if (availableDays[1] !== undefined) {
-                            assignedDays.push(availableDays[1]);
+                    const customDayIndices = (scheduleOpts && Array.isArray(scheduleOpts.customDayIndices) && scheduleOpts.customDayIndices.length >= 2)
+                        ? scheduleOpts.customDayIndices
+                        : null;
+                    if (customDayIndices) {
+                        while (weeklyDays.length < customDayIndices.length) {
+                            weeklyDays.push(Object.assign({}, tpl.days[weeklyDays.length % tpl.days.length]));
                         }
-                    } else if (wCount === 3 && availableDays.length >= 5) {
-                        assignedDays.push(availableDays[0], availableDays[2], availableDays[4]);
-                    } else if (wCount === 3 && availableDays.length === 4) {
-                        assignedDays.push(availableDays[0], availableDays[2], availableDays[3]);
+                        if (weeklyDays.length > customDayIndices.length) {
+                            weeklyDays = weeklyDays.slice(0, customDayIndices.length);
+                        }
+                        weeklyDays.forEach((slot, i) => {
+                            slot.dayIdx = customDayIndices[i];
+                        });
                     } else {
-                        const step = (availableDays.length - 1) / Math.max(1, wCount - 1);
-                        for (let i = 0; i < wCount; i++) {
-                            const idx = Math.min(Math.round(i * step), availableDays.length - 1);
-                            if (!assignedDays.includes(availableDays[idx])) {
-                                assignedDays.push(availableDays[idx]);
+                        if (weeklyDays.length > availableDays.length) {
+                            weeklyDays = weeklyDays.slice(0, availableDays.length);
+                        }
+                        const wCount = weeklyDays.length;
+                        const assignedDays = [];
+                        if (wCount === 1) {
+                            assignedDays.push(availableDays[0]);
+                        } else if (wCount === 2) {
+                            const firstDay = availableDays[0];
+                            const firstIso = isoMap(firstDay);
+                            const idealSecond = availableDays.find(d => isoMap(d) === firstIso + 2)
+                                || availableDays.find(d => isoMap(d) > firstIso + 1)
+                                || availableDays[availableDays.length - 1];
+                            assignedDays.push(firstDay);
+                            if (idealSecond !== undefined && idealSecond !== firstDay) {
+                                assignedDays.push(idealSecond);
+                            } else if (availableDays[1] !== undefined) {
+                                assignedDays.push(availableDays[1]);
+                            }
+                        } else if (wCount === 3 && availableDays.length >= 5) {
+                            assignedDays.push(availableDays[0], availableDays[2], availableDays[4]);
+                        } else if (wCount === 3 && availableDays.length === 4) {
+                            assignedDays.push(availableDays[0], availableDays[2], availableDays[3]);
+                        } else {
+                            const step = (availableDays.length - 1) / Math.max(1, wCount - 1);
+                            for (let i = 0; i < wCount; i++) {
+                                const idx = Math.min(Math.round(i * step), availableDays.length - 1);
+                                if (!assignedDays.includes(availableDays[idx])) {
+                                    assignedDays.push(availableDays[idx]);
+                                } else {
+                                    const fallbackDay = availableDays.find(d => !assignedDays.includes(d));
+                                    if (fallbackDay !== undefined) assignedDays.push(fallbackDay);
+                                }
                             }
                         }
+                        weeklyDays.forEach((slot, i) => {
+                            if (assignedDays[i] !== undefined) {
+                                slot.dayIdx = assignedDays[i];
+                            }
+                        });
                     }
-                    weeklyDays.forEach((slot, i) => {
-                        if (assignedDays[i] !== undefined) {
-                            slot.dayIdx = assignedDays[i];
-                        }
-                    });
                 }
             }
 
@@ -3967,8 +4183,11 @@ Türkçe, sade, motive edici ve net yaz.`;
                 }
             });
 
-            // Varsayılan split'i tekrar Tüm Vücut'a çek
-            selectSplit('full_body');
+            // Kullanıcının önceki split seçimini koru
+            selectedSplits = prevSplitsSnapshot;
+            selectedSplit = prevSplitsSnapshot[0] || 'full_body';
+            if (typeof renderSplitCards === 'function') renderSplitCards();
+            if (typeof updateSelectedSplitLabel === 'function') updateSelectedSplitLabel();
 
             window.pendingAiWeeklyPlan = {
                 templateKey: chosenTplKey,
@@ -6026,13 +6245,15 @@ Aşağıdaki JSON şemasında çıktı ver:
         }
         window.normalizeExerciseTargetByMetricMode = normalizeExerciseTargetByMetricMode;
 
-        function resolveSafeWorkoutFinisher(usedIds = [], usedFamilies = new Set(), wishParsed = null, weeklyUsedFinishers = new Set()) {
+        function resolveSafeWorkoutFinisher(usedIds = [], usedFamilies = new Set(), wishParsed = null, weeklyUsedFinishers = new Set(), userLevel = 'intermediate') {
             const uSet = new Set(Array.isArray(usedIds) ? usedIds : []);
             const fSet = (usedFamilies instanceof Set) ? usedFamilies : new Set(Array.isArray(usedFamilies) ? usedFamilies : []);
             const wkFinSet = (weeklyUsedFinishers instanceof Set) ? weeklyUsedFinishers : new Set();
             const wp = wishParsed || { excludedIds: new Set(), excludedKeywords: [] };
             const exIdsSet = (wp.excludedIds instanceof Set) ? wp.excludedIds : new Set();
             const exKwList = Array.isArray(wp.excludedKeywords) ? wp.excludedKeywords : [];
+            const _norm = (s) => ((typeof normSearchText === 'function') ? normSearchText(s) : String(s || '').toLowerCase())
+                .replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ü/g, 'u').replace(/ö/g, 'o');
 
             const finisherCandidates = [
                 { exId: "db_swing", family: "ballistic_hip_hinge", name: "3 Dk Tabata Balistik Bitiş", desc: "20 sn Maksimum Tempolu Swing / Snatch + 10 sn Dinlenme (4 Tur)" },
@@ -6041,7 +6262,7 @@ Aşağıdaki JSON şemasında çıktı ver:
                 { exId: "bw_plank", family: "core_anterior_plank", name: "2 Dk İzometrik Core & Hollow Hold Burnout", desc: "40 sn RKC Plank + 20 sn Dinlenme × 2 Tur maksimum karın duvarı sıkışı." },
                 { exId: "bw_mountain_climber", family: "core_dynamic_climber", name: "2 Dk Dağ Tırmanışı (Mountain Climber Burnout)", desc: "30 sn maksimum tempo + 15 sn dinlenme × 3 tur." },
                 { exId: "bw_hollow_body", family: "core_isometric_hollow", name: "2 Dk Hollow Body Zırh Tutuşu", desc: "30 sn Hollow Body Hold + 15 sn dinlenme × 3 tur." },
-                { exId: "bw_glute_bridge", family: "glute_bridge_thrust", name: "2 Dk İzometrik Kalça & Arka Zincir Bitişi", desc: "40 sn Glute Bridge Hold + 20 sn dinlenme × 2 tur." },
+                { exId: "bw_hip_bridge", family: "glute_bridge_thrust", name: "2 Dk İzometrik Kalça & Arka Zincir Bitişi", desc: "40 sn Glute Bridge Hold + 20 sn dinlenme × 2 tur." },
                 { exId: "kb_swing", family: "ballistic_hip_hinge", name: "3 Dk Kettlebell Balistik Bitiş", desc: "20 sn Kettlebell Swing + 10 sn dinlenme (6 Tur)." },
                 { exId: "mach_face_pull", family: "rear_delt_face_pull", name: "2 Dk Postür & Arka Omuz Yanma Bitişi", desc: "2×20 yüksek tekrar kontrollü sıkış." }
             ];
@@ -6054,6 +6275,7 @@ Aşağıdaki JSON şemasında çıktı ver:
 
             const validCandidates = finisherCandidates.filter(f => {
                 if (!f.exId) return false;
+                if (userLevel === 'beginner' && (f.exId === 'db_swing' || f.exId === 'kb_swing' || f.exId === 'bw_burpee')) return false;
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(f.exId)) return false;
                 const dbEx = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
                     ? EXERCISES_DB.find(e => e.id === f.exId)
@@ -6064,9 +6286,12 @@ Aşağıdaki JSON şemasında çıktı ver:
                 const dbFam = (typeof getExerciseMovementFamily === 'function') ? getExerciseMovementFamily(dbEx) : '';
                 if (dbFam && fSet.has(dbFam)) return false;
                 if (exIdsSet.has(f.exId)) return false;
-                const fNameLow = (f.name || '').toLocaleLowerCase('tr-TR');
-                const fIdLow = (f.exId || '').toLocaleLowerCase('tr-TR');
-                if (exKwList.some(kw => kw.length >= 2 && (fNameLow.includes(kw) || fIdLow.includes(kw)))) return false;
+                const fNameLow = _norm(f.name || '');
+                const fIdLow = _norm(f.exId || '');
+                if (exKwList.some(kw => {
+                    const nkw = _norm(kw);
+                    return nkw.length >= 2 && (fNameLow.includes(nkw) || fIdLow.includes(nkw));
+                })) return false;
                 return true;
             });
 
@@ -7246,25 +7471,60 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         function parseUserWishConstraints(wishText, catalog = null, aiAnalysis = null) {
             if (!wishText || !wishText.trim()) {
-                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [], preferredDoctrine: null, exerciseMix: [], referencesPrevWorkout: false, wantsMissingMuscles: false, explicitFocusMuscles: [], mandatoryFocus: false };
+                return { excludedIds: new Set(), excludedKeywords: [], focusMuscles: [], appliedFilters: [], preferredDoctrine: null, preferredLevel: null, preferredGoal: null, exerciseMix: [], referencesPrevWorkout: false, wantsMissingMuscles: false, explicitFocusMuscles: [], mandatoryFocus: false, isOffTopicQuery: false, wantsMobilityOnly: false, wantsWeeklyPlan: false, requestedWeeklyDays: 0, requestedWeeklyTemplateKey: null, requestedWeeklyDayIndices: [], wantsExplicitCardio: false, wantsRepeatPrevWorkout: false, missingCatalogRequests: [] };
             }
 
             const trimmed = wishText.trim();
             const activeAi = aiAnalysis || (window.lastGeminiWishAnalysis && window._cachedGeminiWishText === trimmed ? window.lastGeminiWishAnalysis : null);
 
+            const foldTrAscii = (s) => ((typeof normSearchText === 'function') ? normSearchText(s) : String(s || '').toLowerCase())
+                .replace(/ğ/g, 'g').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ü/g, 'u').replace(/ö/g, 'o');
             const raw = trimmed.toLocaleLowerCase('tr-TR');
-            const normRaw = (typeof normSearchText === 'function') ? normSearchText(trimmed) : raw;
-            const referencesPrevWorkout = /(onceki|dunku|gecen|son|evvelki)\s+(?:yaptigim\s+)?(?:antrenman\w*|antreman\w*|idman\w*|seans\w*|program\w*)/.test(normRaw);
+            const normRaw = foldTrAscii(trimmed);
+            const wantsRepeatPrevWorkout = /(dunku|onceki|son)\s+(?:antrenman\w*|antreman\w*|seans\w*|program\w*).*(ayni|tekrar|birebir|yeniden)|(ayni|birebir)\s+(?:hareket\w*|program\w*).*tekrar/.test(normRaw);
+            const referencesPrevWorkout = !wantsRepeatPrevWorkout && /(onceki|dunku|gecen|son|evvelki)\s+(?:yaptigim\s+)?(?:antrenman\w*|antreman\w*|idman\w*|seans\w*|program\w*)/.test(normRaw);
             const wantsMissingMuscles = /(eksik\s*(?:kalan\s*)?(?:kas\w*|bolge\w*)|calismayan\s*(?:kas\w*|bolge\w*)|kalan\s*(?:kas\w*|bolge\w*)|tamamlayici)/.test(normRaw) ||
                 (referencesPrevWorkout && /(baz\s+alarak|dikkate\s+alarak|gore|farkli|diger)/.test(normRaw));
+            const hasProgramActionVerb = /(hazirla|kur|olustur|ekle|cikar|degistir|guncelle|superset|devre|haftalik\s*(?:program|plan)|(?:program|antrenman|antreman|seans)\s*(?:yap|yaz|ver|oner))/.test(normRaw);
+            const isNutritionOrChatTopic = /(ne\s*yemeliyim|beslen|yemek|kalori|protein|kreatin|takviye|supplement|uyku|kac\s*kilo\s*(dambil|agirlik).*basla|normal\s*mi|merhaba|nasilsin|selam)/.test(normRaw);
+            const isOffTopicQuery = Boolean(isNutritionOrChatTopic && !hasProgramActionVerb);
+            const hasStrengthMuscleWord = /(gogus|sirt|kanat|omuz|kol|biceps|triceps|bacak|kalca|karin|tum\s*vucut)/.test(normRaw);
+            const wantsMobilityOnly = Boolean(/(sadece|yalnizca).*(mobilite|esneme|germe|yoga|pilates|stretching)|\b(mobilite|esneme|yoga)\s*(programi|antrenmani|seansi)\b/.test(normRaw) && !hasStrengthMuscleWord);
+
+            const dayNameToIdx = { pazartesi: 1, sali: 2, carsamba: 3, persembe: 4, cuma: 5, cumartesi: 6, pazar: 0 };
+            const requestedWeeklyDayIndices = [];
+            const dayMatches = normRaw.match(/\b(pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)\b/g) || [];
+            dayMatches.forEach(dn => {
+                const idx = dayNameToIdx[dn];
+                if (idx !== undefined && !requestedWeeklyDayIndices.includes(idx)) requestedWeeklyDayIndices.push(idx);
+            });
+            const weeklyDayNumMatch = normRaw.match(/(\d)\s*gunluk/);
+            const requestedWeeklyDays = requestedWeeklyDayIndices.length >= 2
+                ? requestedWeeklyDayIndices.length
+                : (weeklyDayNumMatch ? parseInt(weeklyDayNumMatch[1], 10) : (/\bhaftalik\b/.test(normRaw) ? 3 : 0));
+            const wantsWeeklyPlan = Boolean(
+                /(haftalik\s*(program|plan|antrenman|antreman)|(\d)\s*gunluk\s*(haftalik\s*)?(program|plan|antrenman|antreman))/.test(normRaw) ||
+                requestedWeeklyDayIndices.length >= 2
+            );
+            let requestedWeeklyTemplateKey = null;
+            if (wantsWeeklyPlan) {
+                if (requestedWeeklyDays >= 4) requestedWeeklyTemplateKey = 'upper_lower_4day';
+                else if (/tum\s*vucut/.test(normRaw)) requestedWeeklyTemplateKey = 'fullbody_3day';
+                else if (/akis|kompleks/.test(normRaw)) requestedWeeklyTemplateKey = 'flow_complex_3day';
+                else requestedWeeklyTemplateKey = 'upper_lower_full';
+            }
+            const wantsExplicitCardio = Boolean(/\b(kosu|yuruyus|kurek|kardiyo|cardio)\b/.test(normRaw) && !/(kosu|yuruyus|kurek|kardiyo|cardio).*(istemiyorum|olmasin|haric)/.test(normRaw));
             const currentIntentRaw = raw
                 .replace(/[^.,;\n]*?(?:^|\s)(?:önceki|onceki|dünkü|dunku|geçen|gecen|son|evvelki)\s+(?:yapt[ıi][ğg][ıi]m\s+)?(?:antrenman|antreman|idman|seans|program)[^\s.,;\n]*(?:\s+[^.,;\n]*?)?(?:baz\s+alarak|dikkate\s+alarak|göre|gore|sonra|ardından|ardindan|üstüne|ustune)\s*/gi, ' ')
                 .trim() || raw;
-            const mandatoryFocus = /mutlaka|kesinlikle|şart|sart|özellikle|ozellikle|en\s+az\s+iki/i.test(currentIntentRaw);
+            const normIntentRaw = foldTrAscii(currentIntentRaw);
+            const mandatoryFocus = /mutlaka|kesinlikle|sart|ozellikle|en\s+az\s+iki/i.test(normIntentRaw);
             const excludedIds = new Set();
             const excludedKeywords = [];
             const focusMuscles = [];
             const appliedFilters = [];
+            let preferredLevel = null;
+            let preferredGoal = null;
             let preferredDoctrine = (activeAi && typeof activeAi.preferredDoctrine === 'string' && AI_DOCTRINES[activeAi.preferredDoctrine])
                 ? activeAi.preferredDoctrine
                 : null;
@@ -7323,21 +7583,45 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
             }
 
-            // 1. Negasyon ve Kısıtlama Kalıpları (Yerel Kural Tabanlı Güvenlik Katmanı)
-            const negationRegex = /(istemiyorum|yapamıyorum|yapamam|olmasın|önerme|koyma|çıkar|kaldır|sevmiyorum|uygun değil|yasak|ağrıtıyor|zorluyor|çekemiyorum|yapmıyorum|hariç|dışında|yok)/i;
-            const painRegex = /(ağrı|ağrıy|ağrıt|sakat|fıtık|hassas|incin|problem|menisküs|zorla)/i;
-            const spatialRegex = /(dar|alan yok|yer yok|salon uygun değil|küçük salon|yürüyüş|yürüme|yürümeli|yer dar|yürümeye yer yok|koridor yok)/i;
+            // 1. Negasyon ve Kısıtlama Kalıpları ("ve" ile birleşen çoklu ağrılar için cümle düzeyinde yayılım)
+            const negationRegex = /(istemiyorum|yapamiyorum|yapamam|olmasin|onerme|koyma|cikar|kaldir|sevmiyorum|uygun\s*degil|yasak|agritiyor|zorluyor|cekemiyorum|yapmiyorum|haric|disinda|yok)/i;
+            const painRegex = /(agri|agriy|agrit|sakat|fiti[gk]|hassas|incin|problem|meniskus|zorla|dostu|yormadan|yorma|koru|koruyucu|baski\s*olmadan|yuk\s*bindirmeden|zarar\s*vermeden|hamile|gebe|tansiyon|hipertansiyon|skolyoz|asimetrik|denge)/i;
+            const spatialRegex = /(dar|alan\s*yok|yer\s*yok|salon\s*uygun\s*degil|kucuk\s*salon|yuruyus|yurume|yurumeli|yer\s*dar|yurumeye\s*yer\s*yok|koridor\s*yok)/i;
 
-            const clauses = raw.split(/[,.;\n]|\s+ve\s+|\s+veya\s+|\s+ama\s+|\s+fakat\s+|\s+ayrıca\s+/).map(c => c.trim()).filter(Boolean);
+            const sentences = normRaw.split(/[,.;\n]|\s+ama\s+|\s+fakat\s+|\s+ayrica\s+/).map(s => s.trim()).filter(Boolean);
+            const clauseEntries = [];
+            sentences.forEach(sent => {
+                const sentNegated = negationRegex.test(sent);
+                const sentPain = painRegex.test(sent);
+                const parts = sent.split(/\s+ve\s+|\s+veya\s+/).map(p => p.trim()).filter(Boolean);
+                parts.forEach(p => {
+                    clauseEntries.push({
+                        clause: p,
+                        isNegated: negationRegex.test(p) || sentNegated,
+                        hasPain: painRegex.test(p) || sentPain,
+                        hasSpatial: spatialRegex.test(p)
+                    });
+                });
+            });
 
-            clauses.forEach(clause => {
-                const isNegated = negationRegex.test(clause);
-                const hasPain = painRegex.test(clause);
-                const hasSpatial = spatialRegex.test(clause);
+            clauseEntries.forEach(({ clause, isNegated, hasPain, hasSpatial }) => {
+
+                // Seviye / Hedef sinyalleri
+                if (/(yeni\s*basla|baslangic|acemi|kolay\s*hareket|hafif\s*hareket|ilk\s*kez)/.test(clause)) {
+                    preferredLevel = 'beginner';
+                    appliedFilters.push('Başlangıç seviyesine uygun hareketler seçildi');
+                } else if (/(ileri\s*seviye|zorlayici|profesyonel)/.test(clause)) {
+                    preferredLevel = 'advanced';
+                }
+                if (/(yag\s*yak|kilo\s*ver|kondisyon|dayaniklilik)/.test(clause)) {
+                    preferredGoal = 'endurance';
+                } else if (/(saf\s*kuvvet|maksimal\s*guc|agir\s*kaldir)/.test(clause)) {
+                    preferredGoal = 'strength';
+                }
 
                 // Mekan / Salon Kısıtlaması (Farmer's Walk, Walking Lunge, Carry)
-                if (hasSpatial || (isNegated && /farmer|yürüyüş|yürüme|carry|taşıma/.test(clause))) {
-                    excludedKeywords.push('farmer', 'farmers_walk', 'walking_lunge', 'carry', 'suitcase_carry', 'yürüyüş', 'yürüme');
+                if (hasSpatial || (isNegated && /farmer|yuruyus|yurume|carry|tasima/.test(clause))) {
+                    excludedKeywords.push('farmer', 'farmers_walk', 'walking_lunge', 'carry', 'suitcase_carry', 'yuruyus', 'yurume');
                     excludedIds.add('db_farmers_walk');
                     excludedIds.add('db_walking_lunge');
                     excludedIds.add('db_suitcase_carry');
@@ -7353,7 +7637,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         excludedIds.add('db_romanian_deadlift');
                         appliedFilters.push("Deadlift varyasyonları elendi");
                     }
-                    if (/farmer|çiftçi/.test(clause)) {
+                    if (/farmer|ciftci/.test(clause)) {
                         excludedKeywords.push('farmer', 'carry');
                         excludedIds.add('db_farmers_walk');
                         appliedFilters.push("Farmer's Walk elendi");
@@ -7363,9 +7647,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         excludedIds.add('bw_burpee');
                         appliedFilters.push("Burpee elendi");
                     }
-                    if (/şınav|pushup|push up|push-up/.test(clause)) {
-                        excludedKeywords.push('pushup', 'push_up', 'şınav');
+                    if (/sinav|pushup|push up|push-up/.test(clause)) {
+                        excludedKeywords.push('pushup', 'push_up', 'sinav');
                         excludedIds.add('bw_pushup');
+                        excludedIds.add('bw_classic_pushup');
+                        excludedIds.add('bw_incline_pushup');
+                        excludedIds.add('bw_diamond_pushup');
                         appliedFilters.push("Şınav varyasyonları elendi");
                     }
                     if (/barfiks|pullup|pull up|chinup|chin up/.test(clause)) {
@@ -7381,12 +7668,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         excludedIds.add('db_standing_overhead_press');
                         appliedFilters.push("Baş üstü omuz presleri elendi");
                     }
-                    if (/lunge|adım/.test(clause)) {
+                    if (/lunge|adim/.test(clause)) {
                         excludedKeywords.push('lunge');
                         excludedIds.add('db_walking_lunge');
                         appliedFilters.push("Lunge varyasyonları elendi");
                     }
-                    if (/squat|çömelme/.test(clause)) {
+                    if (/squat|cokme|comelme/.test(clause)) {
                         excludedKeywords.push('squat');
                         appliedFilters.push("Squat varyasyonları elendi");
                     }
@@ -7401,28 +7688,28 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         excludedIds.add('kb_swing');
                         appliedFilters.push("Swing elendi");
                     }
-                    if (/row|kürek/.test(clause) && /barbell/.test(clause)) {
+                    if (/row|kurek/.test(clause) && /barbell/.test(clause)) {
                         excludedKeywords.push('bb_bent_over_row', 'bb_pendlay_row');
                         excludedIds.add('bb_bent_over_row');
                         excludedIds.add('bb_pendlay_row');
                         appliedFilters.push("Barbell Bent-Over Row elendi");
                     }
 
-                    // Bölgesel ağrı ve sakatlık kuralları
-                    if (/bel|omurga|fıtık/.test(clause)) {
-                        excludedKeywords.push('deadlift', 'rdl', 'romanian', 'swing', 'snatch', 'good morning', 'bent over', 'bent_over', 'pendlay', 'clean', 't-bar', 'hyperextension');
+                    // Bölgesel ağrı ve sakatlık kuralları (10 bölge/durum)
+                    if (/bel|omurga|fiti[gk]/.test(clause)) {
+                        excludedKeywords.push('deadlift', 'rdl', 'romanian', 'swing', 'snatch', 'good morning', 'bent over', 'bent_over', 'pendlay', 'clean', 't-bar', 'hyperextension', 'mountain_climber', 'burpee', 'thruster');
                         appliedFilters.push("Omurga makaslama yükü olan hareketler elendi");
                     }
-                    if (/diz|menisküs/.test(clause)) {
-                        excludedKeywords.push('jump', 'sıçra', 'pistol', 'thruster', 'burpee', 'high knees', 'high_knees', 'skater', 'squat thrust', 'squat_thrust', 'lunge');
+                    if (/diz|meniskus/.test(clause)) {
+                        excludedKeywords.push('jump', 'sicra', 'pistol', 'thruster', 'burpee', 'high knees', 'high_knees', 'skater', 'squat thrust', 'squat_thrust', 'lunge');
                         appliedFilters.push("Dize patlayıcı yük bindiren hareketler elendi");
                     }
                     if (/(omuz|omz)/.test(clause) && hasPain) {
                         excludedKeywords.push('overhead', 'arnold', 'snatch', 'push press', 'push_press', 'thruster', 'upright row', 'upright_row', 'omuz pres', 'handstand', 'dips');
                         appliedFilters.push("Omuz sıkışması yaratabilecek dikey presler elendi");
                     }
-                    if (/(?:^|\s)(sırt\w*|kanat\w*|kürek\w*)/.test(clause) && (hasPain || isNegated)) {
-                        excludedKeywords.push('sırt', 'row', 'pullup', 'chinup', 'pulldown', 'inverted_row', 'shrug', 'superman', 'back_extension');
+                    if (/(?:^|\s)(sirt\w*|kanat\w*|kurek\w*)/.test(clause) && (hasPain || isNegated)) {
+                        excludedKeywords.push('sirt', 'row', 'pullup', 'chinup', 'pulldown', 'inverted_row', 'shrug', 'superman', 'back_extension');
                         db.forEach(ex => {
                             const an = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(ex) : null;
                             const pk = (an && Array.isArray(an.primarySubKeys) && an.primarySubKeys.length > 0)
@@ -7435,12 +7722,55 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         });
                         appliedFilters.push("Sırt ve çekiş hareketleri elendi");
                     }
+                    if (/bilek|bileg/.test(clause)) {
+                        excludedKeywords.push('pushup', 'push_up', 'sinav', 'plank', 'mountain_climber', 'burpee', 'handstand', 'front_squat', 'clean', 'snatch', 'curl', 'dips');
+                        appliedFilters.push("Bileğe aşırı baskı bindiren hareketler elendi");
+                    }
+                    if (/dirsek|dirseg|tenisci/.test(clause)) {
+                        excludedKeywords.push('skullcrusher', 'triceps', 'curl', 'pullup', 'chinup', 'dips', 'pushup', 'push_up', 'sinav');
+                        appliedFilters.push("Dirseğe yüksek yük bindiren hareketler elendi");
+                    }
+                    if (/boyun|boyn|servikal/.test(clause)) {
+                        excludedKeywords.push('shrug', 'overhead', 'arnold', 'crunch', 'situp', 'upright_row', 'handstand');
+                        appliedFilters.push("Boyun ve üst trapezi zorlayan hareketler elendi");
+                    }
+                    if (/ayak\s*bileg|topuk|asil/.test(clause)) {
+                        excludedKeywords.push('jump', 'sicra', 'burpee', 'high_knees', 'lunge', 'squat', 'calf', 'running', 'rope');
+                        appliedFilters.push("Ayak bileğine darbe bindiren hareketler elendi");
+                    }
+                    if (/kalca|kasik/.test(clause)) {
+                        excludedKeywords.push('squat', 'lunge', 'bulgarian', 'deadlift', 'rdl', 'swing', 'thruster', 'pistol');
+                        appliedFilters.push("Kalça ve kasığa derin yük bindiren hareketler elendi");
+                    }
+                    if (/hamile|gebe/.test(clause)) {
+                        preferredLevel = 'beginner';
+                        excludedKeywords.push('burpee', 'jump', 'sicra', 'crunch', 'situp', 'plank', 'mountain_climber', 'hollow', 'snatch', 'clean', 'deadlift', 'thruster', 'running');
+                        appliedFilters.push("Hamilelik güvenliği için yüksek darbeli ve yüzüstü/mekik hareketler elendi");
+                    }
+                    if (/zipla|sicra/.test(clause) || /sessiz|otel|komsu|apartman/.test(normRaw)) {
+                        excludedKeywords.push('jump', 'sicra', 'zipla', 'burpee', 'high_knees', 'jumping_jack', 'rope', 'skater', 'squat_thrust', 'mountain_climber', 'running');
+                        appliedFilters.push("Sessiz ve zıplamasız hareketler seçildi");
+                    }
+                    if (/denge|tek\s*bacak|yasli|65\s*yas|dusme/.test(clause)) {
+                        preferredLevel = 'beginner';
+                        excludedKeywords.push('single_leg', 'tek bacak', 'bulgarian', 'pistol', 'lunge', 'windmill', 'turkish_getup', 'skater');
+                        appliedFilters.push("Denge güvenliği için tek bacaklı hareketler elendi");
+                    }
+                    if (/tansiyon|hipertansiyon|bas\s*don|ikinma/.test(clause)) {
+                        preferredLevel = 'beginner';
+                        excludedKeywords.push('bb_deadlift', 'bb_back_squat', 'snatch', 'clean', 'burpee', 'thruster', 'handstand', 'decline', 'overhead');
+                        appliedFilters.push("Tansiyon güvenliği için aşırı ıkınma/baş üstü hareketler elendi");
+                    }
+                    if (/skolyoz|asimetrik/.test(clause)) {
+                        excludedKeywords.push('single_arm', 'tek kol', 'suitcase', 'windmill', 'side_plank', 'renegade', 'gorilla', 'bb_deadlift', 'bb_back_squat', 'overhead');
+                        appliedFilters.push("Skolyoz güvenliği için asimetrik omurga yükleri elendi");
+                    }
 
                     // Veritabanındaki özel egzersiz isimlerini dinamik tarama
                     db.forEach(ex => {
-                        const nameLow = (ex.name || '').toLocaleLowerCase('tr-TR');
-                        const idClean = (ex.id || '').replace(/^(db|bb|bw|kb|mach)_/, '').replace(/_/g, ' ');
-                        if (nameLow.length > 5 && clause.includes(nameLow)) {
+                        const nameNorm = foldTrAscii(ex.name || '');
+                        const idClean = (ex.id || '').replace(/^(db|bb|bw|kb|mach|rb)_/, '').replace(/_/g, ' ');
+                        if (nameNorm.length > 5 && clause.includes(nameNorm)) {
                             excludedIds.add(ex.id);
                             excludedKeywords.push(ex.id);
                             appliedFilters.push(`"${ex.name}" elendi`);
@@ -7456,23 +7786,31 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             // 2. Dışlanan anahtar kelimelerle eşleşen tüm egzersizleri veritabanından excludedIds içine dahil et
             if (excludedKeywords.length > 0) {
                 db.forEach(ex => {
-                    const nameLow = (ex.name || '').toLocaleLowerCase('tr-TR');
-                    const idLow = (ex.id || '').toLocaleLowerCase('tr-TR');
-                    const famLow = String(typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(ex) : '').toLocaleLowerCase('tr-TR');
-                    if (excludedKeywords.some(kw => kw.length >= 3 && (nameLow.includes(kw) || idLow.includes(kw) || famLow.includes(kw)))) {
+                    const nameNorm = foldTrAscii(ex.name || '');
+                    const idNorm = foldTrAscii(ex.id || '');
+                    const famNorm = foldTrAscii(String(typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(ex) : ''));
+                    if (excludedKeywords.some(kw => {
+                        const nkw = foldTrAscii(kw);
+                        return nkw.length >= 3 && (nameNorm.includes(nkw) || idNorm.includes(nkw) || famNorm.includes(nkw));
+                    })) {
                         excludedIds.add(ex.id);
                     }
                 });
             }
 
-            // 3. Pozitif Odak Kas Grupları & Tarz Tercihi (Önceki antrenman tarifi temizlenmiş currentIntentRaw üzerinden)
-            const isExcludedOrNegated = (term) => excludedKeywords.includes(term) || new RegExp(`${term}.*(istemiyorum|ağrı|yapamıyorum|olmasın|önerme)`).test(raw);
-            if (!focusMuscles.includes('sırt') && /sırt|kanat|çekiş/.test(currentIntentRaw) && !isExcludedOrNegated('sırt')) focusMuscles.push('sırt');
-            if (!focusMuscles.includes('kol') && /kol|biceps|triceps|pazu/.test(currentIntentRaw) && !isExcludedOrNegated('kol')) focusMuscles.push('kol');
-            if (!focusMuscles.includes('göğüs') && /göğüs|chest/.test(currentIntentRaw) && !isExcludedOrNegated('göğüs')) focusMuscles.push('göğüs');
-            if (!focusMuscles.includes('omuz') && /omuz|deltoid/.test(currentIntentRaw) && !isExcludedOrNegated('omuz')) focusMuscles.push('omuz');
-            if (!focusMuscles.includes('bacak') && /bacak|kalça|quad|glute/.test(currentIntentRaw) && !isExcludedOrNegated('bacak')) focusMuscles.push('bacak');
-            if (!focusMuscles.includes('core') && /karın|core|abs/.test(currentIntentRaw) && !isExcludedOrNegated('core')) focusMuscles.push('core');
+            // 3. Pozitif Odak Kas Grupları & Tarz Tercihi (Önceki antrenman tarifi temizlenmiş normIntentRaw üzerinden)
+            const isExcludedOrNegated = (term) => {
+                const nTerm = foldTrAscii(term);
+                if (excludedKeywords.includes(nTerm) || excludedKeywords.includes(term)) return true;
+                const guardPat = new RegExp(`${nTerm}\\w*(?:\\s+\\w+){0,3}\\s*(?:istemiyorum|agri|yapamiyorum|olmasin|onerme|dostu|yormadan|yorma|koru|hassas|fiti[gk]|sakat)`);
+                return guardPat.test(normRaw);
+            };
+            if (!focusMuscles.includes('sırt') && /sirt|kanat|cekis/.test(normIntentRaw) && !isExcludedOrNegated('sirt')) focusMuscles.push('sırt');
+            if (!focusMuscles.includes('kol') && /\bkol\b|biceps|triceps|pazu/.test(normIntentRaw) && !isExcludedOrNegated('kol')) focusMuscles.push('kol');
+            if (!focusMuscles.includes('göğüs') && /gogus|chest/.test(normIntentRaw) && !isExcludedOrNegated('gogus')) focusMuscles.push('göğüs');
+            if (!focusMuscles.includes('omuz') && /omuz|deltoid/.test(normIntentRaw) && !isExcludedOrNegated('omuz')) focusMuscles.push('omuz');
+            if (!focusMuscles.includes('bacak') && /bacak|kalca|quad|glute/.test(normIntentRaw) && !isExcludedOrNegated('bacak')) focusMuscles.push('bacak');
+            if (!focusMuscles.includes('core') && /karin|core|abs/.test(normIntentRaw) && !isExcludedOrNegated('karin')) focusMuscles.push('core');
 
             const funcWishNegated = /(fonksiyonel|functional|atletik|crossfit).*(istemiyorum|olmasın|önerme)/.test(raw);
             if (!funcWishNegated && /fonksiyonel|functional|atletik|crossfit|metcon|kettlebell\s+a[ğg][ıi]rl[ıi]kl[ıi]/i.test(currentIntentRaw)) {
@@ -7537,18 +7875,50 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 appliedFilters.push(`Özel oran: ${exerciseMix.map(m => `${m.count} ${m.label}`).join(' + ')}`);
             }
 
+            // 5. Katalog dışı popüler hareket isteklerini tespit et
+            const missingCatalogRequests = [];
+            const popularMissingSpecs = [
+                { pat: /\bhip\s*thrust\b/, label: 'Hip Thrust' },
+                { pat: /\bleg\s*press\b/, label: 'Leg Press' },
+                { pat: /\bcable\s*fly\b/, label: 'Cable Fly' },
+                { pat: /\bhack\s*squat\b/, label: 'Hack Squat' },
+                { pat: /\bpreacher\s*curl\b/, label: 'Preacher Curl' },
+                { pat: /\bsmith\s*machine\b/, label: 'Smith Machine' },
+                { pat: /\bt-?bar\s*row\b/, label: 'T-Bar Row' }
+            ];
+            popularMissingSpecs.forEach(sp => {
+                if (sp.pat.test(normRaw)) {
+                    const existsInDb = db.some(ex => foldTrAscii(ex.name || '').includes(sp.label.toLowerCase()) || foldTrAscii(ex.id || '').includes(sp.label.toLowerCase().replace(/[\s-]+/g, '_')));
+                    if (!existsInDb) {
+                        missingCatalogRequests.push(sp.label);
+                        appliedFilters.push(`${sp.label} havuzda bulunmadığı için aynı kas grubundan alternatif seçildi`);
+                    }
+                }
+            });
+
             const explicitFocusMuscles = [...new Set(focusMuscles)];
             return {
                 excludedIds,
                 excludedKeywords: [...new Set(excludedKeywords)],
-                focusMuscles: explicitFocusMuscles,
-                appliedFilters: [...new Set(appliedFilters)],
+                focusMuscles,
+                appliedFilters: Array.from(new Set(appliedFilters)),
                 preferredDoctrine,
+                preferredLevel,
+                preferredGoal,
                 exerciseMix,
                 referencesPrevWorkout,
                 wantsMissingMuscles,
                 explicitFocusMuscles,
-                mandatoryFocus
+                mandatoryFocus,
+                isOffTopicQuery,
+                wantsMobilityOnly,
+                wantsWeeklyPlan,
+                requestedWeeklyDays,
+                requestedWeeklyTemplateKey,
+                requestedWeeklyDayIndices,
+                wantsExplicitCardio,
+                wantsRepeatPrevWorkout,
+                missingCatalogRequests
             };
         }
         window.parseUserWishConstraints = parseUserWishConstraints;
@@ -7557,9 +7927,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
             try {
             if (customWish === null && !weeklyContext) {
+                const isAiTabActive = Boolean(typeof window !== 'undefined' && window.aiCoachState && window.aiCoachState.uiMode === 'ai');
                 const unifiedWishEl = document.getElementById('aiUnifiedWishInput');
                 const modalWishEl = document.getElementById('aiModalUserWishInput');
-                customWish = (unifiedWishEl && unifiedWishEl.value.trim())
+                customWish = (isAiTabActive && unifiedWishEl && unifiedWishEl.value.trim())
                     ? unifiedWishEl.value.trim()
                     : ((modalWishEl && modalWishEl.value.trim())
                         ? modalWishEl.value.trim()
@@ -7568,10 +7939,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             customWish = customWish || '';
 
             const wishParsed = parseUserWishConstraints(customWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), window.lastGeminiWishAnalysis);
+            const userLevel = (typeof getActiveUserExperienceLevel === 'function') ? getActiveUserExperienceLevel(wishParsed) : 'intermediate';
             const userExplicitExcludedIds = new Set(wishParsed.excludedIds);
             const prevSessionBannedIds = new Set();
+            let ignorePrevSessionBanInSlot = false;
+            const isNarrowEquipFullBody = Boolean(selectedSplits.includes('full_body') && Array.isArray(selectedEquipments) && selectedEquipments.length <= 2);
 
-            const lastCompletedForSingle = (!weeklyContext && typeof getLatestCompletedStrengthSessionContext === 'function')
+            const lastCompletedForSingle = (!weeklyContext && !wishParsed.wantsRepeatPrevWorkout && typeof getLatestCompletedStrengthSessionContext === 'function')
                 ? getLatestCompletedStrengthSessionContext()
                 : null;
             if (lastCompletedForSingle && lastCompletedForSingle.exerciseIds instanceof Set) {
@@ -7590,9 +7964,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 });
             }
 
-            const activeDoctrineKey = (wishParsed && wishParsed.preferredDoctrine && AI_DOCTRINES[wishParsed.preferredDoctrine])
-                ? wishParsed.preferredDoctrine
-                : (doctrineOverride || currentSelectedDoctrine || 'bb_hybrid');
+            const isFunctionalOnlyActive = Boolean(typeof window !== 'undefined' && window.generatorFunctionalOnly === true);
+            const loadRecovery = (typeof getRecentLoadRecoveryProfile === 'function') ? getRecentLoadRecoveryProfile() : { isFreshStart: true, softenMuscleGroups: new Set() };
+            const activeDoctrineKey = isFunctionalOnlyActive
+                ? 'func_pure'
+                : ((wishParsed && wishParsed.preferredDoctrine && AI_DOCTRINES[wishParsed.preferredDoctrine])
+                    ? wishParsed.preferredDoctrine
+                    : (doctrineOverride || currentSelectedDoctrine || 'bb_hybrid'));
             const activeDoc = AI_DOCTRINES[activeDoctrineKey] || AI_DOCTRINES.bb_hybrid;
 
             const styleEl = document.getElementById('paramStyle');
@@ -7600,7 +7978,9 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             const durEl = document.getElementById('paramDuration');
 
             const style = normalizeLegacyWorkoutStyle((styleEl && styleEl.value) ? styleEl.value : 'superset');
-            const goal = (goalEl && goalEl.value) ? goalEl.value : 'hypertrophy';
+            const goal = (wishParsed && wishParsed.preferredGoal)
+                ? wishParsed.preferredGoal
+                : ((goalEl && goalEl.value) ? goalEl.value : 'hypertrophy');
             const rawDurVal = durEl ? String(durEl.value || '45').trim() : '45';
             const isUnlimitedDuration = (rawDurVal === 'unlimited' || rawDurVal === '0');
             const requestedDurationMin = isUnlimitedDuration ? 0 : (parseInt(rawDurVal, 10) > 0 ? parseInt(rawDurVal, 10) : 45);
@@ -7880,7 +8260,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
 
                 // Kullanıcı Özel Notu / Kısıtlama Filtresi (normSearchText ile TR/EN güvenli eşleşme)
-                if (wishParsed.excludedIds.has(ex.id)) return false;
+                if (isFunctionalOnlyActive && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(ex))) return false;
+                if (ignorePrevSessionBanInSlot ? userExplicitExcludedIds.has(ex.id) : wishParsed.excludedIds.has(ex.id)) return false;
+                if (!ignorePrevSessionBanInSlot && !loadRecovery.isFreshStart && loadRecovery.softenMuscleGroups.size > 0 && typeof getExerciseFatigueLoad === 'function' && getExerciseFatigueLoad(ex) === 'high' && doesExerciseHitSoftenGroup(ex, loadRecovery.softenMuscleGroups)) return false;
+                if (!ignorePrevSessionBanInSlot && userLevel === 'beginner' && typeof getExerciseDifficultyLevel === 'function' && getExerciseDifficultyLevel(ex) === 'advanced') return false;
                 const exNameNorm = normSearchText(ex.name || '');
                 const exIdNorm = normSearchText(ex.id || '');
                 const famNorm = normSearchText(getExerciseMovementFamily(ex) || '');
@@ -7914,7 +8297,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 if (hasBiomechAngleAndMuscleConflict(ex, chosenExercises)) return false;
 
                 const anat = getExerciseAnatomy(ex);
-                if (!isComplexFlow && (!hasLowerOrFullOrFuncSplit || !allowLowerUpperComplexInSlot)) {
+                if (!isComplexFlow && !isFunctionalOnlyActive && (!hasLowerOrFullOrFuncSplit || !allowLowerUpperComplexInSlot)) {
                     if (ex.isComplex || (anat && (anat.isComplex || anat.isLowerUpperComplex || anat.isFullBodyMetcon))) return false;
                 }
 
@@ -8010,6 +8393,9 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
                 p31.forEach(k => evalSubKey31(k, 1.0, p31.length));
                 s31.forEach(k => evalSubKey31(k, 0.30, s31.length));
+                if (loadRecovery.isFreshStart && typeof getExerciseFatigueLoad === 'function' && getExerciseFatigueLoad(ex) === 'high') {
+                    totalScore -= 6;
+                }
                 return Math.round(totalScore * 100) / 100;
             }
 
@@ -8214,7 +8600,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
 
                 // KURAL 1: Aday havuzu KESİN OLARAK hem ID hem Biyomekanik Aile hem Medya açısından seansta benzersiz olmak zorundadır!
-                const basePool = filterExercises(cat, usedIds).filter(e => isCandidateBiochemicallyCompatible(e, allowComplex) && slotPoolGuard(e));
+                let basePool = filterExercises(cat, usedIds).filter(e => isCandidateBiochemicallyCompatible(e, allowComplex) && slotPoolGuard(e));
+                if (basePool.length === 0 && (isNarrowEquipFullBody || userLevel === 'beginner')) {
+                    ignorePrevSessionBanInSlot = true;
+                    basePool = filterExercises(cat, usedIds).filter(e => isCandidateBiochemicallyCompatible(e, allowComplex) && slotPoolGuard(e));
+                    ignorePrevSessionBanInSlot = false;
+                }
 
                 let finalPool = [];
                 if (preferredSubKeys.length > 0) {
@@ -8906,7 +9297,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 if (cand.id === 'db_floor_press' && typeof selectedEquipments !== 'undefined' && selectedEquipments.includes('bench')) return false;
                 if (usedIds.includes(cand.id)) return false;
                 if (!isAllowedBySelectedSplits(cand)) return false;
+                if (isFunctionalOnlyActive && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(cand))) return false;
                 if (allowPrevSessionRepeat ? userExplicitExcludedIds.has(cand.id) : wishParsed.excludedIds.has(cand.id)) return false;
+                if (!allowPrevSessionRepeat && !loadRecovery.isFreshStart && loadRecovery.softenMuscleGroups.size > 0 && typeof getExerciseFatigueLoad === 'function' && getExerciseFatigueLoad(cand) === 'high' && doesExerciseHitSoftenGroup(cand, loadRecovery.softenMuscleGroups)) return false;
+                if (!allowPrevSessionRepeat && userLevel === 'beginner' && typeof getExerciseDifficultyLevel === 'function' && getExerciseDifficultyLevel(cand) === 'advanced') return false;
                 const cNameNorm = normSearchText(cand.name || '');
                 const cIdNorm = normSearchText(cand.id || '');
                 const cFamNorm = normSearchText(getExerciseMovementFamily(cand) || '');
@@ -8930,7 +9324,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 if (mediaId && usedMediaIds.has(mediaId)) return false;
                 if (!allowSameFamilyVariation && hasBiomechAngleAndMuscleConflict(cand, chosenExercises)) return false;
                 const anat = getExerciseAnatomy(cand);
-                if (!isComplexFlow && !allowComplexFallback && (cand.isComplex || (anat && (anat.isComplex || anat.isLowerUpperComplex || anat.isFullBodyMetcon)))) return false;
+                if (!isComplexFlow && !isFunctionalOnlyActive && !allowComplexFallback && (cand.isComplex || (anat && (anat.isComplex || anat.isLowerUpperComplex || anat.isFullBodyMetcon)))) return false;
                 const isOnlyUpperSplit = !hasLowerOrFullOrFuncSplit && !allowComplexFallback;
                 const isOnlyLowerSplit = !isComplexFlow && !allowComplexFallback && selectedSplits.every(s => s === 'lower' || s === 'iso_legs');
                 const effCat = getEffectiveExerciseCategory(cand);
@@ -9034,6 +9428,14 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
             if (!hasExplicitWishMix) {
                 runTopUpAndFatigueRelaxation();
+                if (isNarrowEquipFullBody && shouldAddMoreExercises()) {
+                    while (shouldAddMoreExercises()) {
+                        const narrowPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, false, false, false, true)));
+                        if (narrowPool.length === 0) break;
+                        narrowPool.sort((a, b) => scoreCandidateBy31SubMuscles(a) - scoreCandidateBy31SubMuscles(b));
+                        recordChosenExercise(narrowPool[0]);
+                    }
+                }
             }
 
             // Özel İstek + Geçmiş Haftalık/Aylık Eksik Bölge Telafisi & Eklem Hassasiyeti Uyarlaması
@@ -9511,8 +9913,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 { name: "Kedi - Deve & Kuş Köpeği (Omurga Aktivasyonu)", dur: "60 sn", cue: "Nefes alarak beli çukurlaştır, nefes vererek sırtı kabart." }
             ];
 
-            // KATMAN 3: FINISHER ÇAKIŞMA, EKİPMAN VE GİZLİ HAREKET KORUMASI
-            const selectedFinisher = resolveSafeWorkoutFinisher(usedIds, usedFamilies, wishParsed, weeklyUsedFinishers);
+            // KATMAN 3: FINISHER ÇAKIŞMA, EKİPMAN VE GİZLİ HAREKET KORUMASI (0 hareketli boş programa finisher eklenmez)
+            const selectedFinisher = (structuredExercises.length === 0)
+                ? null
+                : resolveSafeWorkoutFinisher(usedIds, usedFamilies, wishParsed, weeklyUsedFinishers, userLevel);
 
             const splitNames = {
                 full_body: "Tüm Vücut Antrenmanı",

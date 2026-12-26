@@ -3382,6 +3382,135 @@
             return reqs.every(r => list.includes(r));
         }
         window.isExerciseEquipmentAvailable = isExerciseEquipmentAvailable;
+
+        function getExerciseDifficultyLevel(exOrId) {
+            const ex = (typeof exOrId === 'string' && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                ? (EXERCISES_DB.find(e => e.id === exOrId) || { id: exOrId })
+                : (exOrId || {});
+            const explicit = String(ex.difficulty || ex.level || '').toLowerCase().trim();
+            if (explicit === 'beginner' || explicit === 'intermediate' || explicit === 'advanced') {
+                return explicit;
+            }
+            const id = String(ex.id || '').toLowerCase();
+            if (
+                ex.isComplex === true ||
+                /(snatch|clean|turkish_getup|pistol|burpee|windmill|gorilla_row|single_leg_rdl|bulgarian|dragon|handstand|thruster|bb_deadlift|bb_back_squat|bw_dips|bw_pullup|bw_diamond_pushup)/.test(id)
+            ) {
+                return 'advanced';
+            }
+            if (
+                ex.equipment === 'machine' ||
+                ex.equipment === 'resistance_band' ||
+                ex.equipment === 'mini_band' ||
+                /^(bw_air_squat|bw_classic_pushup|bw_incline_pushup|bw_hip_bridge|bw_plank|bw_superman_pull|bw_prone_y_raise|db_goblet_squat|db_biceps_curl|db_hammer_curl|db_lateral_raise|db_bench_press|db_chest_supported_row|db_triceps_kickback|db_calf_raise|cond_walking|cond_indoor_row)$/.test(id)
+            ) {
+                return 'beginner';
+            }
+            return 'intermediate';
+        }
+        window.getExerciseDifficultyLevel = getExerciseDifficultyLevel;
+
+        function getExerciseFatigueLoad(exOrId) {
+            const ex = (typeof exOrId === 'string' && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                ? (EXERCISES_DB.find(e => e.id === exOrId) || { id: exOrId })
+                : (exOrId || {});
+            const id = String(ex.id || ex.exId || '').toLowerCase();
+            if (
+                ex.isComplex === true ||
+                /(bb_deadlift|bb_back_squat|bb_bench_press|bb_incline_bench|bb_overhead|bb_bent_over_row|bb_pendlay_row|snatch|clean|thruster|turkish_getup|pistol|burpee|windmill|gorilla_row|single_leg_rdl|bulgarian|handstand|bw_dips|bw_pullup|bw_diamond_pushup|db_overhead_press|db_standing_overhead_press|db_arnold_press|kb_press|kb_swing|db_swing|db_manmaker|db_rdl)/.test(id)
+            ) {
+                return 'high';
+            }
+            if (
+                ex.mechanic === 'isolation' ||
+                ex.equipment === 'resistance_band' ||
+                ex.equipment === 'mini_band' ||
+                /^(bw_plank|bw_side_plank|bw_hollow_body|bw_hip_bridge|bw_incline_pushup|bw_prone_y_raise|mach_face_pull|db_lateral_raise|db_rear_delt_fly|db_biceps_curl|db_hammer_curl|db_triceps_kickback|db_calf_raise|mach_pec_deck|mach_cable_crossover|mach_leg_extension|mach_leg_curl)$/.test(id)
+            ) {
+                return 'low';
+            }
+            return 'medium';
+        }
+        window.getExerciseFatigueLoad = getExerciseFatigueLoad;
+
+        function getRecentLoadRecoveryProfile(nowMs = null) {
+            const refNow = (typeof nowMs === 'number' && Number.isFinite(nowMs))
+                ? nowMs
+                : ((typeof window !== 'undefined' && typeof window.__celikNowMs === 'function') ? window.__celikNowMs() : Date.now());
+            const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
+            const WINDOW_72H_MS = 72 * 3600 * 1000;
+            const logs = (typeof getWorkoutLogs === 'function') ? (getWorkoutLogs() || []) : [];
+            const strengthLogs = logs
+                .filter(l => l && Array.isArray(l.exercises) && l.exercises.length > 0 && !l.isCardioOnly)
+                .map(l => {
+                    let ts = Number(l.timestamp);
+                    if (!Number.isFinite(ts) || ts <= 0) {
+                        ts = l.date ? new Date(String(l.date).slice(0, 10) + 'T12:00:00').getTime() : 0;
+                    }
+                    return { log: l, ts };
+                })
+                .filter(item => Number.isFinite(item.ts) && item.ts > 0 && item.ts <= refNow + 3600000)
+                .sort((a, b) => b.ts - a.ts);
+
+            if (strengthLogs.length === 0) {
+                return { isFreshStart: true, hoursSinceLast: Infinity, softenMuscleGroups: new Set(), recentHighLoadIds: new Set(), reason: 'fresh_or_over_7d' };
+            }
+
+            const lastTs = strengthLogs[0].ts;
+            const diffMs = Math.max(0, refNow - lastTs);
+            const hoursSinceLast = Math.round((diffMs / 3600000) * 10) / 10;
+            if (diffMs >= SEVEN_DAYS_MS) {
+                return { isFreshStart: true, hoursSinceLast, softenMuscleGroups: new Set(), recentHighLoadIds: new Set(), reason: 'fresh_or_over_7d' };
+            }
+
+            const softenMuscleGroups = new Set();
+            const recentHighLoadIds = new Set();
+            const db = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) ? EXERCISES_DB : [];
+            const mapKeyToGroup = (k) => {
+                const s = String(k || '').toLowerCase();
+                if (s.startsWith('chest')) return 'chest';
+                if (s.startsWith('back') || s === 'traps') return 'back';
+                if (s.startsWith('shoulder')) return 'shoulders';
+                if (s === 'biceps' || s.startsWith('triceps') || s === 'forearms' || s === 'brachialis') return 'arms';
+                if (s.startsWith('legs') || s === 'quads' || s === 'hamstrings' || s === 'glutes' || s === 'calves') return 'legs';
+                if (s.startsWith('core') || s === 'abs' || s === 'obliques') return 'core';
+                return '';
+            };
+
+            strengthLogs.slice(0, 2).forEach(({ log, ts }) => {
+                if ((refNow - ts) > WINDOW_72H_MS) return;
+                (log.exercises || []).forEach(exEntry => {
+                    const dbEx = db.find(e => (exEntry.id && e.id === exEntry.id) || (exEntry.name && e.name === exEntry.name)) || exEntry;
+                    if (getExerciseFatigueLoad(dbEx) === 'high') {
+                        if (dbEx.id) recentHighLoadIds.add(dbEx.id);
+                        const pMuscles = Array.isArray(dbEx.primaryMuscles) && dbEx.primaryMuscles.length > 0
+                            ? dbEx.primaryMuscles
+                            : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(dbEx) : []);
+                        pMuscles.forEach(pm => {
+                            const grp = mapKeyToGroup(pm);
+                            if (grp) softenMuscleGroups.add(grp);
+                        });
+                    }
+                });
+            });
+
+            return {
+                isFreshStart: false,
+                hoursSinceLast,
+                softenMuscleGroups,
+                recentHighLoadIds,
+                reason: softenMuscleGroups.size > 0 ? 'recent_high_load_soften' : 'recent_moderate'
+            };
+        }
+        window.getRecentLoadRecoveryProfile = getRecentLoadRecoveryProfile;
+
+        function getActiveUserExperienceLevel(wishParsed = null) {
+            if (wishParsed && (wishParsed.preferredLevel === 'beginner' || wishParsed.preferredLevel === 'intermediate' || wishParsed.preferredLevel === 'advanced')) {
+                return wishParsed.preferredLevel;
+            }
+            return 'intermediate';
+        }
+        window.getActiveUserExperienceLevel = getActiveUserExperienceLevel;
         let activeWorkoutSession = null;
         if (typeof window !== 'undefined') {
             try {
@@ -3437,6 +3566,10 @@
                 requestedStudio = true;
             } else if (tabId === 'calendarTab') {
                 tabId = 'activeWorkoutTab';
+            }
+
+            if (tabId !== 'generatorTab' && typeof window !== 'undefined' && window._activeAiCoachCancelToken && typeof cancelAiCoachRequest === 'function') {
+                try { cancelAiCoachRequest(true); } catch (e) {}
             }
 
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));

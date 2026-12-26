@@ -248,7 +248,7 @@
         const CLOUD_MASTER_CATALOG_STORAGE_KEY = 'celik_kodu_cloud_master_catalog_v1';
         const CENTRAL_BRIDGE_URL_KEY = 'celik_kodu_central_bridge_url';
         const RETIRED_CATALOG_EXERCISE_IDS = Object.freeze([
-            'bw_butt_kicks',
+            'bw_butt_kicks', 'cross_body_carry',
             'bw_pushup', 'db_floor_press_to_bridge', 'db_floor_press', 'mach_decline_cable_press',
             'rb_chest_press', 'mach_single_arm_decline_cable_fly', 'db_gorilla_row_to_clean', 'bb_pendlay_row',
             'db_renegade_row', 'kb_gorilla_row', 'mach_straight_arm_pulldown', 'rb_lat_pulldown',
