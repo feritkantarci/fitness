@@ -4951,7 +4951,137 @@
 
         applyExerciseCatalogOverrides(getStoredAdminCatalogOverrides(), { persistLocal: false });
 
+        const RETIRED_EXERCISE_REPLACEMENT_MAP = Object.freeze({
+            bw_pushup: 'bw_decline_pushup',
+            db_floor_press_to_bridge: 'db_glute_bridge_chest_press',
+            db_floor_press: 'db_bench_press',
+            mach_decline_cable_press: 'mach_decline_chest_press',
+            rb_chest_press: 'db_bench_press',
+            mach_single_arm_decline_cable_fly: 'mach_cable_crossover',
+            db_gorilla_row_to_clean: 'db_rotational_gorilla_row',
+            bb_pendlay_row: 'bb_bent_over_row',
+            db_renegade_row: 'db_renegade_pushup',
+            kb_gorilla_row: 'db_rotational_gorilla_row',
+            mach_straight_arm_pulldown: 'mach_lat_pulldown',
+            rb_lat_pulldown: 'rb_seated_row',
+            bw_chinup: 'bw_pullup',
+            bw_inverted_row: 'bw_pullup',
+            bw_hyperextension: 'db_rdl',
+            db_dumbbell_shrug_burnout: 'db_farmers_walk',
+            db_standing_overhead_press: 'db_overhead_press',
+            db_high_pull_cuban_rotation: 'db_rear_delt_fly',
+            db_single_arm_rear_delt_row: 'db_rear_delt_fly',
+            db_quadruped_external_rotation: 'db_rear_delt_fly',
+            mach_cable_lateral: 'db_lateral_raise',
+            rb_pull_apart: 'mb_external_rotation',
+            db_step_back_lunge_to_knee_drive: 'db_reverse_lunge_overhead_arc',
+            db_lunge_to_curl_press: 'db_reverse_lunge_bicep_curl',
+            db_seesaw_lunge: 'db_walking_lunge',
+            db_rotational_lunge_chop: 'lunge_with_twist',
+            bb_back_squat: 'db_goblet_squat',
+            bb_front_squat: 'db_goblet_squat',
+            bb_zercher_squat: 'db_goblet_squat',
+            db_front_squat: 'db_goblet_squat',
+            db_clean_squat_press: 'db_clean_and_press',
+            db_swing_to_goblet_squat: 'db_goblet_squat',
+            kb_goblet_squat: 'db_goblet_squat',
+            mach_leg_press: 'db_goblet_squat',
+            bw_jump_squat: 'bw_air_squat',
+            bw_sissy_squat: 'bw_air_squat',
+            bb_hip_thrust: 'db_swing',
+            mb_glute_bridge_abduction: 'mb_clamshell',
+            bw_glute_bridge: 'mb_clamshell',
+            bb_deadlift: 'bb_rdl',
+            db_rdl_to_high_pull: 'db_rdl',
+            rb_good_morning: 'db_rdl',
+            mach_calf_raise: 'db_standing_calf_raise',
+            db_lying_leg_curl: 'mach_leg_curl',
+            db_skullcrusher: 'db_triceps_overhead',
+            rb_bicep_curl: 'db_hammer_curl',
+            rb_triceps_pushdown: 'mach_triceps_pushdown',
+            bear_crawl_pull_through: 'db_bear_plank_pull_walkout',
+            waiters_carry: 'cross_body_carry',
+            db_suitcase_carry: 'db_farmers_walk',
+            db_cross_toe_touch: 'db_single_arm_straight_leg_toe_touch',
+            db_toe_touch_crunch: 'db_jackknife_toe_reach',
+            bw_crunch: 'bw_knee_touch_crunch',
+            bw_cross_body_crunch: 'bw_bicycle_crunch',
+            bw_reverse_crunch: 'bw_seated_leg_overs',
+            bw_tuck_crunch: 'bw_knee_touch_crunch',
+            db_plank_pass_through: 'db_bear_plank_pull_walkout',
+            bw_plank_jacks: 'bw_mountain_climber',
+            bw_v_up: 'db_jackknife_toe_reach',
+            bw_squat_thrust: 'bw_burpee',
+            bw_inchworm_to_pushup: 'bw_burpee',
+            db_manmaker: 'db_thruster',
+            bw_skater_jumps: 'bw_jumping_jack'
+        });
+
+        function resolveActiveOrReplacementExerciseId(exId) {
+            const raw = String(exId || '').trim();
+            if (!raw) return '';
+            if (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB) && EXERCISES_DB.some(e => e && e.id === raw)) {
+                return raw;
+            }
+            const mapped = RETIRED_EXERCISE_REPLACEMENT_MAP[raw];
+            if (mapped && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB) && EXERCISES_DB.some(e => e && e.id === mapped)) {
+                return mapped;
+            }
+            return mapped || raw;
+        }
+
+        const PICKER_SHORT_EXERCISE_NAMES = Object.freeze({
+            db_overhead_press: 'Oturarak Dambıl Omuz Presi',
+            bw_pullup: 'Barfiks',
+            db_walking_lunge: 'Yürüyerek Lunge',
+            db_farmers_walk: 'Çiftçi Yürüyüşü',
+            cross_body_carry: 'Çapraz Dambıl Taşıma',
+            half_kneeling_plate_chop: 'Diz Üstü Plaka Oduncu',
+            db_pullover_to_halo: 'Dambıl Pullover & Halo',
+            db_rear_delt_fly: 'Eğilerek Arka Omuz Açış',
+            bw_jumping_jack: 'Yıldız Sıçrama',
+            bw_high_knees: 'Diz Çekerek Koşu',
+            bw_jump_rope: 'İp Atlama',
+            bw_lateral_shuffle: 'Kısa Bant Yanal Adım',
+            cond_indoor_row: 'Kürek Çekme',
+            cond_walking: 'Tempolu Yürüyüş',
+            cond_running: 'Koşu',
+            mb_monster_walk: 'Kısa Bant Yan Yürüyüş',
+            mb_banded_squat: 'Kısa Bantlı Squat',
+            mb_clamshell: 'Kısa Bant Clamshell',
+            rb_seated_row: 'Uzun Bant Oturarak Çekiş',
+            mach_decline_chest_press: 'Makine Alt Göğüs Presi',
+            bw_bicycle_crunch: 'Bisiklet Mekik',
+            bw_heel_touches: 'Topuk Dokunuşu',
+            bw_side_plank: 'Yan Plank',
+            bw_knee_touch_crunch: 'Dize Dokunarak Mekik',
+            bw_seated_leg_overs: 'Oturarak Bacak Aşırma',
+            bw_seated_oblique_knee_tucks: 'Oturarak Yana Diz Çekme',
+            db_dead_bug: 'Dambıl Dead Bug',
+            db_alternating_twist_situp: 'Dambıllı Döner Mekik',
+            db_bear_plank_pull_walkout: 'Ayı Duruşu Dambıl Çekiş',
+            db_single_arm_straight_leg_toe_touch: 'Tek Kol Ayak Ucu Uzanış',
+            db_jackknife_toe_reach: 'Dambıl Çakı Uzanış',
+            db_alt_dumbbell_swing: 'Tek Kol Dambıl Swing'
+        });
+
+        function formatCleanPickerExerciseName(exOrName) {
+            if (!exOrName) return '';
+            if (typeof exOrName === 'object') {
+                const id = String(exOrName.id || exOrName.exId || '').trim();
+                if (id && PICKER_SHORT_EXERCISE_NAMES[id]) return PICKER_SHORT_EXERCISE_NAMES[id];
+                const rawName = String(exOrName.name || '');
+                return rawName.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+            }
+            const rawStr = String(exOrName).trim();
+            if (PICKER_SHORT_EXERCISE_NAMES[rawStr]) return PICKER_SHORT_EXERCISE_NAMES[rawStr];
+            return rawStr.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
         if (typeof window !== 'undefined') {
+            window.RETIRED_EXERCISE_REPLACEMENT_MAP = RETIRED_EXERCISE_REPLACEMENT_MAP;
+            window.resolveActiveOrReplacementExerciseId = resolveActiveOrReplacementExerciseId;
+            window.formatCleanPickerExerciseName = formatCleanPickerExerciseName;
             window.LIB_MAIN_MUSCLE_GROUPS = LIB_MAIN_MUSCLE_GROUPS;
             window.LIB_MAIN_MUSCLE_LABELS = LIB_MAIN_MUSCLE_LABELS;
             window.normalizeMainMuscleKey = normalizeMainMuscleKey;

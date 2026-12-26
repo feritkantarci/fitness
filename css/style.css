@@ -16316,7 +16316,7 @@ body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap.is-list-mode {
 }
 
 #generatorTab #splitGrid > .split-card:first-child {
-    grid-column: auto !important;
+    grid-column: 1 / -1 !important;
 }
 
 #generatorTab .split-card {
@@ -17863,4 +17863,649 @@ body.gen-workout-fullscreen #generatorTab .wk-carousel-wrap.is-list-mode {
     font-size: 12px;
     font-weight: 800;
     cursor: pointer;
+}
+
+/* ==================== LIBRARY SAVED PROGRAMS DRAWER & PICKER ==================== */
+#libraryTab .lib-prog-card {
+    background: #121024;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+#libraryTab .lib-prog-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    margin-bottom: 8px;
+}
+
+#libraryTab .lib-prog-head.is-official {
+    margin-bottom: 0;
+}
+
+#libraryTab .lib-prog-head-main {
+    min-width: 0;
+    flex: 1;
+}
+
+#libraryTab .lib-prog-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #FFFFFF;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#libraryTab .lib-prog-meta {
+    font-size: 12px;
+    font-weight: 600;
+    color: #CBD5E1;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#libraryTab .lib-prog-dirty-dot {
+    color: #FCD34D;
+    font-weight: 700;
+}
+
+#libraryTab .lib-prog-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    padding: 4px 2px;
+    color: #C4B5FD;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#libraryTab .lib-prog-toggle-btn svg {
+    transition: transform 0.16s ease;
+    flex-shrink: 0;
+}
+
+#libraryTab .lib-prog-toggle-btn.is-open svg {
+    transform: rotate(180deg);
+}
+
+#libraryTab .lib-prog-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+#libraryTab .lib-prog-official-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+#libraryTab .lib-prog-official-top .lib-prog-head {
+    flex: 1;
+    min-width: 0;
+}
+
+#libraryTab .lib-prog-drawer {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#libraryTab .lib-prog-ex-row {
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#libraryTab .lib-prog-ex-row:last-child {
+    border-bottom: none;
+}
+
+#libraryTab .lib-prog-ex-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+#libraryTab .lib-prog-ex-thumb {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    background: #FFFFFF;
+    border: 1px solid rgba(167, 139, 250, 0.22);
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+#libraryTab .lib-prog-ex-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+#libraryTab .lib-prog-ex-thumb-dot {
+    font-size: 13px;
+    color: #0F172A;
+    font-weight: 800;
+}
+
+#libraryTab .lib-prog-ex-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #F8FAFC;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    text-align: left;
+    padding: 0;
+}
+
+#libraryTab .lib-prog-ex-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+#libraryTab .lib-prog-ex-icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid rgba(167, 139, 250, 0.24);
+    background: transparent;
+    color: #CBD5E1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+}
+
+#libraryTab .lib-prog-ex-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+#libraryTab .lib-prog-ex-remove-btn {
+    border-color: rgba(248, 113, 113, 0.38);
+    background: rgba(239, 68, 68, 0.12);
+    color: #FCA5A5;
+}
+
+#libraryTab .lib-prog-ex-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+    padding-left: 40px;
+    flex-wrap: nowrap;
+}
+
+#libraryTab .lib-prog-select {
+    height: 30px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #0B0A14;
+    color: #F8FAFC;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    border-radius: 7px;
+    box-sizing: border-box;
+}
+
+#libraryTab .lib-prog-select-sets {
+    width: 68px;
+}
+
+#libraryTab .lib-prog-select-reps {
+    width: 84px;
+}
+
+#libraryTab .lib-prog-fixed-set {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #CBD5E1;
+    white-space: nowrap;
+    padding: 0 4px;
+}
+
+#libraryTab .lib-prog-swap-btn {
+    margin-left: auto;
+    padding: 5px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    background: transparent;
+    color: #DDD6FE;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#libraryTab .lib-prog-empty-note {
+    padding: 10px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #FCA5A5;
+    text-align: center;
+}
+
+#libraryTab .lib-prog-add-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px dashed rgba(167, 139, 250, 0.4);
+    background: #181530;
+    color: #DDD6FE;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libraryTab .lib-prog-save-bar {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#libraryTab .lib-prog-save-status {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #FCD34D;
+}
+
+#libraryTab .lib-prog-save-status.is-error {
+    color: #FCA5A5;
+}
+
+#libraryTab .lib-prog-save-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+#libraryTab .lib-prog-btn-primary {
+    flex: 1;
+    min-width: 96px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.45);
+    background: linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%);
+    background-color: #6D28D9;
+    color: #FFFFFF;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libraryTab .lib-prog-btn-secondary {
+    flex: 1;
+    min-width: 96px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    background: #2C2550;
+    color: #F8FAFC;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libraryTab .lib-prog-btn-ghost {
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: transparent;
+    color: #CBD5E1;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libraryTab .lib-prog-btn-primary:disabled,
+#libraryTab .lib-prog-btn-secondary:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+#libraryTab .lib-prog-saveas-box {
+    margin-top: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#libraryTab .lib-prog-saveas-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #CBD5E1;
+}
+
+#libraryTab .lib-prog-saveas-input {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.38);
+    background: #0B0A14;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    box-sizing: border-box;
+}
+
+#libProgramPickerModal .lib-prog-picker-box {
+    max-width: 500px;
+    width: 94%;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    padding: 14px;
+    background: #181530 !important;
+    background-color: #181530 !important;
+    border: 1px solid rgba(167, 139, 250, 0.28) !important;
+    border-radius: 16px !important;
+    color: #F8FAFC !important;
+}
+
+#libProgramPickerModal .lib-prog-picker-search {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    background: #0B0A14;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    box-sizing: border-box;
+    margin-bottom: 8px;
+}
+
+#libProgramPickerModal .lib-prog-picker-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 6px;
+}
+
+#libProgramPickerModal .lib-prog-picker-chip {
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    background: #121024;
+    color: #CBD5E1;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libProgramPickerModal .lib-prog-picker-chip.is-active {
+    background: #6D28D9;
+    border-color: #A78BFA;
+    color: #FFFFFF;
+}
+
+#libProgramPickerModal .lib-prog-picker-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 6px;
+    padding-right: 2px;
+}
+
+#libProgramPickerModal .lib-prog-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#libProgramPickerModal .lib-prog-picker-row:last-child {
+    border-bottom: none;
+}
+
+#libProgramPickerModal .lib-prog-picker-thumb {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #FFFFFF;
+    border: 1px solid rgba(167, 139, 250, 0.22);
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#libProgramPickerModal .lib-prog-picker-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+#libProgramPickerModal .lib-prog-picker-info {
+    min-width: 0;
+    flex: 1;
+}
+
+#libProgramPickerModal .lib-prog-picker-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #F8FAFC;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#libProgramPickerModal .lib-prog-picker-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #94A3B8;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#libProgramPickerModal .lib-prog-picker-action {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.45);
+    background: #6D28D9;
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#libProgramPickerModal .lib-prog-picker-badge {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #121024;
+    color: #CBD5E1;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#libProgramPickerModal .lib-prog-picker-empty {
+    padding: 18px 8px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #94A3B8;
+}
+
+#libProgramPickerModal .lib-prog-picker-footer {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#libProgramPickerModal .lib-prog-picker-count {
+    font-size: 12px;
+    font-weight: 700;
+    color: #C4B5FD;
+}
+
+#libProgramPickerModal .lib-prog-picker-done {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(167, 139, 250, 0.45);
+    background: linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%);
+    background-color: #6D28D9;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+    #libraryTab .lib-prog-ex-controls {
+        padding-left: 0;
+    }
+}
+
+#libProgramPickerModal .lib-prog-picker-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+    background: #121024;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+}
+
+#libProgramPickerModal .lib-prog-picker-tab {
+    padding: 6px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: #CBD5E1;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#libProgramPickerModal .lib-prog-picker-tab.is-active {
+    background: #6D28D9;
+    color: #FFFFFF;
+    font-weight: 800;
+}
+
+#libProgramPickerModal .lib-prog-picker-chips-scroll {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    margin-bottom: 6px;
+}
+
+#libProgramPickerModal .lib-prog-picker-chips-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+#libProgramPickerModal .lib-prog-picker-row-wrap {
+    padding: 9px 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#libProgramPickerModal .lib-prog-picker-row-wrap:last-child {
+    border-bottom: none;
+}
+
+#libProgramPickerModal .lib-prog-picker-row-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+#libProgramPickerModal .lib-prog-picker-row-trigger {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+    cursor: pointer;
+}
+
+#libProgramPickerModal .lib-prog-picker-preview {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+}
+
+#libProgramPickerModal .lib-prog-picker-preview-box {
+    background: #FFFFFF;
+    border-radius: 8px;
+    overflow: hidden;
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#libProgramPickerModal .lib-prog-picker-preview-box video,
+#libProgramPickerModal .lib-prog-picker-preview-box img {
+    max-width: 100%;
+    max-height: 34vh;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
 }

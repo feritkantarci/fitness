@@ -17,6 +17,33 @@
             iso_core: { name: "Karın & Core", shortName: "Karın", icon: "" }
         };
 
+        const UI_DAILY_ALLOWED_SPLITS = new Set([
+            'full_body', 'iso_chest', 'iso_back', 'iso_shoulders', 'iso_arms', 'iso_legs', 'iso_core'
+        ]);
+
+        function normalizeDailyUiSplits(rawSplits) {
+            const arr = Array.isArray(rawSplits) ? rawSplits : (rawSplits ? [rawSplits] : []);
+            const out = [];
+            const add = (k) => { if (UI_DAILY_ALLOWED_SPLITS.has(k) && !out.includes(k)) out.push(k); };
+            arr.forEach(s => {
+                if (UI_DAILY_ALLOWED_SPLITS.has(s)) {
+                    add(s);
+                } else if (s === 'upper_push') {
+                    ['iso_chest', 'iso_shoulders', 'iso_arms'].forEach(add);
+                } else if (s === 'upper_pull') {
+                    ['iso_back', 'iso_arms'].forEach(add);
+                } else if (s === 'lower') {
+                    ['iso_legs', 'iso_core'].forEach(add);
+                } else if (s === 'upper') {
+                    ['iso_chest', 'iso_back', 'iso_shoulders', 'iso_arms'].forEach(add);
+                } else if (s === 'core') {
+                    add('iso_core');
+                }
+            });
+            return out.length > 0 ? out : ['full_body'];
+        }
+        window.normalizeDailyUiSplits = normalizeDailyUiSplits;
+
         function updateSelectedSplitLabel() {
             const el = document.getElementById('selectedSplitLabel');
             if (!el) return;
@@ -29,7 +56,6 @@
                     ai_auto: 'Otomatik Haftalık Denge',
                     auto: 'Otomatik Haftalık Denge',
                     upper_lower_full: '3 Gün • Üst / Alt / Tüm Vücut',
-                    ppl_3day: '3 Gün • İtiş / Çekiş / Bacak',
                     fullbody_3day: '3 Gün • Tüm Vücut',
                     full_body_abc: '3 Gün • Tüm Vücut',
                     upper_lower_4day: '4 Gün • Üst / Alt',
@@ -394,29 +420,9 @@
                 return;
             }
 
-            // Normal bir bölge seçildiğinde flow_complex'i kaldır
-            selectedSplits = selectedSplits.filter(s => s !== 'flow_complex');
-
-            if (split === 'full_body') {
-                selectedSplits = ['full_body'];
-            } else {
-                const fbIdx = selectedSplits.indexOf('full_body');
-                if (fbIdx > -1) {
-                    selectedSplits.splice(fbIdx, 1);
-                }
-
-                const idx = selectedSplits.indexOf(split);
-                if (idx > -1) {
-                    if (selectedSplits.length === 1) {
-                        selectedSplits = ['full_body'];
-                    } else {
-                        selectedSplits.splice(idx, 1);
-                    }
-                } else {
-                    selectedSplits.push(split);
-                }
-            }
-            selectedSplit = selectedSplits[0] || 'full_body';
+            // Normal bir bölge seçildiğinde flow_complex'i kaldır ve günlük UI yalnızca full_body kabul etsin
+            selectedSplits = ['full_body'];
+            selectedSplit = 'full_body';
             renderSplitCards();
             updateSelectedSplitLabel();
         }
@@ -733,8 +739,8 @@
             'db_dumbbell_shrug_burnout': { id: 'db_dumbbell_shrug_burnout', name: "Dambıl Trapez Silkme (Burnout)", clip: 'assets/opengym/clips/db_dumbbell_shrug_burnout.mp4', still: 'assets/opengym/stills/db_dumbbell_shrug_burnout.webp' },
             'db_quadruped_external_rotation': { id: 'db_quadruped_external_rotation', name: "Dört Ayak Pozisyonunda Yatay Arka Omuz Uçuşu", clip: 'assets/opengym/clips/db_quadruped_external_rotation.mp4', still: 'assets/opengym/stills/db_quadruped_external_rotation.webp' },
             'bw_jumping_jack': { id: 'bw_jumping_jack', name: "Jumping Jack", clip: 'assets/opengym/clips/bw_jumping_jack.mp4', still: 'assets/opengym/stills/bw_jumping_jack.webp' },
-            'bw_high_knees': { id: '3556', name: "High Knees (Dize Çekerek Koşu)", clip: 'assets/opengym/clips/bw_high_knees.mp4', still: 'assets/opengym/stills/bw_high_knees.webp' },
-            'bw_jump_rope': { id: '3676', name: "İp Atlama (Gölge İp / Jump Rope)", clip: 'assets/opengym/clips/bw_jump_rope.mp4', still: 'assets/opengym/stills/bw_jump_rope.webp' },
+            'bw_high_knees': { id: '3556', name: "Diz Çekerek Koşu", clip: 'assets/opengym/clips/bw_high_knees.mp4', still: 'assets/opengym/stills/bw_high_knees.webp' },
+            'bw_jump_rope': { id: '3676', name: "İp Atlama", clip: 'assets/opengym/clips/bw_jump_rope.mp4', still: 'assets/opengym/stills/bw_jump_rope.webp' },
             'bw_skater_jumps': { id: '3361', name: "Skater Jumps (Paten Sıçraması)", clip: 'assets/opengym/clips/bw_skater_jumps.mp4', still: 'assets/opengym/stills/bw_skater_jumps.webp' },
             'bw_plank_jacks': { id: '1478', name: "Plank Jacks (Plank Bacak Aç-Kapa)", clip: 'assets/opengym/clips/bw_plank_jacks.mp4', still: 'assets/opengym/stills/bw_plank_jacks.webp' },
             'bw_squat_thrust': { id: '3705', name: "Squat Thrust (Yarım Burpee)", clip: 'assets/opengym/clips/bw_squat_thrust.mp4', still: 'assets/opengym/stills/bw_squat_thrust.webp' },
@@ -1205,7 +1211,6 @@
             ai_auto: 'Otomatik Haftalık Denge',
             auto: 'Otomatik Haftalık Denge',
             upper_lower_full: '3 Gün • Üst / Alt / Tüm Vücut',
-            ppl_3day: '3 Gün • İtiş / Çekiş / Bacak',
             fullbody_3day: '3 Gün • Tüm Vücut',
             full_body_abc: '3 Gün • Tüm Vücut',
             upper_lower_4day: '4 Gün • Üst / Alt',
@@ -1312,6 +1317,10 @@
                     if (ctaBtn) ctaBtn.innerHTML = `${CANVA_ICONS.bolt} Haftalık Program Oluştur`;
                     if (hintEl) hintEl.textContent = 'Onaylamadan takvime eklenmez';
                 } else {
+                    if (Array.isArray(selectedSplits) && selectedSplits.some(s => !UI_DAILY_ALLOWED_SPLITS.has(s))) {
+                        selectedSplits = normalizeDailyUiSplits(selectedSplits);
+                        selectedSplit = selectedSplits[0] || 'full_body';
+                    }
                     if (typeof renderSplitCards === 'function') renderSplitCards();
                     if (typeof updateSelectedSplitLabel === 'function') updateSelectedSplitLabel();
                     if (ctaBtn) ctaBtn.innerHTML = `${CANVA_ICONS.bolt} Program Oluştur`;
@@ -1322,7 +1331,7 @@
         window.setAiGeneratorScope = setAiGeneratorScope;
 
         function selectAiWeeklyTemplateCard(tplKey) {
-            const normalizedKey = (tplKey === 'full_body_abc') ? 'fullbody_3day' : (tplKey || 'ai_auto');
+            const normalizedKey = (tplKey === 'full_body_abc') ? 'fullbody_3day' : ((tplKey === 'ppl_3day') ? 'upper_lower_full' : (tplKey || 'ai_auto'));
             window.selectedAiWeeklyTemplate = normalizedKey;
             document.querySelectorAll('#aiWeeklyTemplateGrid .split-card').forEach(card => {
                 const key = card.getAttribute('data-wk-tpl');
@@ -1383,10 +1392,6 @@
             upper_lower_full: {
                 title: 'Üst • Alt • Tüm Vücut (3 Gün)',
                 muscles: ['1. Gün: Göğüs • Sırt • Omuz • Kol', '2. Gün: Bacak • Kalça • Core', '3. Gün: Tüm Vücut']
-            },
-            ppl_3day: {
-                title: 'İtiş • Çekiş • Bacak (PPL)',
-                muscles: ['1. Gün: Göğüs • Omuz • Arka Kol', '2. Gün: Sırt • Arka Omuz • Ön Kol', '3. Gün: Bacak • Kalça • Core']
             },
             fullbody_3day: {
                 title: '3 Gün Tüm Vücut (A / B / C)',
@@ -3238,18 +3243,18 @@ PROGRAM ÜRETİMİ İÇİN:
                     const lastWasBalancedFullBody = (Number(lastMap['Bacak']) || 0) >= 3 &&
                         ((Number(lastMap['Göğüs']) || 0) + (Number(lastMap['Sırt']) || 0) + (Number(lastMap['Omuz']) || 0)) >= 6;
                     if (precheck.fatigue === 'legs') {
-                        selectSplit('upper');
+                        selectSplit(['iso_chest', 'iso_back', 'iso_shoulders', 'iso_arms']);
                     } else if (precheck.fatigue === 'upper') {
-                        selectSplit('lower');
+                        selectSplit(['iso_legs', 'iso_core']);
                     } else if (precheck.fatigue === 'back') {
-                        selectSplit('upper_push');
+                        selectSplit(['iso_chest', 'iso_shoulders', 'iso_arms']);
                     } else if (hoursAgo >= 40 && lastWasBalancedFullBody) {
                         selectSplit('full_body');
                     } else if (histCtx && Array.isArray(histCtx.fatiguedMuscles48h)) {
                         if (histCtx.fatiguedMuscles48h.includes('Bacak') && !histCtx.fatiguedMuscles48h.includes('Göğüs')) {
-                            selectSplit('upper');
+                            selectSplit(['iso_chest', 'iso_back', 'iso_shoulders', 'iso_arms']);
                         } else if ((histCtx.fatiguedMuscles48h.includes('Göğüs') || histCtx.fatiguedMuscles48h.includes('Sırt')) && !histCtx.fatiguedMuscles48h.includes('Bacak')) {
-                            selectSplit('lower');
+                            selectSplit(['iso_legs', 'iso_core']);
                         } else {
                             selectSplit('full_body');
                         }
@@ -3543,14 +3548,6 @@ Türkçe, sade, motive edici ve net yaz.`;
                     { dayIdx: 5, split: 'full_body', label: 'Cum: Tüm Vücut' }
                 ]
             },
-            ppl_3day: {
-                name: 'İtiş • Çekiş • Bacak (3 Gün)',
-                days: [
-                    { dayIdx: 1, split: 'upper_push', label: 'Pzt: İtiş (Göğüs • Omuz • Triceps)' },
-                    { dayIdx: 3, split: 'upper_pull', label: 'Çar: Çekiş (Sırt • Biceps)' },
-                    { dayIdx: 5, split: 'lower',      label: 'Cum: Alt Vücut & Bacak' }
-                ]
-            },
             fullbody_3day: {
                 name: '3 Gün Tüm Vücut',
                 days: [
@@ -3597,7 +3594,7 @@ Türkçe, sade, motive edici ve net yaz.`;
             const rawTplCandidate = overrideTplKey
                 || ((window.selectedAiWeeklyTemplate && window.selectedAiWeeklyTemplate !== 'ai_auto') ? window.selectedAiWeeklyTemplate : '')
                 || resolveAutoWeeklyTemplateKey();
-            const normalizedTplKey = (rawTplCandidate === 'full_body_abc') ? 'fullbody_3day' : rawTplCandidate;
+            const normalizedTplKey = (rawTplCandidate === 'full_body_abc') ? 'fullbody_3day' : ((rawTplCandidate === 'ppl_3day') ? 'upper_lower_full' : rawTplCandidate);
             const chosenTplKey = AI_WEEKLY_TEMPLATES[normalizedTplKey] ? normalizedTplKey : 'upper_lower_full';
             if (chosenTplKey === 'flow_complex_3day') {
                 chosenStyle = 'complex';
@@ -3741,21 +3738,7 @@ Türkçe, sade, motive edici ve net yaz.`;
             // ADIM 3: Kalan günlerin bölgesel dağılımını (split) ilk günün gerçek toparlanma durumuna ve haftalık hacme göre kur
             if (hasThisWeekCompleted && chosenTplKey !== 'flow_complex_3day') {
                 if (weeklyDays.length === 2) {
-                    if (chosenTplKey === 'ppl_3day') {
-                        if (legsFatiguedNow && lastUpperSets < 4) {
-                            weeklyDays[0].split = lastPushSets <= lastPullSets ? 'upper_push' : 'upper_pull';
-                            weeklyDays[1].split = lastPushSets <= lastPullSets ? 'upper_pull' : 'upper_push';
-                        } else if (legsFatiguedNow) {
-                            weeklyDays[0].split = lastPullSets <= lastPushSets ? 'upper_pull' : 'upper_push';
-                            weeklyDays[1].split = 'lower';
-                        } else if (lastPushSets > lastPullSets + 2) {
-                            weeklyDays[0].split = 'upper_pull';
-                            weeklyDays[1].split = 'lower';
-                        } else {
-                            weeklyDays[0].split = 'lower';
-                            weeklyDays[1].split = lastPullSets <= lastPushSets ? 'upper_pull' : 'upper_push';
-                        }
-                    } else if (legsFatiguedNow) {
+                    if (legsFatiguedNow) {
                         weeklyDays[0].split = 'upper';
                         weeklyDays[0].customRestNote = 'Bacak Korumalı';
                         weeklyDays[1].split = 'full_body';
@@ -3926,8 +3909,10 @@ Türkçe, sade, motive edici ve net yaz.`;
                         if (pName) dayMuscles.add(pName);
                         const fam = typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(ex) : '';
                         if (fam) dayFamilies.add(fam);
-                        if (anat && Array.isArray(anat.primarySubKeys)) {
+                        if (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0) {
                             anat.primarySubKeys.forEach(pk => daySubKeys31.add(pk));
+                        } else if (typeof getExercisePrimaryMuscleKeys === 'function') {
+                            getExercisePrimaryMuscleKeys(ex).forEach(pk => daySubKeys31.add(pk));
                         }
                         if (typeof getExercisePrimaryMuscleKeys === 'function') {
                             getExercisePrimaryMuscleKeys(ex).forEach(sk => daySubKeys.add(sk));
@@ -4315,8 +4300,6 @@ Türkçe, sade, motive edici ve net yaz.`;
                     mediaHtml = `<img src="${escapeHTML(visualMedia.still)}" alt="${escapeHTML(ex.name)}" class="wk-card-media-el" loading="lazy">`;
                 } else if (ex.diagram) {
                     mediaHtml = `<img src="${escapeHTML(ex.diagram)}" alt="${escapeHTML(ex.name)}" class="wk-card-media-el" loading="lazy">`;
-                } else {
-                    mediaHtml = `<div style="font-size:12px; color:#94A3B8; font-weight:600;">Görsel Yok</div>`;
                 }
 
                 const blockBadgeText = ex.blockLabel
@@ -4340,9 +4323,7 @@ Türkçe, sade, motive edici ve net yaz.`;
                                 ${exScheme.sets} Set × ${escapeHTML(disp.repsLabel)} • ${exScheme.rest} sn dinlenme${targetW ? ` • Son: ${targetW} kg` : ''}
                             </div>
 
-                            <div class="wk-card-media-box">
-                                ${mediaHtml}
-                            </div>
+                            ${mediaHtml ? `<div class="wk-card-media-box">${mediaHtml}</div>` : ''}
                         </div>
 
                         <div class="wk-card-actions-row">
@@ -4843,7 +4824,7 @@ Türkçe, sade, motive edici ve net yaz.`;
             window._editingPendingWeeklyDayIdx = activeIdx;
             currentGeneratedWorkout = plan.days[activeIdx].workout;
             window.currentGeneratedWorkout = currentGeneratedWorkout;
-            if (currentGeneratedWorkout && currentGeneratedWorkout.split) {
+            if (currentGeneratedWorkout && currentGeneratedWorkout.split && UI_DAILY_ALLOWED_SPLITS.has(currentGeneratedWorkout.split)) {
                 selectSplit(currentGeneratedWorkout.split);
             }
             window.expandedGeneratedExIndex = null;
@@ -5081,8 +5062,10 @@ Aşağıdaki JSON şemasında çıktı ver:
                 let hasConsecutiveFix = false;
                 if (consecutivePairs.length > 0) {
                     hasConsecutiveFix = true;
+                    const prevSplitsBackup = Array.isArray(selectedSplits) ? [...selectedSplits] : ['full_body'];
                     await auditAndRestructureConsecutiveDaysWithAI(currentSched, consecutivePairs);
                     // Çevrimdışı / AI anahtarı yokken de deterministik 31 alt kas çakışma temizliğini uygula
+                    try {
                     consecutivePairs.forEach(({ d1, d2 }) => {
                         const prevDay = currentSched[d1];
                         const curDay = currentSched[d2];
@@ -5095,11 +5078,15 @@ Aşağıdaki JSON şemasında çıktı ver:
                         const blocked31 = new Set();
                         prevExs.forEach(e => {
                             const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(e) : null;
-                            if (anat && Array.isArray(anat.primarySubKeys)) anat.primarySubKeys.forEach(k => blocked31.add(k));
+                            if (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0) anat.primarySubKeys.forEach(k => blocked31.add(k));
+                            else if (typeof getExercisePrimaryMuscleKeys === 'function') getExercisePrimaryMuscleKeys(e).forEach(k => blocked31.add(k));
                         });
                         const hasOverlap = curExs.some(e => {
                             const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(e) : null;
-                            return anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.some(k => blocked31.has(k));
+                            const keys = (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0)
+                                ? anat.primarySubKeys
+                                : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(e) : []);
+                            return keys.some(k => blocked31.has(k));
                         });
                         if (hasOverlap) {
                             const prevDate = (typeof getDateForScheduleDay === 'function') ? getDateForScheduleDay(d1, false) : new Date(nowTs - 24 * 3600 * 1000);
@@ -5130,6 +5117,9 @@ Aşağıdaki JSON şemasında çıktı ver:
                             }
                         }
                     });
+                    } finally {
+                        selectSplit(normalizeDailyUiSplits(prevSplitsBackup));
+                    }
                 }
 
                 saveWeeklySchedule(currentSched, uid);
@@ -5491,7 +5481,10 @@ Aşağıdaki JSON şemasında çıktı ver:
                 });
                 return Array.from(mapped);
             }
-            const pText = ((anat && anat.primary) ? anat.primary : (ex.muscle || '')).toLocaleLowerCase('tr-TR');
+            const rawPrimaryText = (Number(ex && ex.adminEditedAt) > 0)
+                ? ((anat && anat.primary) ? anat.primary : (ex.muscle || ''))
+                : `${ex.muscle || ''} ${(anat && anat.primary) ? anat.primary : ''}`;
+            const pText = rawPrimaryText.toLocaleLowerCase('tr-TR');
             const keys = new Set();
             if (/kanat|latissimus|sırt geniş/.test(pText)) keys.add('back_lats');
             if (/orta sırt|kürek|rhomboid|sırt kalın/.test(pText)) keys.add('back_mid');
@@ -5511,6 +5504,10 @@ Aşağıdaki JSON şemasında çıktı ver:
             if (/kalf|baldır/.test(pText)) keys.add('legs_calves');
             if (/ön karın|alt karın|derin iç karın|korse/.test(pText)) keys.add('core_front');
             if (/yan karın|oblik|simit|dönüş/.test(pText)) keys.add('core_obliques');
+            if (!Array.from(keys).some(k => k.startsWith('chest_')) && /\bgöğüs\b|chest|pectoral/.test(pText)) keys.add('chest_mid');
+            if (!Array.from(keys).some(k => k.startsWith('shoulders_')) && /\bomuz\b|deltoid/.test(pText)) keys.add('shoulders_front');
+            if (!Array.from(keys).some(k => k.startsWith('back_')) && /\bsırt\b/.test(pText)) keys.add('back_mid');
+            if (!Array.from(keys).some(k => k.startsWith('core_')) && /\bkarın\b|\bcore\b|merkez/.test(pText)) keys.add('core_front');
             if (keys.size === 0 && anat && anat.subKey) {
                 keys.add(anat.subKey);
             }
@@ -6760,7 +6757,9 @@ Aşağıdaki JSON şemasında çıktı ver:
 
                         // 31 Alt Kas Bölmesi Hacim ve Yorgunluk İşlemesi (Birincil 1.0x / İkincil 0.35x)
                         const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(dbEx) : null;
-                        const p31 = (anat && Array.isArray(anat.primarySubKeys)) ? anat.primarySubKeys : [];
+                        const p31 = (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0)
+                            ? anat.primarySubKeys
+                            : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(dbEx) : []);
                         const s31 = (anat && Array.isArray(anat.secondarySubKeys)) ? anat.secondarySubKeys : [];
                         const p31Set = new Set(p31);
                         const isExTrueOverload = (sessionRpe !== null && sessionRpe >= 9) || setsCount >= 5 || hadSetDropOff === true || isLogHighIntensityOverload;
@@ -7058,8 +7057,10 @@ Aşağıdaki JSON şemasında çıktı ver:
                             yExList.forEach(ex => {
                                 const dbEx = resolveDbExercise(ex);
                                 const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(dbEx) : null;
-                                if (anat && Array.isArray(anat.primarySubKeys)) {
+                                if (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0) {
                                     anat.primarySubKeys.forEach(pk => adjacentPrevDaySubKeys31.add(pk));
+                                } else if (typeof getExercisePrimaryMuscleKeys === 'function') {
+                                    getExercisePrimaryMuscleKeys(dbEx).forEach(pk => adjacentPrevDaySubKeys31.add(pk));
                                 }
                             });
                         }
@@ -7079,8 +7080,10 @@ Aşağıdaki JSON şemasında çıktı ver:
                             wkExList.forEach(ex => {
                                 const dbEx = resolveDbExercise(ex);
                                 const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(dbEx) : null;
-                                if (anat && Array.isArray(anat.primarySubKeys)) {
+                                if (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0) {
                                     anat.primarySubKeys.forEach(pk => adjacentPrevDaySubKeys31.add(pk));
+                                } else if (typeof getExercisePrimaryMuscleKeys === 'function') {
+                                    getExercisePrimaryMuscleKeys(dbEx).forEach(pk => adjacentPrevDaySubKeys31.add(pk));
                                 }
                             });
                         }
@@ -7542,6 +7545,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             customWish = customWish || '';
 
             const wishParsed = parseUserWishConstraints(customWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), window.lastGeminiWishAnalysis);
+            const userExplicitExcludedIds = new Set(wishParsed.excludedIds);
+            const prevSessionBannedIds = new Set();
 
             const lastCompletedForSingle = (!weeklyContext && typeof getLatestCompletedStrengthSessionContext === 'function')
                 ? getLatestCompletedStrengthSessionContext()
@@ -7557,6 +7562,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     const explicitlyRequestedByName = Boolean(prevNameNorm && prevNameNorm.length >= 4 && normWishFull.includes(prevNameNorm));
                     if (!explicitlyRequestedByName) {
                         wishParsed.excludedIds.add(prevId);
+                        prevSessionBannedIds.add(prevId);
                     }
                 });
             }
@@ -7662,7 +7668,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             const isSingleIsoSplit = selectedSplits.length === 1 && String(selectedSplits[0] || '').startsWith('iso_');
             const maxCandidateCap = isComplexFlow
                 ? (isUnlimitedDuration ? 7 : (requestedDurationMin >= 45 ? 6 : (requestedDurationMin >= 25 ? 5 : 4)))
-                : (isUnlimitedDuration ? 12 : (requestedDurationMin >= 60 ? 11 : (requestedDurationMin >= 45 ? 9 : (requestedDurationMin >= 30 ? 7 : 5))));
+                : (isUnlimitedDuration ? 13 : (requestedDurationMin >= 60 ? 11 : (requestedDurationMin >= 45 ? 9 : (requestedDurationMin >= 30 ? 7 : 5))));
             const rawMinTarget = isComplexFlow
                 ? 4
                 : (isUnlimitedDuration ? 8 : (requestedDurationMin >= 60 ? 6 : (requestedDurationMin >= 45 ? 5 : (requestedDurationMin >= 30 ? 4 : 3))));
@@ -7729,25 +7735,54 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     return c.category === 'core' || ck.some(k => k.startsWith('core_'));
                 }).length;
 
+                const hasIsoChest = selectedSplits.includes('iso_chest');
+                const hasIsoBack = selectedSplits.includes('iso_back');
+                const hasIsoShoulders = selectedSplits.includes('iso_shoulders');
+                const hasIsoArms = selectedSplits.includes('iso_arms');
+                const hasIsoLegs = selectedSplits.includes('iso_legs');
+                const hasIsoCore = selectedSplits.includes('iso_core');
+
                 return selectedSplits.some(sp => {
                     if (sp === 'iso_chest') {
-                        return pk.some(k => k.startsWith('chest_') || k.startsWith('triceps_'));
+                        return pk.some(k => k.startsWith('chest_')) &&
+                            (hasIsoLegs || !pk.some(k => k.startsWith('legs_'))) &&
+                            (hasIsoBack || !pk.some(k => k.startsWith('back_')));
                     }
                     if (sp === 'iso_back') {
-                        return pk.some(k => k.startsWith('back_') || k === 'traps' || k === 'shoulders_rear' || k === 'biceps');
+                        return pk.some(k => k.startsWith('back_')) &&
+                            (hasIsoLegs || !pk.some(k => k.startsWith('legs_'))) &&
+                            (hasIsoChest || !pk.some(k => k.startsWith('chest_')));
                     }
                     if (sp === 'iso_shoulders') {
-                        return pk.some(k => k.startsWith('shoulders_') || k === 'traps');
+                        return pk.some(k => k.startsWith('shoulders_')) &&
+                            (hasIsoLegs || !pk.some(k => k.startsWith('legs_'))) &&
+                            (hasIsoChest || !pk.some(k => k.startsWith('chest_')));
                     }
-                    if (sp === 'iso_arms') return pk.some(k => k === 'biceps' || k.startsWith('triceps_') || k === 'brachialis');
+                    if (sp === 'iso_arms') {
+                        return pk.some(k => k === 'biceps' || k.startsWith('triceps_') || k === 'brachialis') &&
+                            (hasIsoChest || !pk.some(k => k.startsWith('chest_'))) &&
+                            (hasIsoBack || !pk.some(k => k.startsWith('back_') || k === 'traps')) &&
+                            (hasIsoLegs || !pk.some(k => k.startsWith('legs_'))) &&
+                            (hasIsoCore || !pk.some(k => k.startsWith('core_')));
+                    }
                     if (sp === 'iso_legs') {
-                        return pk.some(k => k.startsWith('legs_')) || effCat === 'legs_quad' || effCat === 'legs_hinge';
+                        return (pk.some(k => k.startsWith('legs_')) || effCat === 'legs_quad' || effCat === 'legs_hinge') &&
+                            (hasIsoShoulders || !pk.some(k => k.startsWith('shoulders_'))) &&
+                            (hasIsoArms || !pk.includes('biceps')) &&
+                            (hasIsoChest || !pk.some(k => k.startsWith('chest_')));
                     }
                     if (sp === 'lower') {
                         if (effCat === 'core' && !pk.some(k => k.startsWith('legs_'))) return chosenCoreCount < 1 && style !== 'paced_conditioning';
                         return pk.some(k => k.startsWith('legs_')) || effCat === 'legs_quad' || effCat === 'legs_hinge';
                     }
-                    if (sp === 'iso_core' || sp === 'core' || sp === 'core_functional') return pk.some(k => k.startsWith('core_')) || effCat === 'core';
+                    if (sp === 'iso_core') {
+                        return (pk.some(k => k.startsWith('core_')) || effCat === 'core') &&
+                            (hasIsoLegs || !pk.some(k => k.startsWith('legs_'))) &&
+                            (hasIsoChest || !pk.some(k => k.startsWith('chest_'))) &&
+                            (hasIsoArms || !pk.includes('biceps')) &&
+                            (hasIsoBack || !pk.includes('traps'));
+                    }
+                    if (sp === 'core' || sp === 'core_functional') return pk.some(k => k.startsWith('core_')) || effCat === 'core';
                     if (sp === 'upper_push') {
                         if (effCat === 'core' && !pk.some(k => k.startsWith('chest_') || k.startsWith('shoulders_') || k.startsWith('triceps_'))) return chosenCoreCount < 1 && style !== 'paced_conditioning';
                         return effCat === 'push' || pk.some(k => k.startsWith('chest_') || k === 'shoulders_front' || k === 'shoulders_side' || k.startsWith('triceps_'));
@@ -7768,8 +7803,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 if (usedIds.includes(ex.id)) return false;
                 if (!isAllowedBySelectedSplits(ex)) return false;
 
-                // Evrensel Küçük Kas & Mekanik Kotası (İzole Kol/Omuz günleri hariç)
-                const isArmsOrShouldersDay = selectedSplits.some(s => s === 'iso_arms' || s === 'iso_shoulders');
+                // Evrensel Küçük Kas & Mekanik Kotası (Yalnızca tek başına Kol veya Omuz seçiliyse serbest)
+                const isArmsOrShouldersDay = selectedSplits.length === 1 && (selectedSplits[0] === 'iso_arms' || selectedSplits[0] === 'iso_shoulders');
                 if (!isArmsOrShouldersDay) {
                     const exPKeys = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
                     const isTri = exPKeys.some(k => k.includes('triceps')) || ex.id === 'bw_diamond_pushup';
@@ -8466,31 +8501,31 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }
 
                 if (splitKey === 'iso_chest') {
-                    // İZOLE GÖĞÜS: Tüm Bileşik Presler Önce → İzolasyon Açışlar & Arka Kol Sonra (Core sızması yok)
+                    // SAF GÖĞÜS: Yalnızca Orta / Üst / Alt Göğüs hareketleri (kol/core sızması yok)
                     return [
                         { subKeys: ['chest_mid'], cat: 'push', mode: 'bb_compound', strictIso: true, requireCompound: true },
                         { subKeys: ['chest_upper'], cat: 'push', mode: 'bb_compound', strictIso: true, requireCompound: true },
                         { subKeys: ['chest_lower', 'chest_mid'], cat: 'push', mode: 'bb_compound', strictIso: true, requireCompound: true },
-                        { subKeys: ['triceps_lateral', 'chest_mid'], cat: 'push', mode: 'bb_compound', strictIso: true },
+                        { subKeys: ['chest_mid', 'chest_upper'], cat: 'push', mode: 'bb_compound', strictIso: true },
                         { subKeys: ['chest_mid', 'chest_upper'], cat: 'push', mode: 'bb_isolation', strictIso: true },
                         { subKeys: ['chest_upper', 'chest_mid'], cat: 'push', mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['triceps_long', 'triceps_lateral'], cat: 'push', mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['triceps_lateral', 'triceps_long'], cat: 'push', mode: 'bb_isolation', strictIso: true }
+                        { subKeys: ['chest_lower', 'chest_mid'], cat: 'push', mode: 'bb_isolation', strictIso: true },
+                        { subKeys: ['chest_mid', 'chest_lower'], cat: 'push', mode: 'any', strictIso: true }
                     ];
                 } else if (splitKey === 'iso_back') {
-                    // İZOLE SIRT & KANAT: Bileşik Çekişler Önce → İzolasyon & Biceps → Trapez Sonra (Core sızması yok)
+                    // SAF SIRT & KANAT: Yalnızca Kanat ve Orta Sırt çekişleri (biceps ve saf trapez/taşıma sızması yok)
                     return [
                         { subKeys: ['back_lats'], cat: 'pull', mode: 'bb_compound', strictIso: true, requireRealBack: true, requireCompound: true },
                         { subKeys: ['back_mid'], cat: 'pull', mode: isFuncDom ? 'functional' : 'bb_compound', strictIso: true, requireRealBack: true, requireCompound: true },
                         { subKeys: ['back_lats', 'back_mid'], cat: 'pull', mode: 'bb_compound', strictIso: true, requireRealBack: true },
                         { subKeys: ['back_mid', 'back_lats'], cat: 'pull', mode: 'any', strictIso: true, requireRealBack: true },
-                        { subKeys: ['shoulders_rear'], cat: 'pull', mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['shoulders_rear', 'back_mid'], cat: 'pull', mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['biceps'], cat: 'pull', mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['traps', 'back_mid'], cat: 'pull', mode: 'bb_isolation', strictIso: true }
+                        { subKeys: ['back_mid', 'back_lats'], cat: 'pull', mode: 'bb_isolation', strictIso: true, requireRealBack: true },
+                        { subKeys: ['back_lats', 'back_mid'], cat: 'pull', mode: 'any', strictIso: true },
+                        { subKeys: ['back_mid'], cat: 'pull', mode: 'any', strictIso: true },
+                        { subKeys: ['back_lats'], cat: 'pull', mode: 'any', strictIso: true }
                     ];
                 } else if (splitKey === 'iso_shoulders') {
-                    // İZOLE OMUZ (3D DELTOİD): Tüm Pres Bileşikleri Önce → Yan/Ön İzolasyon → Arka Omuz → Trapez En Sonda
+                    // İZOLE OMUZ (3D DELTOİD): Tüm Pres Bileşikleri Önce → Yan/Ön İzolasyon → Arka Omuz
                     return [
                         { subKeys: ['shoulders_front'], cat: 'push', mode: 'bb_compound', strictIso: true, requireCompound: true },
                         { subKeys: ['shoulders_front', 'shoulders_side'], cat: 'push', mode: 'bb_compound', strictIso: true },
@@ -8499,7 +8534,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         { subKeys: ['shoulders_front', 'shoulders_side'], cat: 'push', mode: 'bb_isolation', strictIso: true },
                         { subKeys: ['shoulders_rear'], cat: 'pull', mode: 'any', strictIso: true },
                         { subKeys: ['shoulders_side', 'shoulders_rear'], cat: ['push', 'pull'], mode: 'bb_isolation', strictIso: true },
-                        { subKeys: ['traps', 'shoulders_side'], cat: ['pull', 'push'], mode: 'bb_isolation', strictIso: true }
+                        { subKeys: ['shoulders_side', 'shoulders_rear'], cat: ['push', 'pull'], mode: 'any', strictIso: true }
                     ];
                 } else if (splitKey === 'iso_arms') {
                     // İZOLE KOL (BICEPS & TRICEPS ANTAGONİST)
@@ -8842,13 +8877,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             // KATMAN 2.5: EKSİK SLOT TAMAMLAMA & KATI KURAL ÖNCELİĞİ (Tier 0-3 Korunur)
             let userConfirmedFatiguedSplit = false;
             let fatigueWarning = '';
-            const isStrictCandidateValid = (cand, allowAdjacentFatigued = false, allowComplexFallback = false, allowSameFamilyVariation = false) => {
+            const isStrictCandidateValid = (cand, allowAdjacentFatigued = false, allowComplexFallback = false, allowSameFamilyVariation = false, allowPrevSessionRepeat = false) => {
                 if (!cand || isExerciseExcludedByUser(cand.id)) return false;
                 if (!isExerciseEquipmentAvailable(cand)) return false;
                 if (cand.id === 'db_floor_press' && typeof selectedEquipments !== 'undefined' && selectedEquipments.includes('bench')) return false;
                 if (usedIds.includes(cand.id)) return false;
                 if (!isAllowedBySelectedSplits(cand)) return false;
-                if (wishParsed.excludedIds.has(cand.id)) return false;
+                if (allowPrevSessionRepeat ? userExplicitExcludedIds.has(cand.id) : wishParsed.excludedIds.has(cand.id)) return false;
                 const cNameNorm = normSearchText(cand.name || '');
                 const cIdNorm = normSearchText(cand.id || '');
                 const cFamNorm = normSearchText(getExerciseMovementFamily(cand) || '');
@@ -8915,10 +8950,14 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
                 // Aşama 1: Dün çalışmamış (0 çakışmalı) uygun hareketlerle süre dolana kadar tamamla
                 const canUseComplexFallback = hasLowerOrFullOrFuncSplit || style === 'paced_conditioning';
+                const isPureIsoSelectionNow = selectedSplits.length > 0 && selectedSplits.every(s => String(s).startsWith('iso_'));
                 while (shouldAddMoreExercises()) {
                     let strictPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, false, false, false)));
                     if (strictPool.length === 0 && canUseComplexFallback) {
                         strictPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, false, true, false)));
+                    }
+                    if (strictPool.length === 0 && isPureIsoSelectionNow && chosenExercises.length < minTargetCount) {
+                        strictPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, false, false, true)));
                     }
                     if (strictPool.length === 0) break;
                     if (!isUnlimitedDuration && chosenExercises.length >= 2 && strictPool.length > 1) {
@@ -8932,7 +8971,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 // Aşama 2 (Seçenek-A): YALNIZCA tekil etkileşimli izole split'lerde (iso_*) açık kullanıcı onayı varsa esnet; asla return null yapma!
                 const isPureInteractiveIso = !weeklyContext && !isConsecutiveDay && selectedSplits.length > 0 && selectedSplits.every(s => String(s).startsWith('iso_'));
                 if (shouldAddMoreExercises() && hasAdjacentDaySubMuscleRule && isPureInteractiveIso) {
-                    const relaxedCheckPool = EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, false) || (canUseComplexFallback && isStrictCandidateValid(c, true, true, false)));
+                    let relaxedCheckPool = EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, false, false) || (canUseComplexFallback && isStrictCandidateValid(c, true, true, false, false)));
+                    if (relaxedCheckPool.length === 0) {
+                        relaxedCheckPool = EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, true, true));
+                    }
                     if (relaxedCheckPool.length > 0) {
                         if (!userConfirmedFatiguedSplit) {
                             let confirmedFatigue = false;
@@ -8950,9 +8992,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         }
                         if (userConfirmedFatiguedSplit) {
                             while (shouldAddMoreExercises()) {
-                                let relPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, false)));
+                                let relPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, false, false)));
                                 if (relPool.length === 0 && canUseComplexFallback) {
-                                    relPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, true, false)));
+                                    relPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, true, false, false)));
+                                }
+                                if (relPool.length === 0) {
+                                    relPool = preferWeeklyFreshExercises(EXERCISES_DB.filter(c => isStrictCandidateValid(c, true, false, true, true)));
                                 }
                                 if (relPool.length === 0) break;
                                 relPool.sort((a, b) => scoreCandidateBy31SubMuscles(a) - scoreCandidateBy31SubMuscles(b));
@@ -9009,6 +9054,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 // 2. Zayıf bölge / özel kas odaklarını ve geçmiş haftalarda eksik kalan 10 ana kası seans bölgesiyle uyumlu şekilde önceliklendir
                 if (!hasExplicitWishMix) {
                 const currentSplitPrimary = selectedSplits[0] || 'full_body';
+                const isPureIsoSelection = selectedSplits.length > 0 && selectedSplits.every(s => String(s).startsWith('iso_'));
                 const isUpperCompatibleSplit = selectedSplits.some(sp => ['full_body', 'upper', 'upper_push', 'upper_pull', 'functional', 'iso_back', 'iso_chest', 'iso_shoulders', 'iso_arms'].includes(sp));
                 const isLowerCompatibleSplit = selectedSplits.some(sp => ['full_body', 'lower', 'functional', 'iso_legs'].includes(sp));
                 const shouldersTaxedForFocus = fatiguedSubKeys48h.has('shoulders_front') ||
@@ -9016,20 +9062,20 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                     Boolean(activeWeeklyCtx && activeWeeklyCtx.lastSessionMuscleSets && Number(activeWeeklyCtx.lastSessionMuscleSets['Omuz']) >= 6 && (activeWeeklyCtx.lastSessionHoursAgo === null || activeWeeklyCtx.lastSessionHoursAgo <= 60));
 
                 const focusMatchers = [
-                    { key: 'back', label: 'Sırt', isGranular: false, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest' || s === 'iso_shoulders' || s === 'iso_arms'), targetMin: selectedSplits.includes('upper') ? 2 : 1, regex: /(?:^|\s)(?:sırt|kanat|kürek|çekiş|lat|latissimus)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); if (avoidSpinalHingeToday && typeof isSpinalAxialLoadedExercise === 'function' && isSpinalAxialLoadedExercise(e)) return false; return (pk.includes('back_lats') || pk.includes('back_mid')) && !pk.includes('traps') && e.id !== 'db_dumbbell_shrug_burnout' && e.id !== 'db_farmers_walk' && !e.isComplex; } },
-                    { key: 'quads', label: 'Ön Bacak', isGranular: false, allow: isLowerCompatibleSplit, targetMin: 1, regex: /ön bacak|quad/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_quad') },
-                    { key: 'hamstrings', label: 'Arka Bacak', isGranular: false, allow: isLowerCompatibleSplit, targetMin: 1, regex: /arka bacak|hamstring/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_hamstrings') },
-                    { key: 'glutes', label: 'Kalça', isGranular: false, allow: isLowerCompatibleSplit, targetMin: 1, regex: /kalça|glute/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_glutes') },
-                    { key: 'biceps', label: 'Biceps', isGranular: false, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest' || s === 'iso_shoulders'), targetMin: 1, regex: /biceps|pazu|ön kol/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('biceps') },
-                    { key: 'triceps', label: 'Triceps', isGranular: false, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back'), targetMin: 1, regex: /triceps|arka kol/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('triceps_long') || pk.includes('triceps_lateral'); } },
-                    { key: 'arms', label: 'Kol', isGranular: true, allow: isUpperCompatibleSplit, targetMin: currentSplitPrimary === 'upper' ? 2 : 1, regex: /(?:^|\s)(?:kol|biceps|triceps|pazu|arka kol)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return (pk.includes('biceps') || pk.includes('triceps_long') || pk.includes('triceps_lateral')) && e.mechanic === 'isolation'; } },
-                    { key: 'rear_delt', label: 'Arka Omuz', isGranular: true, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest'), targetMin: 1, regex: /arka omuz|rear delt|face pull/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('shoulders_rear') },
-                    { key: 'upper_chest', label: 'Üst Göğüs', isGranular: true, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back'), targetMin: 1, regex: /üst göğüs|incline/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('chest_upper') },
-                    { key: 'calves', label: 'Baldır', isGranular: true, allow: isLowerCompatibleSplit, targetMin: 1, regex: /kalf|baldır|calf/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('legs_calves') && e.id !== 'bw_jump_rope' && e.category !== 'cardio'; } },
-                    { key: 'shoulders', label: 'Omuz', isGranular: false, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back') && (!shouldersTaxedForFocus || Boolean(wishLower)), targetMin: 1, regex: /(?:^|\s)(?:omuz|deltoid|trapez)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('shoulders_front') || pk.includes('shoulders_side') || pk.includes('shoulders_rear'); } },
-                    { key: 'chest', label: 'Göğüs', isGranular: false, allow: isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back'), targetMin: 1, regex: /(?:^|\s)(?:göğüs|chest|pectoral)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('chest_mid') || pk.includes('chest_upper') || pk.includes('chest_lower'); } },
-                    { key: 'legs', label: 'Bacak', isGranular: false, allow: isLowerCompatibleSplit, targetMin: currentSplitPrimary === 'lower' ? 3 : 2, regex: /(?:^|\s)(?:bacak|kalça|glute|hamstring|quad)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('legs_quad') || pk.includes('legs_hamstrings') || pk.includes('legs_glutes'); } },
-                    { key: 'core', label: 'Core', isGranular: false, allow: !selectedSplits.every(s => String(s).startsWith('iso_') && s !== 'iso_core'), targetMin: 1, regex: /(?:^|\s)(?:karın|core|abs)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('core_front') || pk.includes('core_obliques'); } }
+                    { key: 'back', label: 'Sırt', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_back') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest' || s === 'iso_shoulders' || s === 'iso_arms')), targetMin: selectedSplits.includes('upper') ? 2 : 1, regex: /(?:^|\s)(?:sırt|kanat|kürek|çekiş|lat|latissimus)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); if (avoidSpinalHingeToday && typeof isSpinalAxialLoadedExercise === 'function' && isSpinalAxialLoadedExercise(e)) return false; return (pk.includes('back_lats') || pk.includes('back_mid')) && !pk.includes('traps') && e.id !== 'db_dumbbell_shrug_burnout' && e.id !== 'db_farmers_walk' && !e.isComplex; } },
+                    { key: 'quads', label: 'Ön Bacak', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_legs') : isLowerCompatibleSplit, targetMin: 1, regex: /ön bacak|quad/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_quad') },
+                    { key: 'hamstrings', label: 'Arka Bacak', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_legs') : isLowerCompatibleSplit, targetMin: 1, regex: /arka bacak|hamstring/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_hamstrings') },
+                    { key: 'glutes', label: 'Kalça', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_legs') : isLowerCompatibleSplit, targetMin: 1, regex: /kalça|glute/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('legs_glutes') },
+                    { key: 'biceps', label: 'Biceps', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_arms') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest' || s === 'iso_shoulders')), targetMin: 1, regex: /biceps|pazu|ön kol/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('biceps') },
+                    { key: 'triceps', label: 'Triceps', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_arms') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back')), targetMin: 1, regex: /triceps|arka kol/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('triceps_long') || pk.includes('triceps_lateral'); } },
+                    { key: 'arms', label: 'Kol', isGranular: true, allow: isPureIsoSelection ? selectedSplits.includes('iso_arms') : isUpperCompatibleSplit, targetMin: currentSplitPrimary === 'upper' ? 2 : 1, regex: /(?:^|\s)(?:kol|biceps|triceps|pazu|arka kol)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return (pk.includes('biceps') || pk.includes('triceps_long') || pk.includes('triceps_lateral')) && e.mechanic === 'isolation'; } },
+                    { key: 'rear_delt', label: 'Arka Omuz', isGranular: true, allow: isPureIsoSelection ? selectedSplits.includes('iso_shoulders') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_push' || s === 'iso_chest')), targetMin: 1, regex: /arka omuz|rear delt|face pull/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('shoulders_rear') },
+                    { key: 'upper_chest', label: 'Üst Göğüs', isGranular: true, allow: isPureIsoSelection ? selectedSplits.includes('iso_chest') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back')), targetMin: 1, regex: /üst göğüs|incline/i, testEx: e => getExercisePrimaryMuscleKeys(e).includes('chest_upper') },
+                    { key: 'calves', label: 'Baldır', isGranular: true, allow: isPureIsoSelection ? selectedSplits.includes('iso_legs') : isLowerCompatibleSplit, targetMin: 1, regex: /kalf|baldır|calf/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('legs_calves') && e.id !== 'bw_jump_rope' && e.category !== 'cardio'; } },
+                    { key: 'shoulders', label: 'Omuz', isGranular: false, allow: (isPureIsoSelection ? selectedSplits.includes('iso_shoulders') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back'))) && (!shouldersTaxedForFocus || Boolean(wishLower)), targetMin: 1, regex: /(?:^|\s)(?:omuz|deltoid|trapez)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('shoulders_front') || pk.includes('shoulders_side') || pk.includes('shoulders_rear'); } },
+                    { key: 'chest', label: 'Göğüs', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_chest') : (isUpperCompatibleSplit && !selectedSplits.every(s => s === 'upper_pull' || s === 'iso_back')), targetMin: 1, regex: /(?:^|\s)(?:göğüs|chest|pectoral)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('chest_mid') || pk.includes('chest_upper') || pk.includes('chest_lower'); } },
+                    { key: 'legs', label: 'Bacak', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_legs') : isLowerCompatibleSplit, targetMin: currentSplitPrimary === 'lower' ? 3 : 2, regex: /(?:^|\s)(?:bacak|kalça|glute|hamstring|quad)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('legs_quad') || pk.includes('legs_hamstrings') || pk.includes('legs_glutes'); } },
+                    { key: 'core', label: 'Core', isGranular: false, allow: isPureIsoSelection ? selectedSplits.includes('iso_core') : !selectedSplits.every(s => String(s).startsWith('iso_') && s !== 'iso_core'), targetMin: 1, regex: /(?:^|\s)(?:karın|core|abs)(?:$|\s|[.,])/i, testEx: e => { const pk = getExercisePrimaryMuscleKeys(e); return pk.includes('core_front') || pk.includes('core_obliques'); } }
                 ];
 
                 const activeFocusMatchers = focusMatchers.filter(fm => {
@@ -9271,6 +9317,8 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         preferWeeklyFreshExercises(EXERCISES_DB.filter(cand =>
                             !isExerciseExcludedByUser(cand.id) &&
                             isExerciseEquipmentAvailable(cand) &&
+                            isAllowedBySelectedSplits(cand) &&
+                            (isComplexFlow || hasLowerOrFullOrFuncSplit || !cand.isComplex) &&
                             !usedIds.includes(cand.id) &&
                             !wishParsed.excludedIds.has(cand.id) &&
                             (!curEx._wishBucket || matchesWishBucket(cand, curEx._wishBucket)) &&
@@ -12086,13 +12134,16 @@ KESİN KURALLAR:
                 randBtn.style.display = (pickerContext.mode === 'replace') ? 'inline-flex' : 'none';
             }
             if (pickerContext.mode === 'replace' && currentEx) {
-                if (titleEl) titleEl.innerText = currentEx.name;
+                const cleanTitle = (typeof formatCleanPickerExerciseName === 'function')
+                    ? formatCleanPickerExerciseName(currentEx)
+                    : currentEx.name;
+                if (titleEl) titleEl.innerText = cleanTitle || currentEx.name;
                 if (subEl) subEl.style.display = 'none';
                 if (banner) banner.style.display = 'none';
-                if (nameEl) nameEl.innerText = currentEx.name;
+                if (nameEl) nameEl.innerText = cleanTitle || currentEx.name;
                 if (badgesEl) badgesEl.innerHTML = '';
             } else {
-                if (titleEl) titleEl.innerText = "Egzersiz Ekle";
+                if (titleEl) titleEl.innerText = "Hareket Ekle";
                 if (subEl) subEl.style.display = 'none';
                 if (banner) banner.style.display = 'none';
             }
@@ -12100,7 +12151,7 @@ KESİN KURALLAR:
             // Render muscle selection grid for Tab 2
             if (muscleGrid) {
                 muscleGrid.innerHTML = PICKER_MUSCLE_GROUPS.map(m => `
-                    <button type="button" class="btn-quick-equip" id="pill_picker_m_${m.key}" onclick="setOtherMuscle('${m.key}')" style="display:flex; align-items:center; gap:4px; font-weight:700; border-style:solid;">
+                    <button type="button" class="btn-quick-equip" id="pill_picker_m_${m.key}" onclick="setOtherMuscle('${m.key}')" style="display:flex; align-items:center; gap:4px; font-weight:700; border-style:solid; white-space:nowrap;">
                         <span>${m.name}</span>
                     </button>
                 `).join('');
@@ -12146,9 +12197,9 @@ KESİN KURALLAR:
             const panCatalog = document.getElementById('pickerSubPanelCatalog');
             const container = document.getElementById('pickerExercisesContainer');
 
-            const activeStyle = "padding:6px 4px; font-size:11px; font-weight:800; border-radius:7px; border-color:#0F172A; color:#FFFFFF; background:#0F172A; white-space:nowrap;";
-            const activeAIStyle = "padding:6px 4px; font-size:11px; font-weight:800; border-radius:7px; border-color:#7E22CE; color:#FFFFFF; background:#7E22CE; white-space:nowrap;";
-            const inactiveStyle = "padding:6px 4px; font-size:11px; font-weight:700; border-radius:7px; border-color:transparent; color:#475569; background:transparent; white-space:nowrap;";
+            const activeStyle = "padding:6px 4px; font-size:11px; font-weight:800; border-radius:7px; border-color:transparent; color:#FFFFFF; background:#6D28D9; white-space:nowrap;";
+            const activeAIStyle = "padding:6px 4px; font-size:11px; font-weight:800; border-radius:7px; border-color:transparent; color:#FFFFFF; background:#6D28D9; white-space:nowrap;";
+            const inactiveStyle = "padding:6px 4px; font-size:11px; font-weight:700; border-color:transparent; color:#CBD5E1; background:transparent; white-space:nowrap;";
 
             if (btnSame) btnSame.style.cssText = tab === 'same_muscle' ? activeStyle : inactiveStyle;
             if (btnAI) btnAI.style.cssText = tab === 'ai_coach' ? activeAIStyle : inactiveStyle;
@@ -12213,15 +12264,15 @@ KESİN KURALLAR:
                 const el = document.getElementById('pill_seq_' + eq);
                 if (el) {
                     if (pickerContext.sameEquipFilter === eq) {
-                        el.style.borderColor = '#FF5A36';
-                        el.style.color = '#C2410C';
-                        el.style.background = '#FFF7ED';
+                        el.style.borderColor = '#A78BFA';
+                        el.style.color = '#FFFFFF';
+                        el.style.background = '#6D28D9';
                         el.style.fontWeight = '800';
                         el.style.borderStyle = 'solid';
                     } else {
-                        el.style.borderColor = '#E2E8F0';
-                        el.style.color = '#475569';
-                        el.style.background = '#FFFFFF';
+                        el.style.borderColor = 'rgba(167,139,250,0.25)';
+                        el.style.color = '#CBD5E1';
+                        el.style.background = '#121024';
                         el.style.fontWeight = '700';
                         el.style.borderStyle = 'solid';
                     }
@@ -12240,15 +12291,15 @@ KESİN KURALLAR:
                 const el = document.getElementById('pill_picker_m_' + m.key);
                 if (el) {
                     if (pickerContext.otherSelectedMuscle === m.key) {
-                        el.style.borderColor = 'var(--gold)';
-                        el.style.color = 'var(--gold)';
-                        el.style.background = 'rgba(245, 158, 11, 0.18)';
+                        el.style.borderColor = '#A78BFA';
+                        el.style.color = '#FFFFFF';
+                        el.style.background = '#6D28D9';
                         el.style.fontWeight = '800';
                     } else {
-                        el.style.borderColor = 'var(--border)';
-                        el.style.color = 'var(--text-secondary)';
-                        el.style.background = 'transparent';
-                        el.style.fontWeight = '500';
+                        el.style.borderColor = 'rgba(167,139,250,0.25)';
+                        el.style.color = '#CBD5E1';
+                        el.style.background = '#121024';
+                        el.style.fontWeight = '700';
                     }
                 }
             });
@@ -12266,13 +12317,15 @@ KESİN KURALLAR:
                 const el = document.getElementById('pill_cat_' + c);
                 if (el) {
                     if (pickerContext.categoryFilter === c) {
-                        el.style.borderColor = 'var(--gold)';
-                        el.style.color = 'var(--gold)';
-                        el.style.background = 'rgba(245, 158, 11, 0.15)';
+                        el.style.borderColor = '#A78BFA';
+                        el.style.color = '#FFFFFF';
+                        el.style.background = '#6D28D9';
+                        el.style.fontWeight = '800';
                     } else {
-                        el.style.borderColor = 'var(--border)';
-                        el.style.color = 'var(--text-secondary)';
-                        el.style.background = 'transparent';
+                        el.style.borderColor = 'rgba(167,139,250,0.25)';
+                        el.style.color = '#CBD5E1';
+                        el.style.background = '#121024';
+                        el.style.fontWeight = '700';
                     }
                 }
             });
@@ -12502,11 +12555,11 @@ KESİN KURALLAR:
 
             if (filtered.length === 0) {
                 container.innerHTML = `
-                    <div style="text-align:center; padding:32px 14px; background:#F8FAFC; border-radius:8px; border:1px dashed var(--border);">
-                        <div style="font-size:12.5px; font-weight:700; color:#0F172A;">Bu kriterlere uygun başka egzersiz bulunamadı</div>
-                        <div style="font-size:11px; color:var(--text-secondary); margin:4px 0 12px;">Mevcut listenizde yer almayan alternatifler için farklı bir ekipman filtresi seçebilir veya tüm kataloğu inceleyebilirsiniz.</div>
-                        <button type="button" class="btn btn-gold" style="font-size:11px; padding:6px 14px; font-weight:800;" onclick="switchPickerTab('catalog')">
-                            + Diğer (Tüm Egzersiz Kataloğunu Aç)
+                    <div style="text-align:center; padding:24px 14px; background:#121024; border-radius:10px; border:1px dashed rgba(167,139,250,0.28);">
+                        <div style="font-size:12.5px; font-weight:700; color:#F8FAFC;">Bu filtrede başka hareket yok</div>
+                        <div style="font-size:11.5px; color:#CBD5E1; margin:4px 0 12px;">Farklı alet seçebilir veya tüm kataloğu açabilirsiniz.</div>
+                        <button type="button" style="padding:7px 14px; border-radius:8px; border:1px solid rgba(167,139,250,0.45); background:#6D28D9; color:#FFFFFF; font-size:12px; font-weight:800; cursor:pointer;" onclick="switchPickerTab('catalog')">
+                            Tüm Kataloğu Aç
                         </button>
                     </div>
                 `;
@@ -12516,42 +12569,42 @@ KESİN KURALLAR:
             let cardsHtml = filtered.map(ex => {
                 const media = getExerciseVisualMedia(ex.id, ex.category);
                 const thumbImg = media.still || '';
-                const eqMeta = EQUIP_LABELS[ex.equipment] || { label: ex.equipment || '', icon: '' };
+                const hasMedia = Boolean(thumbImg || media.clip);
+                const shortName = (typeof formatCleanPickerExerciseName === 'function')
+                    ? formatCleanPickerExerciseName(ex)
+                    : (ex.name || '');
 
                 return `
-                    <div style="margin-bottom:6px; padding:8px 10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1; cursor:pointer;" onclick="togglePickerExerciseForm('${ex.id}')">
-                                <div style="width:38px; height:38px; border-radius:8px; background:#FFFFFF; overflow:hidden; flex-shrink:0; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center;">
-                                    ${thumbImg ? `<img src="${thumbImg}" style="width:100%; height:100%; object-fit:contain;" alt="${escapeHTML(ex.name)}">` : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10v4M21 10v4M7 6v12M17 6v12"/></svg>`}
-                                </div>
+                    <div style="padding:9px 2px; border-bottom:1px solid rgba(255,255,255,0.06);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:9px;">
+                            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1; ${hasMedia ? 'cursor:pointer;' : ''}" ${hasMedia ? `onclick="togglePickerExerciseForm('${ex.id}')"` : ''}>
+                                ${hasMedia ? `<div style="width:38px; height:38px; border-radius:8px; background:#FFFFFF; overflow:hidden; flex-shrink:0; border:1px solid rgba(167,139,250,0.22); display:flex; align-items:center; justify-content:center;">
+                                    ${thumbImg ? `<img src="${thumbImg}" style="width:100%; height:100%; object-fit:contain;" alt="${escapeHTML(shortName)}" onerror="this.style.display='none';">` : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10v4M21 10v4M7 6v12M17 6v12"/></svg>`}
+                                </div>` : ''}
                                 <div style="min-width:0; flex:1;">
-                                    <div style="font-size:13px; font-weight:800; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                        ${escapeHTML(ex.name)}
-                                    </div>
-                                    <div style="font-size:10.5px; font-weight:700; color:#64748B; margin-top:1px;">
-                                        ${escapeHTML(eqMeta.label)}
+                                    <div style="font-size:13px; font-weight:700; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                        ${escapeHTML(shortName)}
                                     </div>
                                 </div>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                                 <button type="button" class="wk-ex-i-btn" onclick="event.stopPropagation(); openExerciseQuickInfoModal('${ex.id}')" title="Hareket Bilgisi">i</button>
-                                <button type="button" class="stitch-ex-swap-pill" style="background:#C2410C; color:#FFFFFF; border-color:#C2410C; padding:6px 12px; font-size:11.5px; font-weight:800;" onclick="event.stopPropagation(); selectExerciseFromPicker('${ex.id}')">
+                                <button type="button" style="padding:6px 12px; border-radius:8px; border:1px solid rgba(167,139,250,0.45); background:#6D28D9; color:#FFFFFF; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap;" onclick="event.stopPropagation(); selectExerciseFromPicker('${ex.id}')">
                                     ${pickerContext.mode === 'replace' ? 'Seç' : 'Ekle'}
                                 </button>
                             </div>
                         </div>
 
                         <!-- INLINE FORM EXPANDER (SADE GÖRSEL ÖNİZLEME - LAZY VIDEO) -->
-                        <div id="picker_form_expand_${ex.id}" data-clip="${escapeHTML(media.clip || '')}" data-thumb="${escapeHTML(thumbImg)}" data-name="${escapeHTML(ex.name || '')}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid #E2E8F0;"></div>
+                        ${hasMedia ? `<div id="picker_form_expand_${ex.id}" data-clip="${escapeHTML(media.clip || '')}" data-thumb="${escapeHTML(thumbImg)}" data-name="${escapeHTML(shortName)}" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);"></div>` : ''}
                     </div>
                 `;
             }).join('');
 
             if (tab === 'same_muscle' || tab === 'other_muscle') {
                 cardsHtml += `
-                    <div style="text-align:center; padding:8px; margin-top:4px;">
-                        <button type="button" class="wk-btn-utility-compact" style="width:100%;" onclick="switchPickerTab('catalog')">
+                    <div style="text-align:center; padding:8px 0; margin-top:4px;">
+                        <button type="button" style="width:100%; padding:8px 12px; border-radius:8px; border:1px solid rgba(167,139,250,0.3); background:#121024; color:#DDD6FE; font-size:12px; font-weight:700; cursor:pointer;" onclick="switchPickerTab('catalog')">
                             Tüm Kataloğu Aç
                         </button>
                     </div>

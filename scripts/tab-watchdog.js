@@ -515,8 +515,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
     {
       id: 'T6',
       owner: 'library-guard',
-      title: '3-Mod DB Denetimi (3 Cardio/7 Time/162 Rep), Emekli Katalog Koruması & Miras Hollow Body',
-      expected: 'cardio=3, time=7, reps=162, func=83, retired(bw_butt_kicks)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
+      title: '3-Mod DB Denetimi (3 Cardio/5 Time/101 Rep), Emekli Katalog Koruması & Miras Hollow Body',
+      expected: 'cardio=3, time=5, reps=101, func=55, retired(bw_butt_kicks+63)=purged; Hollow 12→10→8 normal_fatigue(sn), 40→20 early_drop',
       run: () => {
         ctx.__seedState();
         const counts = vm.runInContext(`(() => {
@@ -549,12 +549,12 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const latShuffle = vm.runInContext(`(() => {
           const ex = EXERCISES_DB.find(e => e.id === 'bw_lateral_shuffle');
           const funcItems = EXERCISES_DB.filter(e => typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(e));
-          const hasAllNew8 = ['db_dead_bug','db_alternating_twist_situp','db_bear_plank_pull_walkout','db_single_arm_straight_leg_toe_touch','db_cross_toe_touch','db_toe_touch_crunch','db_plank_pass_through','db_jackknife_toe_reach','half_kneeling_plate_press','kneeling_plate_twist'].every(id => funcItems.some(e => e.id === id));
+          const hasAllNew8 = ['db_dead_bug','db_alternating_twist_situp','db_bear_plank_pull_walkout','db_single_arm_straight_leg_toe_touch','db_jackknife_toe_reach','half_kneeling_plate_press','kneeling_plate_twist'].every(id => funcItems.some(e => e.id === id));
           const plateStepOk = ['half_kneeling_plate_press','kneeling_plate_twist'].every(id => {
             const item = EXERCISES_DB.find(e => e.id === id);
             return Boolean(item && item.isComplex === true && Array.isArray(item.primaryMuscles) && item.primaryMuscles.includes('quads') && item.primaryMuscles.includes('glutes'));
           }) && hasAllNew8;
-          const absentFromDb = !EXERCISES_DB.some(e => e.id === 'bw_butt_kicks');
+          const absentFromDb = ['bw_butt_kicks', 'bw_pushup', 'db_cross_toe_touch', 'bb_back_squat'].every(id => !EXERCISES_DB.some(e => e.id === id));
           const prevMeta = window.CELIK_MASTER_CATALOG_META ? Object.assign({}, window.CELIK_MASTER_CATALOG_META) : null;
           const stalePayload = {
             version: 293,
@@ -606,16 +606,16 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             libModeCounts
           };
         })()`, ctx);
-        const ok = counts.cardio_min === 3 && counts.time_sec === 7 && counts.reps === 162
+        const ok = counts.cardio_min === 3 && counts.time_sec === 5 && counts.reps === 101
           && latShuffle.retiredPurged === true
           && latShuffle.equip === 'mini_band'
           && latShuffle.reqs.includes('mini_band')
           && latShuffle.availWithoutBand === false
           && latShuffle.availWithBand === true
-          && latShuffle.funcCount === 83
+          && latShuffle.funcCount === 55
           && latShuffle.funcNoCond === true
           && latShuffle.hasAllNew8 === true
-          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 86 && latShuffle.libModeCounts.functional === 83 && latShuffle.libModeCounts.cardio === 3
+          && latShuffle.libModeCounts && latShuffle.libModeCounts.fitness === 51 && latShuffle.libModeCounts.functional === 55 && latShuffle.libModeCounts.cardio === 3
           && hMode === 'time_sec'
           && Boolean(h1 && h1.category === 'normal_fatigue' && String(h1.setChainText).includes('sn') && !String(h1.adviceText).includes('kiloya'))
           && Boolean(h2 && h2.category === 'early_drop' && String(h2.badgeText).includes('Süre Düşüşü'));
@@ -991,8 +991,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const res = vm.runInContext(`(() => {
           localStorage.setItem('celik_garmin_enabled_usr_exam', 'true');
           const gt = window.GarminTredictChief;
-          const audit = gt.auditExerciseWithLibraryGuard('db_floor_press_to_bridge');
-          const dbEx = EXERCISES_DB.find(e => e.id === 'db_floor_press_to_bridge');
+          const audit = gt.auditExerciseWithLibraryGuard('db_plate_squat_halo');
+          const dbEx = EXERCISES_DB.find(e => e.id === 'db_plate_squat_halo');
           gt.saveSentWorkoutManifest('Akşam İtiş', [Object.assign({}, dbEx, { sets: 2, targetReps: '10' })], 'act_watch_1');
           const groups = gt.analyzeActivityGroups({
             id: 'act_watch_1',
@@ -1016,8 +1016,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           };
         })()`, ctx);
         const ok = res.auditStatus === 'unmapped_noted'
-          && res.resolvedId === 'db_floor_press_to_bridge'
-          && String(res.resolvedName || '').includes('Floor Press')
+          && res.resolvedId === 'db_plate_squat_halo'
+          && String(res.resolvedName || '').includes('Plaka Squat')
           && res.avgHr === 148
           && res.peakHr === 166;
         return { ok, actual: `audit=${res.auditStatus}, ad="${res.resolvedName}", nabız=${res.avgHr}/${res.peakHr}` };
@@ -3685,7 +3685,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
 
             localStorage.setItem('celik_kodu_coach_directive_' + uid, JSON.stringify({
               title: 'Koç Direktifi',
-              parsedWorkout: { id: 'dir_t57', title: 'Koç Seansı', duration: 30, exercises: [EXERCISES_DB.find(e => e.id === 'bw_pushup')] }
+              parsedWorkout: { id: 'dir_t57', title: 'Koç Seansı', duration: 30, exercises: [EXERCISES_DB.find(e => e.id === 'bw_decline_pushup')] }
             }));
             assignDirectiveWorkoutToToday(uid);
             const c5 = getUserCustomPrograms(uid).length;
@@ -3907,7 +3907,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             exercises: [
               Object.assign({}, EXERCISES_DB.find(e => e.id === 'bw_plank'), { targetSets: 4, targetReps: '30 sn', customRest: 25 }),
               Object.assign({}, EXERCISES_DB.find(e => e.id === 'cond_indoor_row'), { targetSets: 1, targetReps: '20 dk', customRest: 25 }),
-              Object.assign({}, EXERCISES_DB.find(e => e.id === 'bw_skater_jumps'), { targetSets: 4, targetReps: '10 - 12', customRest: 25 })
+              Object.assign({}, EXERCISES_DB.find(e => e.id === 'bw_jumping_jack'), { targetSets: 4, targetReps: '10 - 12', customRest: 25 })
             ]
           };
           window.generatedWorkoutViewMode = 'list';
@@ -3919,7 +3919,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           activeWorkoutSetsData = {
             bw_plank: [{ setNo: 1, weight: 0, reps: 30, completed: false }],
             cond_indoor_row: [{ setNo: 1, weight: '', reps: 20, completed: false }],
-            bw_skater_jumps: [{ setNo: 1, weight: 0, reps: 10, completed: false }]
+            bw_jumping_jack: [{ setNo: 1, weight: 0, reps: 10, completed: false }]
           };
           activeWorkoutViewMode = 'list';
           renderActiveWorkout();
@@ -5874,7 +5874,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
       title: 'Hata Hafızası Sicili: Önceki Tamamlanan Antrenman Yasağı (0 Tekrar) & Eksik Kas + Zorunlu Karın Garantisi',
       expected: 'Geçmiş cümlesindeki fonksiyonel ifadesi yeni tarzı kilitlemez, tamamlanan son antrenman hareketleri 0 tekrar ile yasaklanır, eksik kaslar ve >=2 karın hareketi garantilenir',
       run: async () => {
-        const prevFuncIds = ['db_clean_squat_press', 'kb_swing', 'db_thruster', 'db_gorilla_row_to_clean', 'bw_inchworm_to_pushup'];
+        const prevFuncIds = ['db_clean_and_press', 'kb_swing', 'db_thruster', 'db_rotational_gorilla_row', 'bw_burpee'];
         const nowTs = Date.now();
         ctx.__seedState({
           history: [{
@@ -5909,11 +5909,11 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           );
 
           // 2. AI Koç: Açık taslak olsa bile yeni program isteğinde revizyon moduna girmez; kötü AI cevabını onarır
-          const prevSet = new Set(['db_clean_squat_press', 'kb_swing', 'db_thruster', 'db_gorilla_row_to_clean', 'bw_inchworm_to_pushup']);
+          const prevSet = new Set(['db_clean_and_press', 'kb_swing', 'db_thruster', 'db_rotational_gorilla_row', 'bw_burpee']);
           window.currentGeneratedWorkout = {
             id: 'draft_old',
             title: 'Eski Taslak',
-            exercises: [{ id: 'db_clean_squat_press', name: 'Eski', targetSets: 3, targetReps: '10', restSec: 60 }]
+            exercises: [{ id: 'db_clean_and_press', name: 'Eski', targetSets: 3, targetReps: '10', restSec: 60 }]
           };
           currentGeneratedWorkout = window.currentGeneratedWorkout;
           window.aiCoachState = {
@@ -5954,7 +5954,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
                       title: 'Kötü Tekrar Denemesi',
                       coachNote: 'Test.',
                       exercises: [
-                        { id: 'db_clean_squat_press', targetSets: 3, targetReps: '10', restSec: 60 },
+                        { id: 'db_clean_and_press', targetSets: 3, targetReps: '10', restSec: 60 },
                         { id: 'kb_swing', targetSets: 3, targetReps: '12', restSec: 60 },
                         { id: 'db_thruster', targetSets: 3, targetReps: '10', restSec: 60 },
                         { id: 'db_bench_press', targetSets: 3, targetReps: '10', restSec: 60 }
@@ -5977,7 +5977,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             sentPrompt &&
             !sentPrompt.includes('REVİZYON MODU') &&
             sentPrompt.includes('Önceki Antrenmanda Çalışmayan / Eksik Kalan Kaslar') &&
-            !sentPrompt.includes('db_clean_squat_press|') &&
+            !sentPrompt.includes('db_clean_and_press|') &&
             !sentPrompt.includes('kb_swing|')
           );
           const aiZeroRepeatOk = aiExs.length >= 4 && aiExs.every(e => !prevSet.has(e.id));
@@ -6193,12 +6193,292 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         })()`, ctx);
 
         const ok = Boolean(
-          res.p1Count === 6 && res.p2Count === 6 && res.badgeTotal === 86
+          res.p1Count === 6 && res.p2Count === 6 && res.badgeTotal === 51
           && res.hasPrimaryAndEquip && res.p2Different
           && res.nonAdminNoPencil && res.nonAdminModalBlocked
           && res.adminHasPencil && res.modalOpened && res.modalClosedAfterSave
           && res.modeOk && res.equipOk && res.analyticsOk
           && res.survivedCloudMerge && res.resetOk
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T81',
+      owner: 'library-guard',
+      title: 'Programlarım Kart İçi İçerik, Ekleme/Çıkarma/Sıralama, Üstüne Yaz & Farklı Kaydet',
+      expected: 'Açılışta dirty=false, 3 modlu birim korunur, gizli hareket seçicide yok, 0 hareket engellenir, Farklı Kaydet orijinali korur, Üstüne Yaz aynı ID ve takvimi günceller, klasik şablon bozulmaz',
+      run: () => {
+        ctx.__seedState();
+        const res = vm.runInContext(`(() => {
+          const uid = 'usr_exam';
+          const origEx = getUserExcludedExerciseIds();
+          setUserExcludedExerciseIds(['db_incline_press']);
+
+          const progId = 'saved_t81_orig';
+          const origProg = {
+            id: progId,
+            title: 'T81 Orijinal',
+            style: 'classic',
+            scheme: { sets: 3, reps: '8-12', rest: 60 },
+            exercises: [
+              { id: 'db_bench_press', targetSets: 3, targetReps: '8-12' },
+              { id: 'bw_hollow_body', targetSets: 3, targetReps: '30 sn' },
+              { id: 'cond_indoor_row', targetSets: 1, targetReps: '20 dk' }
+            ],
+            duration: 25,
+            updatedAt: Date.now(),
+            isCustom: true
+          };
+          saveUserCustomPrograms([origProg], uid);
+
+          const sched = getWeeklySchedule(uid);
+          sched[0] = {
+            id: progId,
+            title: origProg.title,
+            type: 'custom_saved',
+            desc: '3 Hareket • 25 Dk',
+            rest: false,
+            customWorkout: JSON.parse(JSON.stringify(origProg)),
+            updatedAt: origProg.updatedAt
+          };
+          saveWeeklySchedule(sched, uid);
+
+          renderSavedProgramsPane();
+          toggleLibraryProgramDrawer(progId, 'saved');
+          const htmlOpen1 = String(document.getElementById('savedProgramsList')?.innerHTML || '');
+          const cleanOnOpen = !htmlOpen1.includes('Kaydedilmedi') && htmlOpen1.includes('lib-prog-drawer');
+
+          // Düzenle: set, sıra, çıkar, seçici kontrolü (gizli hareket hariç) ve yeni hareket ekle
+          updateLibraryProgramExerciseSets(progId, 0, 4);
+          updateLibraryProgramExerciseReps(progId, 1, '45 sn');
+          moveLibraryProgramExercise(progId, 2, -1); // cond_indoor_row -> index 1
+          removeLibraryProgramExercise(progId, 2); // bw_hollow_body çıkarıldı
+
+          openLibProgramPickerModal(progId, 'add', null);
+          const pickerHtml = String(document.getElementById('libProgramPickerList')?.innerHTML || '');
+          const excludedHiddenInPicker = !pickerHtml.includes('db_incline_press');
+          const addedOk = pickLibProgramExercise('db_goblet_squat') === true;
+          closeLibProgramPickerModal();
+
+          // 3 modlu birim kontrolü (db_bench_press=reps/4, cond_indoor_row=cardio_min/1/20 dk, db_goblet_squat=reps/3)
+          const htmlDirty = String(document.getElementById('savedProgramsList')?.innerHTML || '');
+          const dirtyShown = htmlDirty.includes('Kaydedilmedi') && htmlDirty.includes('Üstüne Yaz') && htmlDirty.includes('Farklı Kaydet');
+
+          // Tüm hareketleri sil -> kaydetme engellenmeli
+          removeLibraryProgramExercise(progId, 2);
+          removeLibraryProgramExercise(progId, 1);
+          removeLibraryProgramExercise(progId, 0);
+          const zeroOverwriteBlocked = overwriteSavedProgramDraft(progId) === false;
+          const zeroSaveAsBlocked = confirmSaveAsNewLibraryProgram(progId) === null;
+          discardLibraryProgramDraft(progId);
+
+          // Farklı Kaydet: orijinal değişmeden kalmalı, yeni kayıt eklenmeli, sayaç artmalı
+          updateLibraryProgramExerciseSets(progId, 0, 5);
+          openLibProgramPickerModal(progId, 'add', null);
+          pickLibProgramExercise('bw_plank');
+          closeLibProgramPickerModal();
+          openSavedProgramSaveAsInline(progId);
+          updateSavedProgramSaveAsTitle(progId, 'T81 Kopya');
+          const createdCopy = confirmSaveAsNewLibraryProgram(progId);
+          const afterCopyList = getUserCustomPrograms(uid);
+          const origAfterCopy = afterCopyList.find(p => p.id === progId);
+          const copyBtnText = String(document.getElementById('libSubTabProgramsBtn')?.textContent || '');
+          const copyCardioOk = Boolean(createdCopy && createdCopy.exercises.find(e => e.id === 'cond_indoor_row' && e.targetSets === 1 && /dk/.test(e.targetReps)));
+          const copyTimeOk = Boolean(createdCopy && createdCopy.exercises.find(e => e.id === 'bw_plank' && /sn/.test(e.targetReps)));
+          const copyBenchOk = Boolean(createdCopy && createdCopy.exercises.find(e => e.id === 'db_bench_press' && e.targetSets === 5));
+          const origUnchangedAfterCopy = Boolean(origAfterCopy && origAfterCopy.exercises.length === 3 && origAfterCopy.exercises[0].targetSets === 3);
+
+          // Üstüne Yaz: aynı ID güncellenmeli ve haftalık takvim senkronlanmalı
+          updateLibraryProgramExerciseSets(progId, 0, 4);
+          removeLibraryProgramExercise(progId, 2); // cond_indoor_row çıkar
+          const overwriteOk = overwriteSavedProgramDraft(progId) === true;
+          const origAfterOverwrite = getUserCustomPrograms(uid).find(p => p.id === progId);
+          const schedAfterOverwrite = getWeeklySchedule(uid)[0];
+          const overwriteSynced = Boolean(
+            overwriteOk && origAfterOverwrite
+            && origAfterOverwrite.exercises.length === 2
+            && origAfterOverwrite.exercises[0].targetSets === 4
+            && schedAfterOverwrite && schedAfterOverwrite.id === progId
+            && schedAfterOverwrite.customWorkout && schedAfterOverwrite.customWorkout.exercises.length === 2
+            && schedAfterOverwrite.desc.includes('2 Hareket')
+          );
+
+          // Klasik şablon: yalnızca Farklı Kaydet ile kopyalanır, orijinal şablon bozulmaz
+          toggleLibraryProgramDrawer('celik_kodu_day1', 'official');
+          const offHtmlOpen = String(document.getElementById('officialProgramsList')?.innerHTML || '');
+          const offCleanOnOpen = !offHtmlOpen.includes('Kaydedilmedi');
+          removeLibraryProgramExercise('celik_kodu_day1', 0);
+          const offHtmlDirty = String(document.getElementById('officialProgramsList')?.innerHTML || '');
+          const offHasNoOverwrite = !offHtmlDirty.includes('Üstüne Yaz') && offHtmlDirty.includes('Farklı Kaydet');
+          openSavedProgramSaveAsInline('celik_kodu_day1');
+          updateSavedProgramSaveAsTitle('celik_kodu_day1', 'T81 Klasik Kopya');
+          const offCopy = confirmSaveAsNewLibraryProgram('celik_kodu_day1');
+          const offCopyOk = Boolean(offCopy && offCopy.exercises.length === 5 && offCopy.title === 'T81 Klasik Kopya');
+          const offStillIntact = (() => {
+            toggleLibraryProgramDrawer('celik_kodu_day1', 'official'); // close
+            toggleLibraryProgramDrawer('celik_kodu_day1', 'official'); // reopen fresh
+            const h = String(document.getElementById('officialProgramsList')?.innerHTML || '');
+            return h.includes('6 Hareket') && !h.includes('Kaydedilmedi');
+          })();
+
+          // Emekli hareket kimliği içeren eski kayıtlı program açılışta otomatik iyileşmeli
+          const legacyItem = normalizeSavedProgramExerciseItem({ id: 'bw_pushup', targetSets: 3, targetReps: '10' }, { sets: 3, reps: '8-12' });
+          const legacyHealedOk = Boolean(legacyItem && legacyItem.id === 'bw_decline_pushup');
+
+          // Değiştir modunda Aynı Bölge varsayılan gelmeli ve satırda alt bilgi (lib-prog-picker-sub) olmamalı
+          openLibProgramPickerModal(progId, 'replace', 0);
+          const replacePickerHtml = String(document.getElementById('libProgramPickerList')?.innerHTML || '');
+          const replaceControlsHtml = String(document.getElementById('libProgramPickerControls')?.innerHTML || '');
+          const replaceSameMuscleDefaultOk = replaceControlsHtml.includes('Aynı Bölge') && !replacePickerHtml.includes('lib-prog-picker-sub') && !replacePickerHtml.includes('cond_indoor_row');
+          closeLibProgramPickerModal();
+
+          const allShortNamesClean = EXERCISES_DB.every(e => !/[()]/.test(e.name));
+          const cardioNoDiagramOk = ['cond_indoor_row', 'cond_walking', 'cond_running'].every(id => {
+            const item = EXERCISES_DB.find(x => x.id === id);
+            return Boolean(item && !item.diagram);
+          });
+          switchLibraryExerciseMode('cardio');
+          renderLibraryExerciseCatalog();
+          const cardioGridHtml = String(document.getElementById('libExercisesCatalogGrid')?.innerHTML || '');
+          const cardioNoMediaWrapOk = !cardioGridHtml.includes('lib-card-media-wrap');
+          switchLibraryExerciseMode('fitness');
+
+          setUserExcludedExerciseIds(origEx);
+          return {
+            cleanOnOpen, excludedHiddenInPicker, addedOk, dirtyShown,
+            zeroOverwriteBlocked, zeroSaveAsBlocked,
+            countAfterCopy: afterCopyList.length, copyBtnText,
+            copyCardioOk, copyTimeOk, copyBenchOk, origUnchangedAfterCopy,
+            overwriteSynced, offCleanOnOpen, offHasNoOverwrite, offCopyOk, offStillIntact,
+            legacyHealedOk, replaceSameMuscleDefaultOk,
+            allShortNamesClean, cardioNoDiagramOk, cardioNoMediaWrapOk
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.cleanOnOpen && res.excludedHiddenInPicker && res.addedOk && res.dirtyShown
+          && res.zeroOverwriteBlocked && res.zeroSaveAsBlocked
+          && res.countAfterCopy === 2 && res.copyBtnText === 'Programlarım (2)'
+          && res.copyCardioOk && res.copyTimeOk && res.copyBenchOk && res.origUnchangedAfterCopy
+          && res.overwriteSynced && res.offCleanOnOpen && res.offHasNoOverwrite && res.offCopyOk && res.offStillIntact
+          && res.legacyHealedOk && res.replaceSameMuscleDefaultOk
+          && res.allShortNamesClean && res.cardioNoDiagramOk && res.cardioNoMediaWrapOk
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T82',
+      owner: 'generator-guard',
+      title: 'Sadeleştirilmiş Hedef Bölge (Tüm Vücut + 6 Saf Kas) & İtiş/Çekiş/Alt Vücut Kaldırma',
+      expected: 'Üst İtiş/Üst Çekiş/Alt Vücut & ppl_3day kaldırılmış; saf Göğüs/Sırt/Kol/Karın/Göğüs+Kol sızıntısız çalışır',
+      run: () => {
+        const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+        const splitGridSlice = indexHtml.slice(indexHtml.indexOf('id="splitGrid"'), indexHtml.indexOf('id="genStepPanelDuration"'));
+        const wkGridSlice = indexHtml.slice(indexHtml.indexOf('id="aiWeeklyTemplateGrid"'), indexHtml.indexOf('id="paramSection"'));
+
+        const uiClean = splitGridSlice.includes('data-split-key="full_body"') &&
+          !splitGridSlice.includes('data-split-key="upper_push"') &&
+          !splitGridSlice.includes('data-split-key="upper_pull"') &&
+          !splitGridSlice.includes('data-split-key="lower"') &&
+          ['iso_chest', 'iso_back', 'iso_shoulders', 'iso_arms', 'iso_legs', 'iso_core'].every(k => splitGridSlice.includes(`data-iso-key="${k}"`)) &&
+          !wkGridSlice.includes('data-wk-tpl="ppl_3day"');
+
+        ctx.__seedState();
+        const res = vm.runInContext(`(() => {
+          const origEq = [...selectedEquipments];
+          const origSplits = [...selectedSplits];
+          try {
+            selectedEquipments = ['dumbbell', 'bench', 'kettlebell', 'bodyweight'];
+
+            const pplRemovedInMap = !AI_WEEKLY_TEMPLATES.ppl_3day;
+            selectAiWeeklyTemplateCard('ppl_3day');
+            const pplFallbackOk = window.selectedAiWeeklyTemplate === 'upper_lower_full';
+
+            setAiGeneratorScope('single');
+            selectedSplits = ['iso_chest'];
+            selectedSplit = 'iso_chest';
+            handleGenerateWorkout('bb_hybrid', '');
+            const chestExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const chestAllPure = chestExs.length >= 4 && chestExs.every(e => {
+              const pk = getExercisePrimaryMuscleKeys(e);
+              return pk.some(k => k.startsWith('chest_')) && !pk.some(k => k.startsWith('legs_'));
+            });
+
+            selectedSplits = ['iso_back'];
+            selectedSplit = 'iso_back';
+            handleGenerateWorkout('bb_hybrid', '');
+            const backExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const backAllPure = backExs.length >= 4 && backExs.every(e => {
+              const pk = getExercisePrimaryMuscleKeys(e);
+              return pk.some(k => k.startsWith('back_')) && !pk.includes('biceps') && e.id !== 'db_farmers_walk';
+            });
+
+            selectedSplits = ['iso_arms'];
+            selectedSplit = 'iso_arms';
+            handleGenerateWorkout('bb_hybrid', '');
+            const armExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const armAllPure = armExs.length >= 4 && armExs.every(e => {
+              const pk = getExercisePrimaryMuscleKeys(e);
+              return pk.some(k => k === 'biceps' || k.startsWith('triceps_') || k === 'brachialis') &&
+                !pk.some(k => k.startsWith('chest_') || k.startsWith('legs_') || k.startsWith('core_'));
+            });
+
+            selectedSplits = ['iso_core'];
+            selectedSplit = 'iso_core';
+            handleGenerateWorkout('bb_hybrid', '');
+            const coreExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const coreAllPure = coreExs.length >= 3 && coreExs.every(e => {
+              const pk = getExercisePrimaryMuscleKeys(e);
+              return pk.some(k => k.startsWith('core_')) && !pk.some(k => k.startsWith('legs_') || k.startsWith('chest_'));
+            });
+
+            selectedSplits = ['iso_chest', 'iso_arms'];
+            selectedSplit = 'iso_chest';
+            handleGenerateWorkout('bb_hybrid', '');
+            const caExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const caHasChest = caExs.some(e => getExercisePrimaryMuscleKeys(e).some(k => k.startsWith('chest_')));
+            const caHasArms = caExs.some(e => getExercisePrimaryMuscleKeys(e).some(k => k === 'biceps' || k.startsWith('triceps_')));
+            const caNoLeak = caExs.length >= 4 && caExs.every(e => {
+              const pk = getExercisePrimaryMuscleKeys(e);
+              return (pk.some(k => k.startsWith('chest_')) || pk.some(k => k === 'biceps' || k.startsWith('triceps_'))) &&
+                !pk.some(k => k.startsWith('legs_') || k.startsWith('back_'));
+            });
+
+            return {
+              pplRemovedInMap,
+              pplFallbackOk,
+              chestCount: chestExs.length,
+              chestAllPure,
+              backCount: backExs.length,
+              backAllPure,
+              armCount: armExs.length,
+              armAllPure,
+              coreCount: coreExs.length,
+              coreAllPure,
+              caHasChest,
+              caHasArms,
+              caNoLeak
+            };
+          } finally {
+            selectedEquipments = origEq;
+            selectedSplits = origSplits;
+            selectedSplit = origSplits[0] || 'full_body';
+          }
+        })()`, ctx);
+
+        const ok = Boolean(
+          uiClean &&
+          res.pplRemovedInMap &&
+          res.pplFallbackOk &&
+          res.chestAllPure &&
+          res.backAllPure &&
+          res.armAllPure &&
+          res.coreAllPure &&
+          res.caHasChest &&
+          res.caHasArms &&
+          res.caNoLeak
         );
         return { ok, actual: JSON.stringify(res) };
       }

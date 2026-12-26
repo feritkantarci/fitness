@@ -733,6 +733,164 @@ async function run() {
       };
     });
 
+    // E9 — Kütüphane > Programlarım içerik açma, ekleme/çıkarma, Farklı Kaydet & Üstüne Yaz (390px)
+    await record('E9', 'Programlarım İçerik, Düzenleme, Farklı Kaydet & Üstüne Yaz (390px)', 'Kart içi çekmece taşmaz, sıçrama yapmaz, hareket ekleme/çıkarma ve iki kayıt yolu çalışır', async () => {
+      await page.evaluate(() => {
+        const btn = document.querySelector('.tab-btn[onclick*="libraryTab"]');
+        if (btn) btn.click();
+        if (typeof switchLibrarySubTab === 'function') switchLibrarySubTab('programs');
+        const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : 'demo_guest';
+        const sample = {
+          id: 'saved_e9_base',
+          title: 'E9 Test Programı',
+          style: 'classic',
+          scheme: { sets: 3, reps: '8-12', rest: 60 },
+          exercises: [
+            { id: 'db_bench_press', targetSets: 3, targetReps: '8-12' },
+            { id: 'bw_hollow_body', targetSets: 3, targetReps: '30 sn' },
+            { id: 'cond_indoor_row', targetSets: 1, targetReps: '20 dk' }
+          ],
+          duration: 24,
+          updatedAt: Date.now(),
+          isCustom: true
+        };
+        if (typeof saveUserCustomPrograms === 'function') saveUserCustomPrograms([sample], uid);
+        if (typeof renderSavedProgramsPane === 'function') renderSavedProgramsPane();
+      });
+      await sleep(180);
+
+      const beforeOpenY = await page.evaluate(() => window.scrollY);
+      await page.evaluate(() => {
+        const head = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-head');
+        if (head) head.click();
+      });
+      await sleep(180);
+      const afterOpen = await page.evaluate(() => {
+        const drawer = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-drawer');
+        return {
+          opened: Boolean(drawer),
+          afterY: window.scrollY,
+          scrollWidth: document.documentElement.scrollWidth
+        };
+      });
+
+      // + Hareket Ekle modalını aç, arama yap, hareket ekle, kapat
+      await page.evaluate(() => {
+        const addBtn = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-add-btn');
+        if (addBtn) addBtn.click();
+      });
+      await sleep(160);
+      await page.evaluate(() => {
+        const inp = document.getElementById('libProgramPickerSearchInput');
+        if (inp) {
+          inp.value = 'plank';
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      await sleep(120);
+      const pickerCheck = await page.evaluate(() => {
+        const modal = document.getElementById('libProgramPickerModal');
+        const btn = modal ? modal.querySelector('.lib-prog-picker-action') : null;
+        if (btn) btn.click();
+        return {
+          modalActive: Boolean(modal && modal.classList.contains('active')),
+          clickedAdd: Boolean(btn),
+          scrollWidth: document.documentElement.scrollWidth
+        };
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        if (typeof closeLibProgramPickerModal === 'function') closeLibProgramPickerModal();
+      });
+      await sleep(120);
+
+      // Set değiştir ve Farklı Kaydet
+      await page.evaluate(() => {
+        const sel = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-select-sets');
+        if (sel) {
+          sel.value = '4';
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('[data-lib-prog-card="saved_e9_base"] .lib-prog-save-actions button'));
+        const saveAsBtn = btns.find(b => b.textContent.trim() === 'Farklı Kaydet');
+        if (saveAsBtn) saveAsBtn.click();
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const inp = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-saveas-input');
+        if (inp) {
+          inp.value = 'E9 Yeni Kayıt';
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const btns = Array.from(document.querySelectorAll('[data-lib-prog-card="saved_e9_base"] .lib-prog-save-actions button'));
+        const confirmBtn = btns.find(b => b.textContent.trim() === 'Yeni Kayıt Oluştur');
+        if (confirmBtn) confirmBtn.click();
+      });
+      await sleep(160);
+      const afterSaveAs = await page.evaluate(() => {
+        const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : 'demo_guest';
+        const list = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+        const txt = document.getElementById('savedProgramsList')?.innerText || '';
+        return {
+          count: list.length,
+          hasOrig: txt.includes('E9 Test Programı'),
+          hasCopy: txt.includes('E9 Yeni Kayıt'),
+          origLen: list.find(p => p.id === 'saved_e9_base')?.exercises?.length || 0,
+          copyLen: list.find(p => p.title === 'E9 Yeni Kayıt')?.exercises?.length || 0
+        };
+      });
+
+      // Orijinal kartta hareket çıkar ve Üstüne Yaz
+      await page.evaluate(() => {
+        const head = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-head');
+        const isOpen = Boolean(document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-drawer'));
+        if (!isOpen && head) head.click();
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const remBtn = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-ex-remove-btn');
+        if (remBtn) remBtn.click();
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('[data-lib-prog-card="saved_e9_base"] .lib-prog-save-actions button'));
+        const ovBtn = btns.find(b => b.textContent.trim() === 'Üstüne Yaz');
+        if (ovBtn) ovBtn.click();
+      });
+      await sleep(160);
+      const afterOverwrite = await page.evaluate(() => {
+        const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : 'demo_guest';
+        const list = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+        const orig = list.find(p => p.id === 'saved_e9_base');
+        const metaTxt = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-meta')?.innerText || '';
+        const sw = document.documentElement.scrollWidth;
+        // Temizle
+        if (typeof saveUserCustomPrograms === 'function') saveUserCustomPrograms([], uid);
+        if (typeof switchLibrarySubTab === 'function') switchLibrarySubTab('exercises');
+        return {
+          origLen: orig ? orig.exercises.length : -1,
+          metaShows2: metaTxt.includes('2 Hareket'),
+          scrollWidth: sw
+        };
+      });
+
+      const scrollDelta = Math.abs(afterOpen.afterY - beforeOpenY);
+      const ok = Boolean(
+        afterOpen.opened && scrollDelta <= 4 && afterOpen.scrollWidth <= 390
+        && pickerCheck.modalActive && pickerCheck.clickedAdd && pickerCheck.scrollWidth <= 390
+        && afterSaveAs.count === 2 && afterSaveAs.hasOrig && afterSaveAs.hasCopy
+        && afterSaveAs.origLen === 3 && afterSaveAs.copyLen === 4
+        && afterOverwrite.origLen === 2 && afterOverwrite.metaShows2 && afterOverwrite.scrollWidth <= 390
+      );
+      return {
+        ok,
+        actual: JSON.stringify({ scrollDelta, afterOpenWidth: afterOpen.scrollWidth, pickerCheck, afterSaveAs, afterOverwrite })
+      };
+    });
+
     const passed = results.filter(r => r.ok).length;
     console.log(`🌐 [BROWSER-E2E] Mobil Gerçek Tarayıcı (390×844): ${passed}/${results.length} senaryo geçti (pageErrors=${pageErrors.length}, localHttpErrors=${localHttpErrors.length}).`);
     for (const r of results) {

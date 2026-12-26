@@ -140,7 +140,7 @@
                 ? sanitizeExcludedExerciseIds(JSON.parse(raw || '[]'))
                 : JSON.parse(raw || '[]');
             if (!Array.isArray(arr)) arr = [];
-            if (uid === 'usr_admin' && !localStorage.getItem('celik_excl_seed_sissy_v1')) {
+            if (uid === 'usr_admin' && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB) && EXERCISES_DB.some(e => e && e.id === 'bw_sissy_squat') && !localStorage.getItem('celik_excl_seed_sissy_v1')) {
                 if (!arr.includes('bw_sissy_squat')) {
                     arr.push('bw_sissy_squat');
                     localStorage.setItem(scopedKey, JSON.stringify(arr));
@@ -469,6 +469,7 @@
             const patchedName = EXERCISE_BILINGUAL_NAME_PATCHES[ex.id] || '';
             ex._cachedSearchHaystack = normalizeSearchTextTR(
                 (ex.name || '') + ' ' +
+                (ex.searchAliases || '') + ' ' +
                 patchedName + ' ' +
                 (ex.id || '') + ' ' +
                 (ex.muscle || '') + ' ' +
@@ -685,12 +686,14 @@
             const isEdited = Boolean(isAdmin && overrides && overrides[ex.id]);
             const infoIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
             const pencilIconSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+            const media = getExerciseVisualMedia(ex.id, ex.category);
+            const hasMedia = Boolean((media && (media.still || media.clip)) || ex.diagram);
 
             return `
                 <div class="lib-ex-card is-normal-card${isExcluded ? ' is-excluded' : ''}" data-lib-ex-id="${escapeHTML(ex.id)}">
-                    <div class="lib-card-media-wrap" data-media-ex-id="${escapeHTML(ex.id)}" data-playing="0" onclick="toggleLibCardMediaPlay(decodeURIComponent('${encodedId}'))">
+                    ${hasMedia ? `<div class="lib-card-media-wrap" data-media-ex-id="${escapeHTML(ex.id)}" data-playing="0" onclick="toggleLibCardMediaPlay(decodeURIComponent('${encodedId}'))">
                         ${buildLibCardMediaHTML(ex, false)}
-                    </div>
+                    </div>` : ''}
                     <div class="lib-card-body">
                         <div class="lib-card-title-row">
                             <div class="lib-card-title">${escapeHTML(ex.name)}</div>
@@ -818,9 +821,7 @@
 
             return `
                 <div class="lib-edit-modal-head-info">
-                    <div class="lib-edit-modal-thumb">
-                        ${thumbImg ? `<img src="${escapeHTML(thumbImg)}" alt="${escapeHTML(ex.name)}">` : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>`}
-                    </div>
+                    ${thumbImg ? `<div class="lib-edit-modal-thumb"><img src="${escapeHTML(thumbImg)}" alt="${escapeHTML(ex.name)}"></div>` : ''}
                     <div style="min-width:0; flex:1;">
                         <div style="font-size:13.5px; font-weight:800; color:#FFFFFF; line-height:1.25;">${escapeHTML(ex.name)}</div>
                         <div style="font-size:11.5px; font-weight:600; color:#94A3B8; margin-top:2px;">${escapeHTML(getLibExercisePrimaryMuscleText(ex))}</div>
@@ -1784,9 +1785,9 @@
                 return `
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 2px; border-bottom:1px solid rgba(255,255,255,0.06);">
                         <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
-                            <div style="width:32px; height:32px; border-radius:7px; background:${thumb ? '#FFFFFF' : '#121024'}; border:1px solid rgba(167,139,250,0.22); overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
-                                ${thumb ? `<img src="${escapeHTML(thumb)}" alt="${escapeHTML(ex.name)}" style="width:100%; height:100%; object-fit:contain; display:block;">` : `<span style="font-size:12px; color:#C4B5FD;">•</span>`}
-                            </div>
+                            ${thumb ? `<div style="width:32px; height:32px; border-radius:7px; background:#FFFFFF; border:1px solid rgba(167,139,250,0.22); overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+                                <img src="${escapeHTML(thumb)}" alt="${escapeHTML(ex.name)}" style="width:100%; height:100%; object-fit:contain; display:block;" onerror="this.style.display='none';">
+                            </div>` : ''}
                             <div style="font-size:12.5px; font-weight:700; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(ex.name)}</div>
                         </div>
                         <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
@@ -2014,36 +2015,548 @@
             showToast(`"${ex.name}" ile canlı antrenman başladı!`);
         }
 
-        function renderSavedProgramsPane() {
+        const OFFICIAL_LIBRARY_ROUTINES = [
+            {
+                id: 'celik_kodu_day1',
+                cardTitle: 'Çelik Kodu Gün 1',
+                title: 'Çelik Kodu Gün 1: Omuz & Bacak Ön Zırhı',
+                meta: '45 Dk • 6 Hareket • Omuz & Bacak Ön',
+                split: 'upper_push',
+                style: 'superset',
+                duration: 45,
+                scheme: { sets: 4, reps: '8 - 10', rest: 45 },
+                exerciseIds: ['db_overhead_press', 'db_goblet_squat', 'db_reverse_lunge', 'bw_decline_pushup', 'kb_halo', 'bw_hollow_body']
+            },
+            {
+                id: 'celik_kodu_day2',
+                cardTitle: 'Çelik Kodu Gün 2',
+                title: 'Çelik Kodu Gün 2: Sırt Çekiş & Balistik Güç',
+                meta: '45 Dk • 6 Hareket • Sırt & Balistik Güç',
+                split: 'upper_pull',
+                style: 'superset',
+                duration: 45,
+                scheme: { sets: 4, reps: '8 - 10', rest: 45 },
+                exerciseIds: ['db_saw_row', 'db_rdl', 'db_swing', 'bw_pullup', 'db_farmers_walk', 'db_russian_twist']
+            },
+            {
+                id: 'celik_kodu_day3',
+                cardTitle: 'Çelik Kodu Gün 3',
+                title: 'Çelik Kodu Gün 3: Kompleks & Merdiven',
+                meta: '50 Dk • 5 Hareket • Kompleks & Merdiven',
+                split: 'full_body',
+                style: 'superset',
+                duration: 50,
+                scheme: { sets: 4, reps: '8 - 10', rest: 45 },
+                exerciseIds: ['db_snatch', 'db_walking_lunge', 'db_saw_row', 'db_goblet_squat', 'bw_burpee']
+            }
+        ];
+
+        const expandedLibraryProgramIds = new Set();
+        const libraryProgramDrafts = new Map();
+        let lastLibraryProgramDraftUid = null;
+        let libProgramPickerState = {
+            progKey: null,
+            mode: 'add',
+            replaceIdx: null,
+            tab: 'catalog',
+            equip: 'all',
+            muscle: 'chest',
+            targetMuscle: 'chest',
+            search: '',
+            addedCount: 0
+        };
+
+        const LIB_PROG_PICKER_EQUIPS = [
+            { key: 'all', label: 'Tümü' },
+            { key: 'dumbbell', label: 'Dambıl' },
+            { key: 'kettlebell', label: 'Kettlebell' },
+            { key: 'barbell', label: 'Barbell' },
+            { key: 'machine', label: 'Makine' },
+            { key: 'mini_band', label: 'Kısa Bant' },
+            { key: 'resistance_band', label: 'Uzun Bant' },
+            { key: 'bodyweight', label: 'Vücut' }
+        ];
+
+        const LIB_PROG_PICKER_MUSCLES = [
+            { key: 'chest', label: 'Göğüs' },
+            { key: 'back', label: 'Sırt' },
+            { key: 'shoulders', label: 'Omuz' },
+            { key: 'legs', label: 'Bacak' },
+            { key: 'arms', label: 'Kol' },
+            { key: 'core', label: 'Karın' },
+            { key: 'cardio', label: 'Kardiyo' }
+        ];
+
+        function syncLibraryProgramDraftsForActiveUser() {
+            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
+            if (lastLibraryProgramDraftUid !== uid) {
+                expandedLibraryProgramIds.clear();
+                libraryProgramDrafts.clear();
+                lastLibraryProgramDraftUid = uid;
+            }
+            return uid;
+        }
+
+        function getOfficialLibraryRoutineById(routineId) {
+            const resolvedId = (typeof normalizeLegacyBuiltinProgramId === 'function' ? normalizeLegacyBuiltinProgramId(routineId) : null)
+                || (typeof routineId === 'string' ? routineId.trim().replace(/^(?!celik_kodu_day)[a-z]+_[a-z]+_day([123])$/, 'celik_kodu_day$1') : routineId);
+            return OFFICIAL_LIBRARY_ROUTINES.find(r => r.id === resolvedId) || null;
+        }
+
+        function normalizeSavedProgramExerciseItem(rawItem, fallbackScheme) {
+            if (!rawItem || typeof rawItem !== 'object') return null;
+            const rawId = String(rawItem.id || rawItem.exId || '').trim();
+            const resolvedId = typeof resolveActiveOrReplacementExerciseId === 'function'
+                ? resolveActiveOrReplacementExerciseId(rawId)
+                : rawId;
+            let dbEx = resolvedId ? EXERCISES_DB.find(e => e.id === resolvedId) : null;
+            if (!dbEx && rawId && rawId !== resolvedId) {
+                dbEx = EXERCISES_DB.find(e => e.id === rawId) || null;
+            }
+            if (!dbEx && rawItem.name && typeof findBestExerciseMatch === 'function') {
+                dbEx = findBestExerciseMatch(rawItem.name);
+            }
+            const base = dbEx || rawItem;
+            const fbSets = (fallbackScheme && Number(fallbackScheme.sets)) || 3;
+            const fbReps = (fallbackScheme && fallbackScheme.reps) || '8-12';
+            const rawSets = rawItem.targetSets !== undefined ? rawItem.targetSets : (rawItem.sets !== undefined ? rawItem.sets : fbSets);
+            const rawReps = rawItem.targetReps !== undefined ? rawItem.targetReps : (rawItem.reps !== undefined ? rawItem.reps : fbReps);
+            const specInput = Object.assign({}, base, { targetSets: rawSets, targetReps: rawReps });
+            const norm = typeof normalizeExerciseTargetSpec === 'function'
+                ? normalizeExerciseTargetSpec(specInput, fbSets, fbReps)
+                : {
+                    sets: Math.max(1, Number(rawSets) || fbSets),
+                    reps: String(rawReps || fbReps).trim(),
+                    metricMode: 'reps',
+                    isCardioMinutes: false,
+                    isTimeBased: false,
+                    isBodyweight: false
+                };
+
+            const item = Object.assign({}, base, {
+                id: String((dbEx && dbEx.id) || rawId || base.id || base.name || 'ex_' + Date.now()),
+                name: String((dbEx && dbEx.name) || rawItem.name || 'Hareket'),
+                targetSets: norm.sets,
+                targetReps: norm.reps,
+                sets: norm.metricMode === 'cardio_min' ? 1 : norm.sets,
+                metricMode: norm.metricMode,
+                isCardioMinutes: Boolean(norm.isCardioMinutes),
+                isTimeBased: Boolean(norm.isTimeBased),
+                isBodyweight: Boolean(norm.isBodyweight)
+            });
+            if (rawItem.blockType) item.blockType = rawItem.blockType;
+            if (rawItem.blockLabel) item.blockLabel = rawItem.blockLabel;
+            if (rawItem.blockHeader) item.blockHeader = rawItem.blockHeader;
+            if (rawItem.customRest !== undefined && rawItem.customRest !== null) item.customRest = rawItem.customRest;
+            delete item.logs;
+            return item;
+        }
+
+        function computeLibraryProgramSignature(exercises) {
+            if (!Array.isArray(exercises)) return '';
+            return exercises.map(e => {
+                if (!e) return '';
+                const id = String(e.id || e.exId || e.name || '');
+                const sets = Number(e.targetSets || e.sets || 3);
+                const reps = String(e.targetReps || e.reps || '').replace(/\s+/g, '');
+                return `${id}|${sets}|${reps}`;
+            }).join(';;');
+        }
+
+        function computeLibraryProgramOrderIds(exercises) {
+            if (!Array.isArray(exercises)) return '';
+            return exercises.map(e => String((e && (e.id || e.exId)) || '')).join(',');
+        }
+
+        function isLibraryProgramDraftDirty(draft) {
+            if (!draft) return false;
+            return computeLibraryProgramSignature(draft.exercises) !== draft.originalSignature;
+        }
+
+        function estimateSavedProgramDurationStats(exercises, style, scheme) {
+            const list = Array.isArray(exercises) ? exercises.filter(Boolean) : [];
+            if (list.length === 0) {
+                return { totalMinutes: 0, totalSec: 0, totalSets: 0 };
+            }
+            if (typeof estimateWorkoutMainDurationSec === 'function') {
+                const res = estimateWorkoutMainDurationSec(list, style || 'superset', scheme || null);
+                if (res && Number.isFinite(res.totalMinutes) && res.totalMinutes > 0) {
+                    return {
+                        totalMinutes: Math.round(res.totalMinutes),
+                        totalSec: Math.round(res.totalSec || 0),
+                        totalSets: Math.round(res.totalSets || 0)
+                    };
+                }
+            }
+            const fallbackMin = Math.max(5, Math.round(list.length * 7));
+            return {
+                totalMinutes: fallbackMin,
+                totalSec: fallbackMin * 60,
+                totalSets: list.reduce((acc, e) => acc + Math.max(1, Number(e.targetSets || e.sets || 3)), 0)
+            };
+        }
+
+        function createDraftFromSavedProgram(prog, uid) {
+            const scheme = prog.scheme ? JSON.parse(JSON.stringify(prog.scheme)) : { sets: 3, reps: '8-12', rest: 60 };
+            const rawExs = Array.isArray(prog.exercises) ? prog.exercises : [];
+            const normalized = rawExs.map(item => normalizeSavedProgramExerciseItem(item, scheme)).filter(Boolean);
+            return {
+                ownerUid: uid,
+                sourceType: 'saved',
+                id: String(prog.id || ''),
+                baseTitle: String(prog.title || 'Kayıtlı Program'),
+                exercises: normalized,
+                originalSignature: computeLibraryProgramSignature(normalized),
+                originalOrderIds: computeLibraryProgramOrderIds(normalized),
+                style: prog.style || 'classic',
+                scheme: scheme,
+                split: prog.split || 'custom',
+                splitName: prog.splitName || prog.title || 'Kayıtlı Program',
+                goal: prog.goal || 'hypertrophy',
+                warmups: Array.isArray(prog.warmups) ? JSON.parse(JSON.stringify(prog.warmups)) : null,
+                finisher: prog.finisher ? JSON.parse(JSON.stringify(prog.finisher)) : null,
+                saveAsOpen: false,
+                saveAsTitle: ''
+            };
+        }
+
+        function createDraftFromOfficialRoutine(tpl, uid) {
+            const scheme = tpl.scheme ? JSON.parse(JSON.stringify(tpl.scheme)) : { sets: 4, reps: '8-10', rest: 45 };
+            const rawExs = (Array.isArray(tpl.exerciseIds) ? tpl.exerciseIds : [])
+                .map(id => EXERCISES_DB.find(e => e.id === id))
+                .filter(Boolean);
+            const normalized = rawExs.map(ex => normalizeSavedProgramExerciseItem({
+                id: ex.id,
+                targetSets: scheme.sets || 4,
+                targetReps: scheme.reps || '8-10'
+            }, scheme)).filter(Boolean);
+            return {
+                ownerUid: uid,
+                sourceType: 'official',
+                id: tpl.id,
+                baseTitle: tpl.title,
+                exercises: normalized,
+                originalSignature: computeLibraryProgramSignature(normalized),
+                originalOrderIds: computeLibraryProgramOrderIds(normalized),
+                style: tpl.style || 'superset',
+                scheme: scheme,
+                split: tpl.split || 'full_body',
+                splitName: 'Çelik Kodu Klasik',
+                goal: 'hypertrophy',
+                warmups: [
+                    { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ve geniş dairelerle ısıt." },
+                    { name: "World's Greatest Stretch", dur: "60 sn", cue: "Derin lunge ile omurga rotasyonu." }
+                ],
+                finisher: null,
+                saveAsOpen: false,
+                saveAsTitle: ''
+            };
+        }
+
+        function getOrEnsureLibraryProgramDraft(progKey, sourceType = 'saved') {
+            const uid = syncLibraryProgramDraftsForActiveUser();
+            const existing = libraryProgramDrafts.get(progKey);
+            if (existing && existing.ownerUid === uid) return existing;
+
+            if (sourceType === 'official') {
+                const tpl = getOfficialLibraryRoutineById(progKey);
+                if (!tpl) return null;
+                const d = createDraftFromOfficialRoutine(tpl, uid);
+                libraryProgramDrafts.set(progKey, d);
+                return d;
+            }
+            const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+            const prog = saved.find(p => p && p.id === progKey);
+            if (!prog) return null;
+            const d = createDraftFromSavedProgram(prog, uid);
+            libraryProgramDrafts.set(progKey, d);
+            return d;
+        }
+
+        function suggestUniqueProgramTitle(baseTitle) {
+            const cleanBase = String(baseTitle || 'Yeni Program').trim().replace(/\s*\(\d+\)\s*$/, '').trim() || 'Yeni Program';
+            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
+            const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+            const existingSet = new Set(saved.map(p => String((p && p.title) || '').trim().toLowerCase()));
+            for (let n = 2; n <= 99; n++) {
+                const candidate = `${cleanBase} (${n})`.slice(0, 160);
+                if (!existingSet.has(candidate.toLowerCase())) return candidate;
+            }
+            return `${cleanBase} Yeni`.slice(0, 160);
+        }
+
+        function buildPersistedProgramFromDraft(baseProg, draft, newId, newTitle) {
+            const orderChanged = computeLibraryProgramOrderIds(draft.exercises) !== draft.originalOrderIds;
+            const finalExercises = draft.exercises
+                .map(item => normalizeSavedProgramExerciseItem(item, draft.scheme))
+                .filter(Boolean)
+                .map(ex => {
+                    if (orderChanged) {
+                        const copy = Object.assign({}, ex);
+                        delete copy.blockType;
+                        delete copy.blockLabel;
+                        delete copy.blockHeader;
+                        return copy;
+                    }
+                    return ex;
+                });
+            const stats = estimateSavedProgramDurationStats(finalExercises, draft.style, draft.scheme);
+            let safeFinisher = draft.finisher ? JSON.parse(JSON.stringify(draft.finisher)) : null;
+            if (!safeFinisher) {
+                const usedIds = finalExercises.map(e => e.id);
+                const usedFamilies = new Set(finalExercises.map(e => (typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(e) : '')).filter(Boolean));
+                safeFinisher = (typeof resolveSafeWorkoutFinisher === 'function')
+                    ? resolveSafeWorkoutFinisher(usedIds, usedFamilies)
+                    : { name: "Balistik Bitiş", desc: "Maksimum tempolu bitiş seansı." };
+            }
+            const cleanBase = (baseProg && typeof baseProg === 'object') ? JSON.parse(JSON.stringify(baseProg)) : {};
+            return Object.assign({}, cleanBase, {
+                id: String(newId),
+                title: String(newTitle || 'Kayıtlı Program').trim().slice(0, 160),
+                split: draft.split || cleanBase.split || 'custom',
+                splitName: cleanBase.splitName || draft.splitName || newTitle,
+                style: draft.style || cleanBase.style || 'classic',
+                goal: draft.goal || cleanBase.goal || 'hypertrophy',
+                scheme: draft.scheme ? JSON.parse(JSON.stringify(draft.scheme)) : (cleanBase.scheme || { sets: 3, reps: '8-12', rest: 60 }),
+                warmups: draft.warmups ? JSON.parse(JSON.stringify(draft.warmups)) : (cleanBase.warmups || [
+                    { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ısıt." }
+                ]),
+                exercises: finalExercises,
+                finisher: safeFinisher,
+                duration: stats.totalMinutes,
+                estimatedDurationMin: stats.totalMinutes,
+                estimatedDurationSec: stats.totalSec,
+                estimatedTotalSets: stats.totalSets,
+                updatedAt: Date.now(),
+                isCustom: true
+            });
+        }
+
+        function syncScheduleEntriesForUpdatedProgram(updatedProg, uid) {
+            if (!updatedProg || !updatedProg.id) return;
+            const desc = `${updatedProg.exercises.length} Hareket • ${updatedProg.duration} Dk`;
+            const applyToSchedule = (getFn, saveFn) => {
+                if (typeof getFn !== 'function' || typeof saveFn !== 'function') return;
+                const sched = getFn(uid);
+                if (!sched || typeof sched !== 'object') return;
+                let changed = false;
+                for (let d = 0; d < 7; d++) {
+                    const day = sched[d];
+                    if (day && (day.id === updatedProg.id || (day.customWorkout && day.customWorkout.id === updatedProg.id))) {
+                        sched[d] = Object.assign({}, day, {
+                            title: updatedProg.title,
+                            desc: desc,
+                            customWorkout: JSON.parse(JSON.stringify(updatedProg)),
+                            updatedAt: updatedProg.updatedAt
+                        });
+                        changed = true;
+                    }
+                }
+                if (changed) saveFn(sched, uid);
+            };
+            try { applyToSchedule(typeof getWeeklySchedule === 'function' ? getWeeklySchedule : null, typeof saveWeeklySchedule === 'function' ? saveWeeklySchedule : null); } catch (e) {}
+            try { applyToSchedule(typeof getNextWeeklySchedule === 'function' ? getNextWeeklySchedule : null, typeof saveNextWeeklySchedule === 'function' ? saveNextWeeklySchedule : null); } catch (e) {}
+            try {
+                if (typeof getDateScheduleOverrides === 'function' && typeof saveDateScheduleOverride === 'function') {
+                    const overrides = getDateScheduleOverrides(uid) || {};
+                    for (const [dateStr, day] of Object.entries(overrides)) {
+                        if (day && !day.rest && (day.id === updatedProg.id || (day.customWorkout && day.customWorkout.id === updatedProg.id))) {
+                            saveDateScheduleOverride(dateStr, Object.assign({}, day, {
+                                title: updatedProg.title,
+                                desc: desc,
+                                customWorkout: JSON.parse(JSON.stringify(updatedProg)),
+                                updatedAt: updatedProg.updatedAt
+                            }), uid);
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function findLibProgramCardElement(progKey) {
+            const cards = document.querySelectorAll ? document.querySelectorAll('#libPanePrograms .lib-prog-card') : [];
+            for (let i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute && cards[i].getAttribute('data-lib-prog-card') === String(progKey)) {
+                    return cards[i];
+                }
+            }
+            return null;
+        }
+
+        function buildLibraryProgramDrawerHTML(progKey, draft, esc) {
+            const encodedKey = encodeURIComponent(String(progKey));
+            const exercises = Array.isArray(draft.exercises) ? draft.exercises : [];
+            const isDirty = isLibraryProgramDraftDirty(draft);
+            const upSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>`;
+            const downSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>`;
+
+            let rowsHtml = '';
+            if (exercises.length === 0) {
+                rowsHtml = `<div class="lib-prog-empty-note">Programda hareket kalmadı. En az 1 hareket ekleyin.</div>`;
+            } else {
+                rowsHtml = exercises.map((item, idx) => {
+                    const exId = String(item.id || item.exId || '');
+                    const encodedExId = encodeURIComponent(exId);
+                    const media = (typeof getExerciseVisualMedia === 'function')
+                        ? getExerciseVisualMedia(exId, item.category)
+                        : { still: '' };
+                    const thumb = (media && media.still) || '';
+                    const mode = item.metricMode || (typeof getExerciseMetricMode === 'function' ? getExerciseMetricMode(item) : 'reps');
+                    const curSets = Math.max(1, Number(item.targetSets || item.sets || 3));
+                    const curRepsRaw = String(item.targetReps || item.reps || (mode === 'cardio_min' ? '20 dk' : (mode === 'time_sec' ? '30 sn' : '8-12'))).trim();
+
+                    let setsHtml = '';
+                    let repsOpts = [];
+                    if (mode === 'cardio_min') {
+                        setsHtml = `<span class="lib-prog-fixed-set">1 Set</span>`;
+                        const baseCardio = ['10 dk', '15 dk', '20 dk', '30 dk', '45 dk', '60 dk'];
+                        repsOpts = baseCardio.includes(curRepsRaw) ? baseCardio : [curRepsRaw, ...baseCardio];
+                    } else {
+                        const setChoices = [1, 2, 3, 4, 5, 6];
+                        if (!setChoices.includes(curSets)) setChoices.push(curSets);
+                        setChoices.sort((a, b) => a - b);
+                        setsHtml = `<select class="lib-prog-select lib-prog-select-sets" aria-label="Set sayısı" onchange="updateLibraryProgramExerciseSets(decodeURIComponent('${encodedKey}'), ${idx}, this.value)">${setChoices.map(n => `<option value="${n}" ${curSets === n ? 'selected' : ''}>${n} Set</option>`).join('')}</select>`;
+                        if (mode === 'time_sec') {
+                            const baseSec = ['20 sn', '30 sn', '45 sn', '60 sn', '90 sn'];
+                            repsOpts = baseSec.includes(curRepsRaw) ? baseSec : [curRepsRaw, ...baseSec];
+                        } else {
+                            const compactVal = curRepsRaw.replace(/\s+/g, '');
+                            const baseReps = ['5-6', '6-8', '8-10', '8-12', '10-12', '12-15', '15-20', 'Maks'];
+                            repsOpts = baseReps.includes(compactVal) ? baseReps : [compactVal, ...baseReps];
+                        }
+                    }
+
+                    const selectedVal = mode === 'reps' ? curRepsRaw.replace(/\s+/g, '') : curRepsRaw;
+                    const repsHtml = `<select class="lib-prog-select lib-prog-select-reps" aria-label="Tekrar veya süre" onchange="updateLibraryProgramExerciseReps(decodeURIComponent('${encodedKey}'), ${idx}, this.value)">${repsOpts.map(opt => {
+                        const lbl = (mode === 'reps' && opt !== 'Maks') ? `${opt} T.` : opt;
+                        return `<option value="${esc(opt)}" ${selectedVal === opt ? 'selected' : ''}>${esc(lbl)}</option>`;
+                    }).join('')}</select>`;
+
+                    return `
+                        <div class="lib-prog-ex-row">
+                            <div class="lib-prog-ex-top">
+                                ${thumb ? `<button type="button" class="lib-prog-ex-thumb" aria-label="${esc(item.name || 'Hareket')}" onclick="event.stopPropagation(); openExerciseDetailModal(decodeURIComponent('${encodedExId}'))">
+                                    <img src="${esc(thumb)}" alt="${esc(item.name || 'Hareket')}" onerror="this.style.display='none';">
+                                </button>` : ''}
+                                <button type="button" class="lib-prog-ex-name" onclick="event.stopPropagation(); openExerciseDetailModal(decodeURIComponent('${encodedExId}'))">${esc(item.name || 'Hareket')}</button>
+                                <div class="lib-prog-ex-btns">
+                                    <button type="button" class="lib-prog-ex-icon-btn" aria-label="Yukarı taşı" ${idx === 0 ? 'disabled' : ''} onclick="event.stopPropagation(); moveLibraryProgramExercise(decodeURIComponent('${encodedKey}'), ${idx}, -1)">${upSvg}</button>
+                                    <button type="button" class="lib-prog-ex-icon-btn" aria-label="Aşağı taşı" ${idx === exercises.length - 1 ? 'disabled' : ''} onclick="event.stopPropagation(); moveLibraryProgramExercise(decodeURIComponent('${encodedKey}'), ${idx}, 1)">${downSvg}</button>
+                                    <button type="button" class="lib-prog-ex-icon-btn lib-prog-ex-remove-btn" aria-label="Çıkar" onclick="event.stopPropagation(); removeLibraryProgramExercise(decodeURIComponent('${encodedKey}'), ${idx})">✕</button>
+                                </div>
+                            </div>
+                            <div class="lib-prog-ex-controls" style="${thumb ? '' : 'padding-left:0;'}">
+                                ${setsHtml}
+                                ${repsHtml}
+                                <button type="button" class="lib-prog-swap-btn" onclick="event.stopPropagation(); openLibProgramPickerModal(decodeURIComponent('${encodedKey}'), 'replace', ${idx})">Değiştir</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const safeInputId = 'libProgSaveAsInput_' + String(progKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+            let saveBarHtml = '';
+            if (isDirty) {
+                const empty = exercises.length === 0;
+                const statusText = empty ? 'Kaydetmek için en az 1 hareket ekleyin' : 'Değişiklikler kaydedilmedi';
+                const statusCls = empty ? 'lib-prog-save-status is-error' : 'lib-prog-save-status';
+                const actionBtns = draft.saveAsOpen
+                    ? `
+                        <div class="lib-prog-saveas-box">
+                            <label class="lib-prog-saveas-label" for="${esc(safeInputId)}">Yeni program adı</label>
+                            <input type="text" id="${esc(safeInputId)}" class="lib-prog-saveas-input" autocomplete="off" maxlength="160" placeholder="Yeni program adı" value="${esc(draft.saveAsTitle || '')}" oninput="updateSavedProgramSaveAsTitle(decodeURIComponent('${encodedKey}'), this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'));}">
+                            <div class="lib-prog-save-actions">
+                                <button type="button" class="lib-prog-btn-primary" ${empty ? 'disabled' : ''} onclick="confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'))">Yeni Kayıt Oluştur</button>
+                                <button type="button" class="lib-prog-btn-ghost" onclick="closeSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">İptal</button>
+                            </div>
+                        </div>
+                    `
+                    : `
+                        <div class="lib-prog-save-actions">
+                            ${draft.sourceType === 'saved' ? `<button type="button" class="lib-prog-btn-primary" ${empty ? 'disabled' : ''} onclick="overwriteSavedProgramDraft(decodeURIComponent('${encodedKey}'))">Üstüne Yaz</button>` : ''}
+                            <button type="button" class="${draft.sourceType === 'saved' ? 'lib-prog-btn-secondary' : 'lib-prog-btn-primary'}" ${empty ? 'disabled' : ''} onclick="openSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">Farklı Kaydet</button>
+                            <button type="button" class="lib-prog-btn-ghost" onclick="discardLibraryProgramDraft(decodeURIComponent('${encodedKey}'))">Vazgeç</button>
+                        </div>
+                    `;
+                saveBarHtml = `
+                    <div class="lib-prog-save-bar">
+                        <div class="${statusCls}">${esc(statusText)}</div>
+                        ${actionBtns}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="lib-prog-drawer">
+                    ${rowsHtml}
+                    <button type="button" class="lib-prog-add-btn" onclick="openLibProgramPickerModal(decodeURIComponent('${encodedKey}'), 'add', null)">+ Hareket Ekle</button>
+                    ${saveBarHtml}
+                </div>
+            `;
+        }
+
+        function renderSavedProgramsPane(options = {}) {
             if (typeof updateLibrarySubTabButtons === 'function') updateLibrarySubTabButtons();
+            const uid = syncLibraryProgramDraftsForActiveUser();
             const savedListEl = document.getElementById('savedProgramsList');
             const officialListEl = document.getElementById('officialProgramsList');
             const esc = typeof escapeHTML === 'function' ? escapeHTML : (s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+            const chevronSvg = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>`;
+
+            const savedScrollY = (typeof window !== 'undefined' && Number.isFinite(window.scrollY)) ? window.scrollY : 0;
+            const anchorKey = options && options.anchorProgKey ? String(options.anchorProgKey) : null;
+            let prevAnchorTop = null;
+            if (anchorKey) {
+                const prevEl = findLibProgramCardElement(anchorKey);
+                if (prevEl && typeof prevEl.getBoundingClientRect === 'function') {
+                    prevAnchorTop = prevEl.getBoundingClientRect().top;
+                }
+            }
 
             if (savedListEl) {
-                const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms() : [];
+                const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
                 if (!saved.length) {
                     savedListEl.innerHTML = `<div style="background:#121024; border:1px dashed rgba(167, 139, 250, 0.25); border-radius:10px; padding:14px; text-align:center; color:#CBD5E1; font-size:13px; font-weight:600;">Henüz kayıtlı program yok.</div>`;
                 } else {
                     savedListEl.innerHTML = saved.map(prog => {
+                        const progId = String(prog.id || '');
                         const titleText = esc(prog.title || 'Kayıtlı Program');
-                        const exCount = Array.isArray(prog.exercises) ? prog.exercises.length : 0;
-                        const dur = Number(prog.duration) > 0 ? Math.round(Number(prog.duration)) : 0;
+                        const encodedId = encodeURIComponent(progId);
+                        const isOpen = expandedLibraryProgramIds.has(progId);
+                        let draft = libraryProgramDrafts.get(progId);
+                        if (draft && draft.ownerUid === uid && !isLibraryProgramDraftDirty(draft)) {
+                            draft = createDraftFromSavedProgram(prog, uid);
+                            libraryProgramDrafts.set(progId, draft);
+                        } else if (isOpen && !draft) {
+                            draft = createDraftFromSavedProgram(prog, uid);
+                            libraryProgramDrafts.set(progId, draft);
+                        }
+                        const isDirty = Boolean(draft && isLibraryProgramDraftDirty(draft));
+                        const exCount = draft ? draft.exercises.length : (Array.isArray(prog.exercises) ? prog.exercises.length : 0);
+                        const dur = draft
+                            ? estimateSavedProgramDurationStats(draft.exercises, draft.style, draft.scheme).totalMinutes
+                            : (Number(prog.duration) > 0 ? Math.round(Number(prog.duration)) : 0);
                         const metaText = dur > 0 ? `${exCount} Hareket • ${dur} Dk` : `${exCount} Hareket`;
-                        const encodedId = encodeURIComponent(String(prog.id || ''));
+                        const drawerHtml = (isOpen && draft) ? buildLibraryProgramDrawerHTML(progId, draft, esc) : '';
+
                         return `
-                            <div style="background:#121024; border:1px solid rgba(167, 139, 250, 0.25); border-radius:12px; padding:12px 14px; margin-bottom:8px; box-shadow:0 4px 12px rgba(0,0,0,0.25);">
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                                    <div style="min-width:0;">
-                                        <div style="font-size:14px; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${titleText}</div>
-                                        <div style="font-size:12px; font-weight:600; color:#CBD5E1; margin-top:2px;">${esc(metaText)}</div>
+                            <div class="lib-prog-card" data-lib-prog-card="${esc(progId)}">
+                                <div class="lib-prog-head" onclick="toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'saved')">
+                                    <div class="lib-prog-head-main">
+                                        <div class="lib-prog-title">${titleText}</div>
+                                        <div class="lib-prog-meta">${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}</div>
                                     </div>
+                                    <button type="button" class="lib-prog-toggle-btn${isOpen ? ' is-open' : ''}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="event.stopPropagation(); toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'saved')">
+                                        <span>${isOpen ? 'Gizle' : 'İçerik'}</span>${chevronSvg}
+                                    </button>
                                 </div>
-                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <div class="lib-prog-actions">
                                     <button type="button" onclick="loadSavedProgram(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap;">Başlat</button>
                                     <button type="button" onclick="assignSavedProgramToCalendar(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:#2C2550; color:#F8FAFC; cursor:pointer; white-space:nowrap;">Planla</button>
                                     <button type="button" onclick="deleteSavedProgram(decodeURIComponent('${encodedId}'))" style="padding:8px 12px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(248, 113, 113, 0.4); background:#3B1219; color:#FCA5A5; cursor:pointer; white-space:nowrap;">Sil</button>
                                 </div>
+                                ${drawerHtml}
                             </div>
                         `;
                     }).join('');
@@ -2051,27 +2564,563 @@
             }
 
             if (officialListEl) {
-                const templates = [
-                    { id: 'celik_kodu_day1', title: 'Çelik Kodu Gün 1', meta: '45 Dk • 6 Hareket • Omuz & Bacak Ön' },
-                    { id: 'celik_kodu_day2', title: 'Çelik Kodu Gün 2', meta: '45 Dk • 6 Hareket • Sırt & Balistik Güç' },
-                    { id: 'celik_kodu_day3', title: 'Çelik Kodu Gün 3', meta: '50 Dk • 5 Hareket • Kompleks & Merdiven' }
-                ];
-                officialListEl.innerHTML = templates.map(tpl => {
+                officialListEl.innerHTML = OFFICIAL_LIBRARY_ROUTINES.map(tpl => {
                     const encodedId = encodeURIComponent(tpl.id);
+                    const isOpen = expandedLibraryProgramIds.has(tpl.id);
+                    let draft = libraryProgramDrafts.get(tpl.id);
+                    if (isOpen && (!draft || draft.ownerUid !== uid)) {
+                        draft = createDraftFromOfficialRoutine(tpl, uid);
+                        libraryProgramDrafts.set(tpl.id, draft);
+                    }
+                    const isDirty = Boolean(draft && isLibraryProgramDraftDirty(draft));
+                    const metaText = draft
+                        ? `${draft.exercises.length} Hareket • ${estimateSavedProgramDurationStats(draft.exercises, draft.style, draft.scheme).totalMinutes} Dk`
+                        : tpl.meta;
+                    const drawerHtml = (isOpen && draft) ? buildLibraryProgramDrawerHTML(tpl.id, draft, esc) : '';
+
                     return `
-                        <div style="background:#121024; border:1px solid rgba(167, 139, 250, 0.25); border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                            <div style="min-width:0;">
-                                <div style="font-size:14px; font-weight:800; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(tpl.title)}</div>
-                                <div style="font-size:12px; font-weight:600; color:#CBD5E1; margin-top:2px;">${esc(tpl.meta)}</div>
+                        <div class="lib-prog-card" data-lib-prog-card="${esc(tpl.id)}">
+                            <div class="lib-prog-official-top">
+                                <div class="lib-prog-head is-official" onclick="toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
+                                    <div class="lib-prog-head-main">
+                                        <div class="lib-prog-title">${esc(tpl.cardTitle)}</div>
+                                        <div class="lib-prog-meta">${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}</div>
+                                    </div>
+                                    <button type="button" class="lib-prog-toggle-btn${isOpen ? ' is-open' : ''}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="event.stopPropagation(); toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
+                                        <span>${isOpen ? 'Gizle' : 'İçerik'}</span>${chevronSvg}
+                                    </button>
+                                </div>
+                                <button type="button" onclick="loadOfficialRoutine(decodeURIComponent('${encodedId}'))" style="padding:8px 14px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap; flex-shrink:0;">Aç</button>
                             </div>
-                            <button type="button" onclick="loadOfficialRoutine(decodeURIComponent('${encodedId}'))" style="padding:8px 14px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap; flex-shrink:0;">Aç</button>
+                            ${drawerHtml}
                         </div>
                     `;
                 }).join('');
             }
+
+            if (anchorKey && prevAnchorTop !== null && typeof window !== 'undefined') {
+                const newEl = findLibProgramCardElement(anchorKey);
+                if (newEl && typeof newEl.getBoundingClientRect === 'function' && typeof window.scrollBy === 'function') {
+                    const diff = newEl.getBoundingClientRect().top - prevAnchorTop;
+                    if (Math.abs(diff) > 1) {
+                        window.scrollBy({ top: diff, left: 0, behavior: 'instant' });
+                    }
+                }
+            } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && Number.isFinite(window.scrollY) && Math.abs(window.scrollY - savedScrollY) > 1) {
+                window.scrollTo({ top: savedScrollY, left: 0, behavior: 'instant' });
+            }
         }
         const renderLibraryPrograms = renderSavedProgramsPane;
         window.renderLibraryPrograms = renderSavedProgramsPane;
+
+        function toggleLibraryProgramDrawer(progKey, sourceType = 'saved') {
+            syncLibraryProgramDraftsForActiveUser();
+            const key = String(progKey || '');
+            if (!key) return;
+            if (expandedLibraryProgramIds.has(key)) {
+                expandedLibraryProgramIds.delete(key);
+            } else {
+                const draft = getOrEnsureLibraryProgramDraft(key, sourceType);
+                if (!draft) return;
+                expandedLibraryProgramIds.add(key);
+            }
+            renderSavedProgramsPane({ anchorProgKey: key });
+        }
+
+        function updateLibraryProgramExerciseSets(progKey, idx, val) {
+            const draft = getOrEnsureLibraryProgramDraft(progKey);
+            if (!draft || !draft.exercises[idx]) return;
+            const item = draft.exercises[idx];
+            const mode = item.metricMode || (typeof getExerciseMetricMode === 'function' ? getExerciseMetricMode(item) : 'reps');
+            if (mode === 'cardio_min') {
+                item.targetSets = 1;
+                item.sets = 1;
+            } else {
+                const num = Math.max(1, Math.min(12, parseInt(val, 10) || 3));
+                item.targetSets = num;
+                item.sets = num;
+            }
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+        }
+
+        function updateLibraryProgramExerciseReps(progKey, idx, val) {
+            const draft = getOrEnsureLibraryProgramDraft(progKey);
+            if (!draft || !draft.exercises[idx]) return;
+            const item = draft.exercises[idx];
+            const cleaned = String(val || '').trim();
+            if (!cleaned) return;
+            const temp = Object.assign({}, item, { targetReps: cleaned });
+            const norm = typeof normalizeExerciseTargetSpec === 'function'
+                ? normalizeExerciseTargetSpec(temp, item.targetSets || 3, cleaned)
+                : { sets: item.targetSets || 3, reps: cleaned, metricMode: item.metricMode || 'reps', isCardioMinutes: Boolean(item.isCardioMinutes), isTimeBased: Boolean(item.isTimeBased) };
+            item.targetReps = norm.reps;
+            item.targetSets = norm.sets;
+            item.sets = norm.metricMode === 'cardio_min' ? 1 : norm.sets;
+            item.metricMode = norm.metricMode;
+            item.isCardioMinutes = Boolean(norm.isCardioMinutes);
+            item.isTimeBased = Boolean(norm.isTimeBased);
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+        }
+
+        function moveLibraryProgramExercise(progKey, idx, dir) {
+            const draft = getOrEnsureLibraryProgramDraft(progKey);
+            if (!draft || !Array.isArray(draft.exercises)) return;
+            const targetIdx = idx + (dir < 0 ? -1 : 1);
+            if (idx < 0 || idx >= draft.exercises.length || targetIdx < 0 || targetIdx >= draft.exercises.length) return;
+            const tmp = draft.exercises[idx];
+            draft.exercises[idx] = draft.exercises[targetIdx];
+            draft.exercises[targetIdx] = tmp;
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+        }
+
+        function removeLibraryProgramExercise(progKey, idx) {
+            const draft = getOrEnsureLibraryProgramDraft(progKey);
+            if (!draft || !Array.isArray(draft.exercises) || idx < 0 || idx >= draft.exercises.length) return;
+            draft.exercises.splice(idx, 1);
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+        }
+
+        function openSavedProgramSaveAsInline(progKey) {
+            const draft = getOrEnsureLibraryProgramDraft(progKey);
+            if (!draft) return;
+            if (!Array.isArray(draft.exercises) || draft.exercises.length === 0) {
+                if (typeof showToast === 'function') showToast('Kaydetmek için en az 1 hareket ekleyin.');
+                return;
+            }
+            draft.saveAsOpen = true;
+            if (!draft.saveAsTitle) {
+                draft.saveAsTitle = suggestUniqueProgramTitle(draft.baseTitle);
+            }
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+            const safeInputId = 'libProgSaveAsInput_' + String(progKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const inp = document.getElementById(safeInputId);
+            if (inp && typeof inp.focus === 'function') {
+                inp.focus();
+                if (typeof inp.select === 'function') inp.select();
+            }
+        }
+
+        function closeSavedProgramSaveAsInline(progKey) {
+            const draft = libraryProgramDrafts.get(String(progKey || ''));
+            if (!draft) return;
+            draft.saveAsOpen = false;
+            renderSavedProgramsPane({ anchorProgKey: progKey });
+        }
+
+        function updateSavedProgramSaveAsTitle(progKey, val) {
+            const draft = libraryProgramDrafts.get(String(progKey || ''));
+            if (!draft) return;
+            draft.saveAsTitle = String(val || '');
+        }
+
+        function discardLibraryProgramDraft(progKey) {
+            const key = String(progKey || '');
+            libraryProgramDrafts.delete(key);
+            renderSavedProgramsPane({ anchorProgKey: key });
+        }
+
+        function overwriteSavedProgramDraft(progKey) {
+            const uid = syncLibraryProgramDraftsForActiveUser();
+            const key = String(progKey || '');
+            const draft = libraryProgramDrafts.get(key);
+            if (!draft || draft.sourceType !== 'saved') return false;
+            if (!Array.isArray(draft.exercises) || draft.exercises.length === 0) {
+                if (typeof showToast === 'function') showToast('Kaydetmek için en az 1 hareket ekleyin.');
+                return false;
+            }
+            const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+            const baseProg = saved.find(p => p && p.id === key);
+            if (!baseProg) {
+                if (typeof showToast === 'function') showToast('Program bulunamadı.');
+                return false;
+            }
+            const updatedProg = buildPersistedProgramFromDraft(baseProg, draft, baseProg.id, baseProg.title);
+            if (typeof upsertUserCustomProgram === 'function') {
+                upsertUserCustomProgram(updatedProg, uid);
+            }
+            syncScheduleEntriesForUpdatedProgram(updatedProg, uid);
+            libraryProgramDrafts.delete(key);
+            expandedLibraryProgramIds.add(key);
+            renderSavedProgramsPane({ anchorProgKey: key });
+            if (typeof showToast === 'function') showToast('Program güncellendi.');
+            return true;
+        }
+
+        function confirmSaveAsNewLibraryProgram(progKey) {
+            const uid = syncLibraryProgramDraftsForActiveUser();
+            const key = String(progKey || '');
+            const draft = libraryProgramDrafts.get(key);
+            if (!draft) return null;
+            if (!Array.isArray(draft.exercises) || draft.exercises.length === 0) {
+                if (typeof showToast === 'function') showToast('Kaydetmek için en az 1 hareket ekleyin.');
+                return null;
+            }
+            const safeInputId = 'libProgSaveAsInput_' + key.replace(/[^a-zA-Z0-9_-]/g, '_');
+            const inp = document.getElementById(safeInputId);
+            const rawTitle = (inp && String(inp.value || '').trim()) ? inp.value : draft.saveAsTitle;
+            const cleanTitle = String(rawTitle || '').trim().slice(0, 160);
+            if (!cleanTitle) {
+                if (typeof showToast === 'function') showToast('Program adı girin.');
+                if (inp && typeof inp.focus === 'function') inp.focus();
+                return null;
+            }
+            const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+            const baseProg = draft.sourceType === 'saved' ? saved.find(p => p && p.id === key) : null;
+            const newId = 'saved_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const newProg = buildPersistedProgramFromDraft(baseProg, draft, newId, cleanTitle);
+            if (typeof upsertUserCustomProgram === 'function') {
+                upsertUserCustomProgram(newProg, uid);
+            }
+            libraryProgramDrafts.delete(key);
+            expandedLibraryProgramIds.add(newId);
+            renderSavedProgramsPane();
+            if (typeof showToast === 'function') showToast('Yeni program kaydedildi.');
+            return newProg;
+        }
+
+        function resolveLibProgramPickerMuscleKey(ex) {
+            if (!ex) return 'chest';
+            if (ex.category === 'conditioning' || String(ex.id || '').startsWith('cond_')) return 'cardio';
+            const rawP = Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : [];
+            const first = String(rawP[0] || '').toLowerCase();
+            if (first === 'chest' || first === 'pecs') return 'chest';
+            if (first === 'back' || first === 'lats' || first === 'traps' || first === 'lower_back') return 'back';
+            if (first === 'shoulders' || first === 'delts') return 'shoulders';
+            if (first === 'quads' || first === 'hamstrings' || first === 'glutes' || first === 'calves' || first === 'legs' || first === 'adductors' || first === 'hips') return 'legs';
+            if (first === 'biceps' || first === 'triceps' || first === 'forearms' || first === 'arms') return 'arms';
+            if (first === 'core' || first === 'abs' || first === 'obliques') return 'core';
+            return 'chest';
+        }
+
+        function matchLibProgramPickerMuscle(ex, muscleKey) {
+            if (!muscleKey || muscleKey === 'all') return true;
+            if (muscleKey === 'cardio') {
+                return ex.category === 'conditioning' || String(ex.id || '').startsWith('cond_');
+            }
+            const groupMap = {
+                chest: ['chest', 'pecs', 'gogus', 'göğüs'],
+                back: ['back', 'lats', 'traps', 'lower_back', 'sirt', 'sırt'],
+                shoulders: ['shoulders', 'delts', 'omuz'],
+                legs: ['legs', 'quads', 'hamstrings', 'glutes', 'calves', 'adductors', 'hips', 'bacak', 'kalca', 'kalça'],
+                arms: ['arms', 'biceps', 'triceps', 'forearms', 'kol'],
+                core: ['core', 'abs', 'obliques', 'karin', 'karın']
+            };
+            const targetList = groupMap[muscleKey] || [muscleKey];
+            const rawP = Array.isArray(ex && ex.primaryMuscles) ? ex.primaryMuscles : [];
+            const normP = (typeof normalizeMainMuscleList === 'function')
+                ? normalizeMainMuscleList(rawP)
+                : rawP;
+            const norm = typeof normSearchText === 'function' ? normSearchText : (s => String(s || '').toLowerCase());
+            const combined = normP.concat(rawP).map(x => norm(String(x || '')));
+            if (combined.some(c => targetList.some(t => c === norm(t) || c.includes(norm(t))))) return true;
+            if (typeof getLibExercisePrimaryMuscleText === 'function') {
+                const label = norm(getLibExercisePrimaryMuscleText(ex));
+                if (targetList.some(t => label.includes(norm(t)))) return true;
+            }
+            return false;
+        }
+
+        function openLibProgramPickerModal(progKey, mode = 'add', replaceIdx = null) {
+            const key = String(progKey || '');
+            const draft = getOrEnsureLibraryProgramDraft(key);
+            if (!draft) return;
+            const isReplace = mode === 'replace';
+            const replacing = isReplace && Number.isInteger(replaceIdx) ? draft.exercises[replaceIdx] : null;
+            const targetMuscle = replacing ? resolveLibProgramPickerMuscleKey(replacing) : 'chest';
+            libProgramPickerState = {
+                progKey: key,
+                mode: isReplace ? 'replace' : 'add',
+                replaceIdx: (isReplace && Number.isInteger(replaceIdx)) ? replaceIdx : null,
+                tab: isReplace ? 'same_muscle' : 'catalog',
+                equip: 'all',
+                muscle: targetMuscle,
+                targetMuscle: targetMuscle,
+                search: '',
+                addedCount: 0
+            };
+            const modal = document.getElementById('libProgramPickerModal');
+            const titleEl = document.getElementById('libProgramPickerTitle');
+            const subEl = document.getElementById('libProgramPickerSubtitle');
+            if (titleEl) {
+                if (isReplace && replacing) {
+                    titleEl.textContent = (typeof formatCleanPickerExerciseName === 'function')
+                        ? formatCleanPickerExerciseName(replacing)
+                        : (replacing.name || 'Alternatif Seç');
+                } else {
+                    titleEl.textContent = 'Hareket Ekle';
+                }
+            }
+            if (subEl) {
+                subEl.textContent = '';
+                subEl.style.display = 'none';
+            }
+            renderLibProgramPickerControls();
+            renderLibProgramPickerList({ resetScroll: true });
+            renderLibProgramPickerFooter();
+            if (modal) modal.classList.add('active');
+        }
+
+        function closeLibProgramPickerModal() {
+            const modal = document.getElementById('libProgramPickerModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        function renderLibProgramPickerControls() {
+            const controlsEl = document.getElementById('libProgramPickerControls');
+            if (!controlsEl) return;
+            const esc = typeof escapeHTML === 'function' ? escapeHTML : (s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+            const tab = libProgramPickerState.tab || 'catalog';
+            const tabsHtml = `
+                <div class="lib-prog-picker-tabs">
+                    ${libProgramPickerState.mode === 'replace'
+                        ? `<button type="button" class="lib-prog-picker-tab${tab === 'same_muscle' ? ' is-active' : ''}" onclick="setLibProgramPickerTab('same_muscle')">Aynı Bölge</button>`
+                        : ''}
+                    <button type="button" class="lib-prog-picker-tab${tab === 'other_muscle' ? ' is-active' : ''}" onclick="setLibProgramPickerTab('other_muscle')">${libProgramPickerState.mode === 'replace' ? 'Başka Kas' : 'Kas Bölgesi'}</button>
+                    <button type="button" class="lib-prog-picker-tab${tab === 'catalog' ? ' is-active' : ''}" onclick="setLibProgramPickerTab('catalog')">Katalog</button>
+                </div>
+            `;
+            const equipChips = LIB_PROG_PICKER_EQUIPS.map(eq => {
+                const active = libProgramPickerState.equip === eq.key;
+                return `<button type="button" class="lib-prog-picker-chip${active ? ' is-active' : ''}" onclick="setLibProgramPickerEquip('${eq.key}')">${esc(eq.label)}</button>`;
+            }).join('');
+            const muscleChips = LIB_PROG_PICKER_MUSCLES.map(m => {
+                const active = libProgramPickerState.muscle === m.key;
+                return `<button type="button" class="lib-prog-picker-chip${active ? ' is-active' : ''}" onclick="setLibProgramPickerMuscle('${m.key}')">${esc(m.label)}</button>`;
+            }).join('');
+
+            let filterAreaHtml = '';
+            if (tab === 'same_muscle') {
+                filterAreaHtml = `<div class="lib-prog-picker-chips-scroll">${equipChips}</div>`;
+            } else if (tab === 'other_muscle') {
+                filterAreaHtml = `<div class="lib-prog-picker-chips-scroll">${muscleChips}</div>`;
+            } else {
+                filterAreaHtml = `
+                    <input type="search" id="libProgramPickerSearchInput" class="lib-prog-picker-search" autocomplete="off" placeholder="Hareket ara..." value="${esc(libProgramPickerState.search || '')}" oninput="setLibProgramPickerSearch(this.value)">
+                    <div class="lib-prog-picker-chips-scroll">${equipChips}</div>
+                `;
+            }
+            controlsEl.innerHTML = (libProgramPickerState.mode === 'add'
+                ? tabsHtml.replace('grid-template-columns: repeat(3, 1fr);', '')
+                : tabsHtml) + filterAreaHtml;
+            if (libProgramPickerState.mode === 'add') {
+                const tabBar = controlsEl.querySelector('.lib-prog-picker-tabs');
+                if (tabBar) tabBar.style.gridTemplateColumns = 'repeat(2, 1fr)';
+            }
+        }
+
+        function setLibProgramPickerTab(tab) {
+            libProgramPickerState.tab = tab || 'catalog';
+            renderLibProgramPickerControls();
+            renderLibProgramPickerList({ resetScroll: true });
+        }
+
+        function setLibProgramPickerSearch(val) {
+            libProgramPickerState.search = String(val || '');
+            renderLibProgramPickerList({ resetScroll: true });
+        }
+
+        function setLibProgramPickerEquip(equipKey) {
+            libProgramPickerState.equip = equipKey || 'all';
+            renderLibProgramPickerControls();
+            renderLibProgramPickerList({ resetScroll: true });
+        }
+
+        function setLibProgramPickerGroup(groupKey) {
+            libProgramPickerState.tab = 'catalog';
+            renderLibProgramPickerControls();
+            renderLibProgramPickerList({ resetScroll: true });
+        }
+
+        function setLibProgramPickerMuscle(muscleKey) {
+            libProgramPickerState.muscle = muscleKey || 'chest';
+            renderLibProgramPickerControls();
+            renderLibProgramPickerList({ resetScroll: true });
+        }
+
+        function toggleLibProgramPickerPreview(exId) {
+            const box = document.getElementById('lib_prog_picker_preview_' + exId);
+            if (!box) return;
+            const isHidden = box.style.display === 'none' || !box.style.display;
+            if (isHidden) {
+                const clipUrl = box.getAttribute('data-clip') || '';
+                const thumbImg = box.getAttribute('data-thumb') || '';
+                const exName = box.getAttribute('data-name') || '';
+                if (clipUrl) {
+                    box.innerHTML = `
+                        <div class="lib-prog-picker-preview-box">
+                            <video src="${escapeHTML(clipUrl)}" poster="${escapeHTML(thumbImg)}" autoplay loop muted playsinline onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';"></video>
+                            <img src="${escapeHTML(thumbImg)}" style="display:none;" alt="${escapeHTML(exName)}">
+                        </div>
+                    `;
+                } else if (thumbImg) {
+                    box.innerHTML = `<div class="lib-prog-picker-preview-box"><img src="${escapeHTML(thumbImg)}" alt="${escapeHTML(exName)}"></div>`;
+                } else {
+                    box.innerHTML = `<div style="font-size:11.5px; color:#94A3B8; padding:8px;">Görsel hazırlanıyor.</div>`;
+                }
+                box.style.display = 'block';
+                box.querySelectorAll('video').forEach(v => {
+                    v.muted = true;
+                    v.defaultMuted = true;
+                    v.playsInline = true;
+                    v.play().catch(() => {});
+                });
+            } else {
+                box.querySelectorAll('video').forEach(v => {
+                    try { v.pause(); v.removeAttribute('src'); v.load(); } catch {}
+                });
+                box.innerHTML = '';
+                box.style.display = 'none';
+            }
+        }
+
+        function renderLibProgramPickerFooter() {
+            const footerEl = document.getElementById('libProgramPickerFooter');
+            if (!footerEl) return;
+            if (libProgramPickerState.mode === 'add' && libProgramPickerState.addedCount > 0) {
+                footerEl.style.display = 'flex';
+                footerEl.innerHTML = `
+                    <span class="lib-prog-picker-count">+${libProgramPickerState.addedCount} hareket eklendi</span>
+                    <button type="button" class="lib-prog-picker-done" onclick="closeLibProgramPickerModal()">Tamam</button>
+                `;
+            } else {
+                footerEl.style.display = 'none';
+                footerEl.innerHTML = '';
+            }
+        }
+
+        function renderLibProgramPickerList(options = {}) {
+            const listEl = document.getElementById('libProgramPickerList');
+            if (!listEl) return;
+            const prevScroll = listEl.scrollTop || 0;
+            const draft = libProgramPickerState.progKey ? libraryProgramDrafts.get(libProgramPickerState.progKey) : null;
+            const existingIds = new Set(draft && Array.isArray(draft.exercises) ? draft.exercises.map(e => String(e.id || e.exId || '')) : []);
+            const currentReplacingId = (libProgramPickerState.mode === 'replace' && draft && draft.exercises[libProgramPickerState.replaceIdx])
+                ? String(draft.exercises[libProgramPickerState.replaceIdx].id || '')
+                : null;
+            const esc = typeof escapeHTML === 'function' ? escapeHTML : (s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+            const norm = typeof normSearchText === 'function' ? normSearchText : (s => String(s || '').toLowerCase());
+            const tab = libProgramPickerState.tab || 'catalog';
+            const q = tab === 'catalog' ? norm((libProgramPickerState.search || '').trim()) : '';
+
+            let filtered = EXERCISES_DB.filter(ex => {
+                if (!ex || !ex.id) return false;
+                if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(ex.id)) return false;
+                if (tab === 'same_muscle') {
+                    if (!matchLibProgramPickerMuscle(ex, libProgramPickerState.targetMuscle)) return false;
+                    if (libProgramPickerState.equip !== 'all' && ex.equipment !== libProgramPickerState.equip) return false;
+                } else if (tab === 'other_muscle') {
+                    if (!matchLibProgramPickerMuscle(ex, libProgramPickerState.muscle)) return false;
+                } else {
+                    if (libProgramPickerState.equip !== 'all' && ex.equipment !== libProgramPickerState.equip) return false;
+                    if (q) {
+                        const shortN = typeof formatCleanPickerExerciseName === 'function' ? formatCleanPickerExerciseName(ex) : ex.name;
+                        const hay = norm(`${shortN || ''} ${ex.name || ''} ${ex.searchAliases || ''} ${typeof getLibExercisePrimaryMuscleText === 'function' ? getLibExercisePrimaryMuscleText(ex) : ''}`);
+                        if (!hay.includes(q)) return false;
+                    }
+                }
+                return true;
+            });
+
+            if (tab === 'same_muscle') {
+                filtered.sort((a, b) => {
+                    const aPure = Array.isArray(a.primaryMuscles) && a.primaryMuscles.length === 1 && !a.isComplex ? 1 : 0;
+                    const bPure = Array.isArray(b.primaryMuscles) && b.primaryMuscles.length === 1 && !b.isComplex ? 1 : 0;
+                    if (aPure !== bPure) return bPure - aPure;
+                    return String(a.name || '').localeCompare(String(b.name || ''), 'tr');
+                });
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="lib-prog-picker-empty">Bu filtrede uygun hareket bulunamadı.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(ex => {
+                const exId = String(ex.id);
+                const encodedId = encodeURIComponent(exId);
+                const media = (typeof getExerciseVisualMedia === 'function') ? getExerciseVisualMedia(exId, ex.category) : { still: '', clip: '' };
+                const thumb = (media && media.still) || '';
+                const clip = (media && media.clip) || '';
+                const hasMedia = Boolean(thumb || clip);
+                const shortName = (typeof formatCleanPickerExerciseName === 'function')
+                    ? formatCleanPickerExerciseName(ex)
+                    : (ex.name || '');
+
+                let actionHtml = '';
+                if (libProgramPickerState.mode === 'replace') {
+                    if (currentReplacingId === exId) {
+                        actionHtml = `<span class="lib-prog-picker-badge">Mevcut</span>`;
+                    } else if (existingIds.has(exId)) {
+                        actionHtml = `<span class="lib-prog-picker-badge">Programda</span>`;
+                    } else {
+                        actionHtml = `<button type="button" class="lib-prog-picker-action" onclick="event.stopPropagation(); pickLibProgramExercise(decodeURIComponent('${encodedId}'))">Seç</button>`;
+                    }
+                } else {
+                    if (existingIds.has(exId)) {
+                        actionHtml = `<span class="lib-prog-picker-badge">Eklendi</span>`;
+                    } else {
+                        actionHtml = `<button type="button" class="lib-prog-picker-action" onclick="event.stopPropagation(); pickLibProgramExercise(decodeURIComponent('${encodedId}'))">Ekle</button>`;
+                    }
+                }
+
+                return `
+                    <div class="lib-prog-picker-row-wrap">
+                        <div class="lib-prog-picker-row-main">
+                            <div class="lib-prog-picker-row-trigger" ${hasMedia ? `onclick="toggleLibProgramPickerPreview(decodeURIComponent('${encodedId}'))"` : 'style="cursor:default;"'}>
+                                ${hasMedia ? `<div class="lib-prog-picker-thumb">
+                                    ${thumb ? `<img src="${esc(thumb)}" alt="${esc(shortName)}" onerror="this.style.display='none';">` : `<span class="lib-prog-ex-thumb-dot">•</span>`}
+                                </div>` : ''}
+                                <div class="lib-prog-picker-info">
+                                    <div class="lib-prog-picker-name">${esc(shortName)}</div>
+                                </div>
+                            </div>
+                            ${actionHtml}
+                        </div>
+                        ${hasMedia ? `<div id="lib_prog_picker_preview_${esc(exId)}" class="lib-prog-picker-preview" data-clip="${esc(clip)}" data-thumb="${esc(thumb)}" data-name="${esc(shortName)}" style="display:none;"></div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            listEl.scrollTop = options.resetScroll ? 0 : prevScroll;
+        }
+
+        function pickLibProgramExercise(exId) {
+            const key = libProgramPickerState.progKey;
+            const draft = key ? libraryProgramDrafts.get(key) : null;
+            if (!draft) return false;
+            const dbEx = EXERCISES_DB.find(e => e.id === exId);
+            if (!dbEx) return false;
+            if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(dbEx.id)) return false;
+
+            if (libProgramPickerState.mode === 'replace') {
+                const idx = libProgramPickerState.replaceIdx;
+                if (idx === null || idx < 0 || idx >= draft.exercises.length) return false;
+                if (draft.exercises.some((e, i) => i !== idx && String(e.id || e.exId || '') === dbEx.id)) return false;
+                const oldItem = draft.exercises[idx];
+                const newItem = normalizeSavedProgramExerciseItem({
+                    id: dbEx.id,
+                    targetSets: oldItem.targetSets || 3,
+                    targetReps: oldItem.targetReps || '8-12'
+                }, draft.scheme);
+                if (!newItem) return false;
+                draft.exercises[idx] = newItem;
+                closeLibProgramPickerModal();
+                renderSavedProgramsPane({ anchorProgKey: key });
+                return true;
+            }
+
+            if (draft.exercises.some(e => String(e.id || e.exId || '') === dbEx.id)) return false;
+            const addedItem = normalizeSavedProgramExerciseItem({
+                id: dbEx.id
+            }, { sets: (draft.scheme && draft.scheme.sets) || 3, reps: (draft.scheme && draft.scheme.reps) || '8-12' });
+            if (!addedItem) return false;
+            draft.exercises.push(addedItem);
+            libProgramPickerState.addedCount += 1;
+            renderLibProgramPickerList({ resetScroll: false });
+            renderLibProgramPickerFooter();
+            renderSavedProgramsPane({ anchorProgKey: key });
+            return true;
+        }
 
         function renderLibrary(options = {}) {
             if (options && (options.subTab === 'programs' || options.subTab === 'exercises')) {
@@ -2092,6 +3141,14 @@
 
         function loadSavedProgram(progId) {
             try {
+                const key = String(progId || '');
+                const pendingDraft = libraryProgramDrafts.get(key);
+                if (pendingDraft && isLibraryProgramDraftDirty(pendingDraft)) {
+                    expandedLibraryProgramIds.add(key);
+                    renderSavedProgramsPane({ anchorProgKey: key });
+                    if (typeof showToast === 'function') showToast('Önce Üstüne Yaz, Farklı Kaydet veya Vazgeç seçin.');
+                    return;
+                }
                 const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
                 const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
                 const found = saved.find(p => p && p.id === progId);
@@ -2101,6 +3158,14 @@
                     if (Array.isArray(cloned.exercises) && typeof normalizeExerciseTargetSpec === 'function') {
                         cloned.exercises = cloned.exercises.map(ex => {
                             if (!ex || typeof ex !== 'object') return ex;
+                            const healed = normalizeSavedProgramExerciseItem(ex, cloned.scheme);
+                            if (healed) {
+                                const origId = String(ex.id || ex.exId || '');
+                                if ((origId && healed.id !== origId) || healed.targetSets !== Number(ex.targetSets || ex.sets) || healed.targetReps !== String(ex.targetReps || ex.reps || '')) {
+                                    programHealed = true;
+                                }
+                                return healed;
+                            }
                             const norm = normalizeExerciseTargetSpec(ex, ex.targetSets || ex.sets || 3, ex.targetReps || ex.reps || '8-12');
                             if (norm.repsCorrected || norm.setsCorrected) {
                                 programHealed = true;
@@ -2130,6 +3195,14 @@
 
         function assignSavedProgramToCalendar(progId) {
             try {
+                const key = String(progId || '');
+                const pendingDraft = libraryProgramDrafts.get(key);
+                if (pendingDraft && isLibraryProgramDraftDirty(pendingDraft)) {
+                    expandedLibraryProgramIds.add(key);
+                    renderSavedProgramsPane({ anchorProgKey: key });
+                    if (typeof showToast === 'function') showToast('Önce Üstüne Yaz, Farklı Kaydet veya Vazgeç seçin.');
+                    return;
+                }
                 const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
                 const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
                 const found = saved.find(p => p && p.id === progId);
@@ -2142,6 +3215,9 @@
         function deleteSavedProgram(progId) {
             if (confirm("Bu kayıtlı programı silmek istediğinize emin misiniz?")) {
                 try {
+                    const key = String(progId || '');
+                    expandedLibraryProgramIds.delete(key);
+                    libraryProgramDrafts.delete(key);
                     const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
                     if (typeof removeUserCustomProgram === 'function') {
                         removeUserCustomProgram(progId, uid);
@@ -2152,37 +3228,15 @@
         }
 
         function loadOfficialRoutine(routineId) {
-            const routines = {
-                celik_kodu_day1: {
-                    title: 'Çelik Kodu Gün 1: Omuz & Bacak Ön Zırhı',
-                    split: 'upper_push',
-                    style: 'superset',
-                    duration: 45,
-                    scheme: { sets: 4, reps: '8 - 10', rest: 45 },
-                    exerciseIds: ['db_overhead_press', 'db_goblet_squat', 'db_reverse_lunge', 'bw_pushup', 'kb_halo', 'bw_hollow_body']
-                },
-                celik_kodu_day2: {
-                    title: 'Çelik Kodu Gün 2: Sırt Çekiş & Balistik Güç',
-                    split: 'upper_pull',
-                    style: 'superset',
-                    duration: 45,
-                    scheme: { sets: 4, reps: '8 - 10', rest: 45 },
-                    exerciseIds: ['db_saw_row', 'db_rdl', 'db_swing', 'bw_pullup', 'db_farmers_walk', 'db_russian_twist']
-                },
-                celik_kodu_day3: {
-                    title: 'Çelik Kodu Gün 3: Kompleks & Merdiven',
-                    split: 'full_body',
-                    style: 'superset',
-                    duration: 50,
-                    scheme: { sets: 4, reps: '8 - 10', rest: 45 },
-                    exerciseIds: ['db_snatch', 'db_walking_lunge', 'db_saw_row', 'db_front_squat', 'bw_burpee']
-                }
-            };
-
-            const resolvedId = (typeof normalizeLegacyBuiltinProgramId === 'function' ? normalizeLegacyBuiltinProgramId(routineId) : null)
-                || (typeof routineId === 'string' ? routineId.trim().replace(/^(?!celik_kodu_day)[a-z]+_[a-z]+_day([123])$/, 'celik_kodu_day$1') : routineId);
-            const target = routines[resolvedId];
+            const target = getOfficialLibraryRoutineById(routineId);
             if (!target) return;
+            const pendingDraft = libraryProgramDrafts.get(target.id);
+            if (pendingDraft && isLibraryProgramDraftDirty(pendingDraft)) {
+                expandedLibraryProgramIds.add(target.id);
+                renderSavedProgramsPane({ anchorProgKey: target.id });
+                if (typeof showToast === 'function') showToast('Önce Farklı Kaydet veya Vazgeç seçin.');
+                return;
+            }
 
             const rawExercises = target.exerciseIds.map(id => EXERCISES_DB.find(e => e.id === id)).filter(Boolean);
             const exercises = (typeof sanitizeAndAdaptPresetWorkout === 'function')
@@ -2414,20 +3468,30 @@
                 `;
             } else {
                 formContainer.innerHTML = `
-                    <div style="padding:24px 16px; text-align:center; background:#F8FAFC; border-radius:8px; border:1px dashed var(--border);">
-                        <div style="font-weight:700; color:#0F172A; font-size:13.5px;">${escapeHTML(ex.name)}</div>
-                        <div style="color:var(--text-secondary); font-size:11.5px; margin-top:4px;">Görsel form rehberi optimize ediliyor.</div>
-                        <div style="margin-top:10px; display:flex; justify-content:center; gap:6px; flex-wrap:wrap;">
-                            ${pMuscleLabels}
-                            ${sMuscleLabels}
+                    <div style="background:#F8FAFC; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+                        <div style="font-size:11px; font-weight:800; color:var(--text-secondary); text-transform:uppercase; margin-bottom:6px;">Çalışan Alt Kas Grupları (Primer & Sekonder):</div>
+                        <div style="font-size:12px; line-height:1.5; margin-bottom:8px;">
+                            <div style="margin-bottom:4px;"><strong style="color:#15803D;">Primer (Ana) Kaslar:</strong> <span style="color:#0F172A; font-weight:700;">${escapeHTML(anatomy.primary || ex.muscle || '')}</span></div>
+                            ${anatomy.secondary ? `<div style="margin-bottom:4px;"><strong style="color:#0369A1;">Sekonder (Yardımcı) Kaslar:</strong> <span style="color:#334155; font-weight:600;">${escapeHTML(anatomy.secondary)}</span></div>` : ''}
+                            ${anatomy.proof ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:11.5px; color:#475569;"><strong>Neden Bu Kaslar?</strong> ${escapeHTML(anatomy.proof)}</div>` : ''}
                         </div>
-                        ${stepsHtml ? `
-                            <div style="margin-top:12px; text-align:left;">
-                                ${stepsHtml}
-                            </div>
-                        ` : ''}
-                        ${ex.cue ? `<div class="cue-box" style="margin-top:12px; text-align:left;"><span class="cue-icon">!</span><span><strong>Güvenlik Uyarısı:</strong> ${escapeHTML(ex.cue)}</span></div>` : ''}
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            ${pMuscleLabels}
+                            ${sMuscleLabels || '<span style="font-size:11px; color:var(--text-secondary);">İzole hareket (saf primer odak)</span>'}
+                        </div>
                     </div>
+                    ${stepsHtml ? `
+                        <div style="margin-bottom:10px;">
+                            <div style="font-size:11px; font-weight:800; color:var(--cyan); text-transform:uppercase; margin-bottom:6px;">Uygulama Aşamaları & Form Rehberi:</div>
+                            ${stepsHtml}
+                        </div>
+                    ` : ''}
+                    ${ex.cue ? `
+                        <div class="cue-box" style="margin-top:6px;">
+                            <span class="cue-icon">!</span>
+                            <span><strong>Kritik Form & Güvenlik Uyarısı:</strong> ${escapeHTML(ex.cue)}</span>
+                        </div>
+                    ` : ''}
                 `;
             }
 
@@ -2648,6 +3712,26 @@
         window.resetLibEditCard = resetLibEditCard;
         window.syncPendingLibraryEditsToCloud = syncPendingLibraryEditsToCloud;
         window.setLibraryPage = setLibraryPage;
+        window.toggleLibraryProgramDrawer = toggleLibraryProgramDrawer;
+        window.updateLibraryProgramExerciseSets = updateLibraryProgramExerciseSets;
+        window.updateLibraryProgramExerciseReps = updateLibraryProgramExerciseReps;
+        window.moveLibraryProgramExercise = moveLibraryProgramExercise;
+        window.removeLibraryProgramExercise = removeLibraryProgramExercise;
+        window.openLibProgramPickerModal = openLibProgramPickerModal;
+        window.closeLibProgramPickerModal = closeLibProgramPickerModal;
+        window.setLibProgramPickerSearch = setLibProgramPickerSearch;
+        window.setLibProgramPickerTab = setLibProgramPickerTab;
+        window.setLibProgramPickerEquip = setLibProgramPickerEquip;
+        window.setLibProgramPickerGroup = setLibProgramPickerGroup;
+        window.setLibProgramPickerMuscle = setLibProgramPickerMuscle;
+        window.toggleLibProgramPickerPreview = toggleLibProgramPickerPreview;
+        window.pickLibProgramExercise = pickLibProgramExercise;
+        window.overwriteSavedProgramDraft = overwriteSavedProgramDraft;
+        window.openSavedProgramSaveAsInline = openSavedProgramSaveAsInline;
+        window.closeSavedProgramSaveAsInline = closeSavedProgramSaveAsInline;
+        window.updateSavedProgramSaveAsTitle = updateSavedProgramSaveAsTitle;
+        window.confirmSaveAsNewLibraryProgram = confirmSaveAsNewLibraryProgram;
+        window.discardLibraryProgramDraft = discardLibraryProgramDraft;
 
         function switchExDetailTab(tab) {
             document.getElementById('btnExDetailTabForm').classList.toggle('active', tab === 'form');

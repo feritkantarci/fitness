@@ -875,11 +875,11 @@
         function loadCelikAkisiWorkout(autoStart = true) {
             const flowScheme = { sets: 4, reps: '6-8', rest: 90 };
             const rawFlowExercises = [
-                { id: 'db_swing_to_goblet_squat', name: 'Dambıl Swing to Goblet Squat (Hinge-Squat Akışı)', equipment: 'dumbbell', targetSets: 4, targetReps: '6 - 8', cue: 'Kalça itişiyle yükselen dambılı göğüste dikey yakalayıp derin çömelmeye bağlanın.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 1', blockHeader: 'ÇELİK AKIŞI • KESİNTİSİZ KOMPLEKS (4 Tur • Tur Sonu 90 sn Dinlenme)' },
-                { id: 'db_clean_squat_press', name: 'Dambıl Clean to Front Squat to Push Press', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Hang clean ile omuzlara al, derin ön squat yap ve baş üstüne kilitle.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 2' },
-                { id: 'db_seesaw_lunge', name: 'Dambıl Seesaw Lunge (Dinamik İleri-Geri Lunge)', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Öne lunge çöküşünden dönerken ayağı yere basmadan duraksız geriye lunge yapın.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 3' },
-                { id: 'db_rdl_to_high_pull', name: 'Dambıl RDL to High Pull (Arka Zincir & Üst Çekiş)', equipment: 'dumbbell', targetSets: 4, targetReps: '6 - 8', cue: 'RDL ile gerilen hamstringleri patlatırken dambılları göğse çekip dirsekleri yükseltin.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 4' },
-                { id: 'db_pullover_to_halo', name: 'Dambıl Pullover to Halo (Torasik & Omuz Akışı)', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Pullover esnemesinden doğrulurken baş çevresinde akıcı 360° halo çizin.', customRest: 90, blockType: 'complex', blockLabel: 'İstasyon 5' }
+                { id: 'db_swing', name: 'Dambıl Swing', equipment: 'dumbbell', targetSets: 4, targetReps: '6 - 8', cue: 'Kalça itişiyle yükselen dambılı göğüs hizasına patlayıcı şekilde savurun.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 1', blockHeader: 'ÇELİK AKIŞI • KESİNTİSİZ KOMPLEKS (4 Tur • Tur Sonu 90 sn Dinlenme)' },
+                { id: 'db_clean_and_press', name: 'Dambıl Clean & Press', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Hang clean ile omuzlara al ve baş üstüne kilitle.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 2' },
+                { id: 'db_walking_lunge', name: 'Yürüyerek Lunge', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Gövde dik şekilde kontrollü adımlarla ileri doğru lunge yapın.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 3' },
+                { id: 'db_rdl', name: 'Dambıl RDL', equipment: 'dumbbell', targetSets: 4, targetReps: '6 - 8', cue: 'Kalçayı geriye itip hamstringleri gerin ve güçlü doğrulun.', customRest: 0, blockType: 'complex', blockLabel: 'İstasyon 4' },
+                { id: 'db_pullover_to_halo', name: 'Dambıl Pullover & Halo', equipment: 'dumbbell', targetSets: 4, targetReps: '6', cue: 'Pullover esnemesinden doğrulurken baş çevresinde akıcı 360° halo çizin.', customRest: 90, blockType: 'complex', blockLabel: 'İstasyon 5' }
             ];
             const adaptedExercises = (typeof sanitizeAndAdaptPresetWorkout === 'function')
                 ? sanitizeAndAdaptPresetWorkout(rawFlowExercises, 'complex', flowScheme, true)
@@ -2751,17 +2751,17 @@
         };
 
         const INTER_SET_QUICK_PRESETS = [
-            { id: 'bw_jumping_jack', name: 'Jumping Jack', icon: '', muscle: 'Kondisyon, Tüm Vücut', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 45 },
+            { id: 'bw_jumping_jack', name: 'Yıldız Sıçrama', icon: '', muscle: 'Kondisyon, Tüm Vücut', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 45 },
             { id: 'bw_plank', name: 'Plank', icon: '', muscle: 'Core, Karın', category: 'core', equipment: 'bodyweight', defaultType: 'time', defaultVal: 45 },
             { id: 'bw_mountain_climber', name: 'Mountain Climber', icon: '', muscle: 'Core, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 40 },
-            { id: 'bw_pushup', name: 'Şınav (Push-Up)', icon: '', muscle: 'Göğüs, Triceps, Ön Omuz', category: 'push', equipment: 'bodyweight', defaultType: 'reps', defaultVal: 15 },
-            { id: 'bw_crunch', name: 'Mekik / Crunch', icon: '', muscle: 'Karın, Core', category: 'core', equipment: 'bodyweight', defaultType: 'reps', defaultVal: 20 },
+            { id: 'bw_decline_pushup', name: 'Decline Şınav', icon: '', muscle: 'Göğüs, Triceps, Ön Omuz', category: 'push', equipment: 'bodyweight', defaultType: 'reps', defaultVal: 15 },
+            { id: 'bw_bicycle_crunch', name: 'Bisiklet Mekik', icon: '', muscle: 'Karın, Core', category: 'core', equipment: 'bodyweight', defaultType: 'reps', defaultVal: 20 },
             { id: 'bw_burpee', name: 'Burpee', icon: '', muscle: 'Tüm Vücut, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'reps', defaultVal: 10 },
             { id: 'db_swing', name: 'Kettlebell / Dambıl Swing', icon: '', muscle: 'Kalça, Arka Bacak, Kondisyon', category: 'legs_hinge', equipment: 'kettlebell', defaultType: 'reps', defaultVal: 15 },
             { id: 'bw_hollow_body', name: 'Hollow Body Hold', icon: '', muscle: 'Core, Alt Karın', category: 'core', equipment: 'bodyweight', defaultType: 'time', defaultVal: 30 },
-            { id: 'cond_indoor_row', name: 'Kürek Çekme (Indoor Row)', icon: '', muscle: 'Sırt, Bacak, Kondisyon', category: 'conditioning', equipment: 'machine', defaultType: 'time', defaultVal: 180 },
-            { id: 'cond_walking', name: 'Tempolu Yürüyüş (Walking)', icon: '', muscle: 'Bacak, Kalça, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 300 },
-            { id: 'cond_running', name: 'Koşu / Koşu Bandı', icon: '', muscle: 'Bacak, Kalf, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 300 }
+            { id: 'cond_indoor_row', name: 'Kürek Çekme', icon: '', muscle: 'Sırt, Bacak, Kondisyon', category: 'conditioning', equipment: 'machine', defaultType: 'time', defaultVal: 180 },
+            { id: 'cond_walking', name: 'Tempolu Yürüyüş', icon: '', muscle: 'Bacak, Kalça, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 300 },
+            { id: 'cond_running', name: 'Koşu', icon: '', muscle: 'Bacak, Kalf, Kondisyon', category: 'conditioning', equipment: 'bodyweight', defaultType: 'time', defaultVal: 300 }
         ];
 
         function renderInterSetSlotHtml(exId, st, sIdx, totalSets) {
@@ -4383,18 +4383,18 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
 
             const exerciseAliases = {
                 'pullup': 'bw_pullup', 'pull up': 'bw_pullup', 'pull-up': 'bw_pullup', 'barfiks': 'bw_pullup',
-                'chinup': 'bw_chinup', 'chin up': 'bw_chinup', 'chin-up': 'bw_chinup', 'ters barfiks': 'bw_chinup',
-                'pushup': 'bw_pushup', 'push up': 'bw_pushup', 'push-up': 'bw_pushup', 'sinav': 'bw_pushup', 'şınav': 'bw_pushup',
+                'chinup': 'bw_pullup', 'chin up': 'bw_pullup', 'chin-up': 'bw_pullup', 'ters barfiks': 'bw_pullup',
+                'pushup': 'bw_decline_pushup', 'push up': 'bw_decline_pushup', 'push-up': 'bw_decline_pushup', 'sinav': 'bw_decline_pushup', 'şınav': 'bw_decline_pushup',
                 'dips': 'bw_dips', 'dip': 'bw_dips', 'bench dips': 'bw_bench_dips', 'bench dip': 'bw_bench_dips', 'sehpada dips': 'bw_bench_dips',
                 'burpee': 'bw_burpee',
-                'deadlift': 'bb_deadlift', 'barbell deadlift': 'bb_deadlift',
+                'deadlift': 'bb_rdl', 'barbell deadlift': 'bb_rdl',
                 'rdl': 'db_rdl', 'romanian deadlift': 'db_rdl',
                 'swing': 'kb_swing', 'kettlebell swing': 'kb_swing', 'dambıl swing': 'db_swing',
                 'saw row': 'db_saw_row', 'dambıl saw row': 'db_saw_row',
                 'farmers walk': 'db_farmers_walk', 'farmer walk': 'db_farmers_walk', "farmer's walk": 'db_farmers_walk',
                 'bench press': 'bb_bench_press', 'incline bench': 'bb_incline_bench',
                 'overhead press': 'db_overhead_press', 'shoulder press': 'db_overhead_press',
-                'goblet squat': 'db_goblet_squat', 'front squat': 'db_front_squat', 'back squat': 'bb_back_squat',
+                'goblet squat': 'db_goblet_squat', 'front squat': 'db_goblet_squat', 'back squat': 'db_goblet_squat',
                 'bulgarian split squat': 'db_bulgarian_squat', 'walking lunge': 'db_walking_lunge'
             };
 
@@ -4913,7 +4913,7 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                     style: 'superset',
                     duration: 45,
                     scheme: { sets: 4, reps: '8 - 10', rest: 45 },
-                    exerciseIds: ['db_overhead_press', 'db_goblet_squat', 'db_front_squat', 'bw_pushup', 'kb_halo', 'bw_hollow_body']
+                    exerciseIds: ['db_overhead_press', 'db_goblet_squat', 'db_reverse_lunge', 'bw_decline_pushup', 'kb_halo', 'bw_hollow_body']
                 },
                 celik_kodu_day2: {
                     id: 'celik_kodu_day2',
@@ -4931,7 +4931,7 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
                     style: 'superset',
                     duration: 50,
                     scheme: { sets: 4, reps: '8 - 10', rest: 45 },
-                    exerciseIds: ['db_snatch', 'db_walking_lunge', 'db_saw_row', 'db_front_squat', 'bw_burpee']
+                    exerciseIds: ['db_snatch', 'db_walking_lunge', 'db_saw_row', 'db_goblet_squat', 'bw_burpee']
                 }
             };
 
@@ -9460,8 +9460,6 @@ KURALLAR:
                         mediaHtml = `<img src="${escapeHTML(visMed.still)}" alt="${escapeHTML(exObj.name || 'Hareket')}" class="wk-card-media-el" loading="lazy">`;
                     } else if (exObj.diagram) {
                         mediaHtml = `<img src="${escapeHTML(exObj.diagram)}" alt="${escapeHTML(exObj.name || 'Hareket')}" class="wk-card-media-el" loading="lazy">`;
-                    } else {
-                        mediaHtml = `<div style="font-size:12px; font-weight:600; color:#64748B;">Görsel Yok</div>`;
                     }
 
                     const blockBadge = exObj.blockLabel
@@ -9498,9 +9496,7 @@ KURALLAR:
                                     <span>${restVal} sn dinlenme</span>
                                     ${targetW ? `<span>•</span><span style="color:#E9D5FF;">Son: ${targetW} kg</span>` : ''}
                                 </div>
-                                <div class="wk-card-media-box">
-                                    ${mediaHtml}
-                                </div>
+                                ${mediaHtml ? `<div class="wk-card-media-box">${mediaHtml}</div>` : ''}
                             </div>
                             <div class="wk-card-actions-row">
                                 <button type="button" class="wk-card-btn-action" onclick="event.stopPropagation(); openScheduleExerciseAlternativeModal(${selDay.dayIdx}, decodeURIComponent('${targetExParam}'), ${idx}, '${selDay.dayYMD}')" title="Başka Hareketle Değiştir">

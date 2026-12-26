@@ -4407,8 +4407,8 @@
                 columns: [
                     { key: 'lats', label: 'KANATLAR (SIRT GENİŞLİĞİ)', subKeys: ['back_lats'], recId: 'mach_lat_pulldown', recName: 'Sırt Çekiş (Lat Pulldown)', keywords: ['kanat', 'lats', 'latissimus', 'pulldown', 'pullup', 'pull-up', 'barfiks', 'chinup', 'chin-up', 'saw row', 'pullover', 'straight arm', 'düz kol'] },
                     { key: 'mid', label: 'ORTA SIRT & KÜREK KEMİĞİ', subKeys: ['back_mid'], recId: 'db_chest_supported_row', recName: 'Eğilerek Dambıl Row', keywords: ['orta sırt', 'kürek kemiği', 'rhomboid', 'row', 'kürek', 'pendlay', 'renegade row'] },
-                    { key: 'traps', label: 'ÜST SIRT & BOYUN ÇEVRESİ', subKeys: ['traps'], recId: 'db_dumbbell_shrug_burnout', recName: 'Dambıl Trapez Silkme', keywords: ['trapez', 'üst sırt', 'shrug', 'clean', 'farmers', 'high pull'] },
-                    { key: 'lower', label: 'ALT SIRT & BEL (OMURGA DESTEK)', subKeys: ['back_lower', 'core_lower'], recId: 'bw_hyperextension', recName: 'Sırt Uzatma (Hiperekstansiyon)', keywords: ['alt sırt', 'bel kas', 'hiperekstansiyon', 'hyperextension', 'back extension', 'good morning', 'rdl', 'deadlift', 'swing', 'gorilla'] }
+                    { key: 'traps', label: 'ÜST SIRT & BOYUN ÇEVRESİ', subKeys: ['traps'], recId: 'db_farmers_walk', recName: 'Çiftçi Yürüyüşü', keywords: ['trapez', 'üst sırt', 'shrug', 'clean', 'farmers', 'high pull'] },
+                    { key: 'lower', label: 'ALT SIRT & BEL (OMURGA DESTEK)', subKeys: ['back_lower', 'core_lower'], recId: 'db_rdl', recName: 'Dambıl RDL', keywords: ['alt sırt', 'bel kas', 'hiperekstansiyon', 'hyperextension', 'back extension', 'good morning', 'rdl', 'deadlift', 'swing', 'gorilla'] }
                 ]
             },
             chest: {
@@ -4422,7 +4422,7 @@
             quads: {
                 title: 'ÖN BACAK',
                 columns: [
-                    { key: 'vastus_lat', label: 'DIŞ ÖN BACAK', subKeys: ['legs_quad_outer'], recId: 'bb_back_squat', recName: 'Çömelme (Squat)', keywords: ['dış ön bacak', 'back squat', 'front squat', 'ön squat', 'goblet squat', 'zercher', 'air squat', 'leg press'] },
+                    { key: 'vastus_lat', label: 'DIŞ ÖN BACAK', subKeys: ['legs_quad_outer'], recId: 'db_goblet_squat', recName: 'Dambıl Goblet Squat', keywords: ['dış ön bacak', 'back squat', 'front squat', 'ön squat', 'goblet squat', 'zercher', 'air squat', 'leg press'] },
                     { key: 'vastus_med', label: 'İÇ ÖN BACAK (DİZ ÜSTÜ)', subKeys: ['legs_quad_inner'], recId: 'db_bulgarian_squat', recName: 'Tek Ayak Çömelme (Bulgar Squat)', keywords: ['iç ön bacak', 'diz üstü', 'bulgar', 'bulgarian', 'lunge', 'step up', 'step-up', 'seesaw'] },
                     { key: 'rectus_fem', label: 'ORTA ÖN BACAK', subKeys: ['legs_quad_mid'], recId: 'mach_leg_extension', recName: 'Ön Bacak Uzatma (Leg Extension)', keywords: ['orta ön bacak', 'leg extension', 'sissy', 'quad izole', 'jump', 'high knees'] }
                 ]
@@ -4438,7 +4438,7 @@
             glutes: {
                 title: 'KALÇA',
                 columns: [
-                    { key: 'maximus', label: 'ANA KALÇA KASI (GÜÇ & ŞEKİL)', subKeys: ['legs_glutes_max'], recId: 'bb_hip_thrust', recName: 'Kalça Kaldırma (Hip Thrust)', keywords: ['ana kalça', 'hip thrust', 'glute bridge', 'deadlift', 'back squat', 'goblet squat', 'swing'] },
+                    { key: 'maximus', label: 'ANA KALÇA KASI (GÜÇ & ŞEKİL)', subKeys: ['legs_glutes_max'], recId: 'db_swing', recName: 'Dambıl Swing', keywords: ['ana kalça', 'hip thrust', 'glute bridge', 'deadlift', 'back squat', 'goblet squat', 'swing'] },
                     { key: 'medius', label: 'YAN KALÇA (TEK AYAK DENGE)', subKeys: ['legs_glutes_med'], recId: 'db_bulgarian_squat', recName: 'Tek Ayak Çömelme (Bulgar Squat)', keywords: ['yan kalça', 'bulgar', 'bulgarian', 'lunge', 'skater', 'lateral shuffle', 'step up', 'step-up'] },
                     { key: 'minimus', label: 'DERİN KALÇA & BEL DENGESİ', subKeys: ['legs_glutes_min'], recId: 'db_single_leg_rdl', recName: 'Tek Bacak RDL', keywords: ['derin kalça', 'single leg rdl', 'tek bacak rdl', 'windmill', 'get-up'] }
                 ]
@@ -4470,7 +4470,7 @@
             calves: {
                 title: 'BALDIR & ALT BACAK',
                 columns: [
-                    { key: 'gastrocnemius', label: 'ÜST BALDIR (AYAKTA PARMAK UCU)', subKeys: ['calves_gastroc'], recId: 'mach_calf_raise', recName: 'Ayakta Baldır Kaldırma (Calf Raise)', keywords: ['üst baldır', 'standing calf', 'calf raise', 'ayakta kalf', 'zıplama', 'jump'] },
+                    { key: 'gastrocnemius', label: 'ÜST BALDIR (AYAKTA PARMAK UCU)', subKeys: ['calves_gastroc'], recId: 'db_standing_calf_raise', recName: 'Dambıl Ayakta Kalf Yükseltme', keywords: ['üst baldır', 'standing calf', 'calf raise', 'ayakta kalf', 'zıplama', 'jump'] },
                     { key: 'soleus', label: 'ALT BALDIR (OTURARAK)', subKeys: ['calves_soleus'], recId: 'db_standing_calf_raise', recName: 'Dambıl Baldır Kaldırma', keywords: ['alt baldır', 'seated calf', 'oturarak baldır'] },
                     { key: 'tibialis', label: 'ÖN KAVAL KEMİĞİ & BİLEK', subKeys: ['calves_tibialis'], recId: 'bw_jump_rope', recName: 'İp Atlama (Jump Rope)', keywords: ['ön kaval', 'ayak bileği', 'ankling', 'kaval', 'ip atlama', 'jump rope'] }
                 ]

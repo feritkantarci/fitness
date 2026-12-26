@@ -247,7 +247,25 @@
 
         const CLOUD_MASTER_CATALOG_STORAGE_KEY = 'celik_kodu_cloud_master_catalog_v1';
         const CENTRAL_BRIDGE_URL_KEY = 'celik_kodu_central_bridge_url';
-        const RETIRED_CATALOG_EXERCISE_IDS = Object.freeze(['bw_butt_kicks']);
+        const RETIRED_CATALOG_EXERCISE_IDS = Object.freeze([
+            'bw_butt_kicks',
+            'bw_pushup', 'db_floor_press_to_bridge', 'db_floor_press', 'mach_decline_cable_press',
+            'rb_chest_press', 'mach_single_arm_decline_cable_fly', 'db_gorilla_row_to_clean', 'bb_pendlay_row',
+            'db_renegade_row', 'kb_gorilla_row', 'mach_straight_arm_pulldown', 'rb_lat_pulldown',
+            'bw_chinup', 'bw_inverted_row', 'bw_hyperextension', 'db_dumbbell_shrug_burnout',
+            'db_standing_overhead_press', 'db_high_pull_cuban_rotation', 'db_single_arm_rear_delt_row', 'db_quadruped_external_rotation',
+            'mach_cable_lateral', 'rb_pull_apart', 'db_step_back_lunge_to_knee_drive', 'db_lunge_to_curl_press',
+            'db_seesaw_lunge', 'db_rotational_lunge_chop', 'bb_back_squat', 'bb_front_squat',
+            'bb_zercher_squat', 'db_front_squat', 'db_clean_squat_press', 'db_swing_to_goblet_squat',
+            'kb_goblet_squat', 'mach_leg_press', 'bw_jump_squat', 'bw_sissy_squat',
+            'bb_hip_thrust', 'mb_glute_bridge_abduction', 'bw_glute_bridge', 'bb_deadlift',
+            'db_rdl_to_high_pull', 'rb_good_morning', 'mach_calf_raise', 'db_lying_leg_curl',
+            'db_skullcrusher', 'rb_bicep_curl', 'rb_triceps_pushdown', 'bear_crawl_pull_through',
+            'waiters_carry', 'db_suitcase_carry', 'db_cross_toe_touch', 'db_toe_touch_crunch',
+            'bw_crunch', 'bw_cross_body_crunch', 'bw_reverse_crunch', 'bw_tuck_crunch',
+            'db_plank_pass_through', 'bw_plank_jacks', 'bw_v_up', 'bw_squat_thrust',
+            'bw_inchworm_to_pushup', 'db_manmaker', 'bw_skater_jumps'
+        ]);
 
         function getRetiredCatalogExerciseIdSet(payload) {
             const set = new Set(RETIRED_CATALOG_EXERCISE_IDS);
