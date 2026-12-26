@@ -1803,14 +1803,17 @@
                 <div style="display:flex; flex-direction:column; gap:12px;">
                     <div>
                         <label for="libTrayTitleInput" style="display:block; font-size:10.5px; font-weight:800; color:#94A3B8; letter-spacing:0.5px; text-transform:uppercase; margin-bottom:5px;">Program Adı</label>
-                        <input type="text" id="libTrayTitleInput" class="form-input" value="${escapeHTML(inputValue)}" placeholder="Program adını yazın (örn: Üst Vücut)" autocomplete="off" style="width:100%; padding:9px 12px; font-size:13.5px; font-weight:700; background:#0B0A14; color:#FFFFFF; border:1px solid rgba(167,139,250,0.35); border-radius:10px;" oninput="syncLibraryTrayTitle(this.value)">
+                        <input type="text" id="libTrayTitleInput" class="form-input" value="${escapeHTML(inputValue)}" placeholder="Program adını yazın (örn: Üst Vücut)" autocomplete="off" style="width:100%; padding:9px 12px; font-size:13.5px; font-weight:700; background:#0B0A14; color:#FFFFFF; border:1px solid rgba(167,139,250,0.35); border-radius:10px;" oninput="syncLibraryTrayTitle(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();finishLibraryTrayAction('save');}">
                     </div>
                     <div style="max-height:42vh; overflow-y:auto; padding-right:2px;">
                         ${rowsHtml}
                     </div>
-                    <div style="padding-top:4px;">
-                        <button type="button" onclick="finishLibraryTrayAction('save')" style="width:100%; padding:11px 14px; border-radius:10px; border:1px solid rgba(167,139,250,0.5); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; font-size:13.5px; font-weight:800; cursor:pointer;">
-                            Programı Kaydet
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:4px;">
+                        <button type="button" onclick="finishLibraryTrayAction('save')" style="width:100%; padding:11px 10px; border-radius:10px; border:1px solid rgba(167,139,250,0.5); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            Programlarıma Kaydet
+                        </button>
+                        <button type="button" onclick="finishLibraryTrayAction('assign_day')" style="width:100%; padding:11px 10px; border-radius:10px; border:1px solid rgba(167,139,250,0.42); background:#2C2550; color:#F8FAFC; font-size:13px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                            Güne Ata
                         </button>
                     </div>
                 </div>
@@ -1819,30 +1822,180 @@
             modal.classList.add('active');
         }
 
+        function resolveLibraryTrayProgramTitle(rawTitle, uid) {
+            const cleaned = String(rawTitle || '').trim().slice(0, 160);
+            if (cleaned && cleaned !== 'Özel Programım') return cleaned;
+            const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
+            const existsDefault = saved.some(p => String((p && p.title) || '').trim().toLowerCase() === 'özel programım');
+            return existsDefault ? suggestUniqueProgramTitle('Özel Programım') : 'Özel Programım';
+        }
+
+        let pendingPostAssignLibraryProgram = null;
+
+        function buildLibraryTrayWorkoutObject(rawTitle) {
+            const list = (typeof customRoutineState !== 'undefined' && customRoutineState && Array.isArray(customRoutineState.exercises))
+                ? customRoutineState.exercises
+                : [];
+            if (list.length === 0) {
+                if (typeof showToast === 'function') showToast('Önce en az 1 hareket seçin.');
+                return null;
+            }
+            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
+            const scheme = { sets: 3, reps: '8-12', rest: 60 };
+            const finalExercises = list
+                .map(item => normalizeSavedProgramExerciseItem({
+                    id: item.exId,
+                    targetSets: item.sets || 3,
+                    targetReps: item.reps || '8-12'
+                }, scheme))
+                .filter(Boolean);
+            if (finalExercises.length === 0) {
+                if (typeof showToast === 'function') showToast('Önce en az 1 hareket seçin.');
+                return null;
+            }
+            const stats = estimateSavedProgramDurationStats(finalExercises, 'classic', scheme);
+            const usedIds = finalExercises.map(e => e.id);
+            const usedFamilies = new Set(finalExercises.map(e => (typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(e) : '')).filter(Boolean));
+            const safeFinisher = (typeof resolveSafeWorkoutFinisher === 'function')
+                ? resolveSafeWorkoutFinisher(usedIds, usedFamilies)
+                : { name: "Balistik Bitiş", desc: "Maksimum tempolu bitiş seansı." };
+            const finalTitle = resolveLibraryTrayProgramTitle(rawTitle, uid);
+            const newId = 'saved_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            return {
+                id: newId,
+                title: finalTitle,
+                split: 'custom',
+                splitName: finalTitle,
+                style: 'classic',
+                goal: 'hypertrophy',
+                scheme: scheme,
+                warmups: [
+                    { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ısıt." }
+                ],
+                exercises: finalExercises,
+                finisher: safeFinisher,
+                duration: stats.totalMinutes,
+                estimatedDurationMin: stats.totalMinutes,
+                estimatedDurationSec: stats.totalSec,
+                estimatedTotalSets: stats.totalSets,
+                updatedAt: Date.now(),
+                isCustom: true
+            };
+        }
+
+        function clearLibraryTraySelectionSilent() {
+            if (typeof customRoutineState !== 'undefined' && customRoutineState) {
+                customRoutineState.exercises = [];
+                customRoutineState.title = 'Özel Programım';
+            }
+            const mainInput = document.getElementById('customWorkoutTitleInput');
+            if (mainInput) mainInput.value = 'Özel Programım';
+            syncLibraryProgramTrayUI();
+            if (typeof renderCustomRoutine === 'function') renderCustomRoutine();
+            if (typeof renderRegionStatus === 'function') renderRegionStatus();
+        }
+
+        function buildAndPersistLibraryTrayProgram(rawTitle) {
+            const newProg = buildLibraryTrayWorkoutObject(rawTitle);
+            if (!newProg) return null;
+            const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
+            if (typeof upsertUserCustomProgram === 'function') {
+                upsertUserCustomProgram(newProg, uid);
+            }
+            clearLibraryTraySelectionSilent();
+            return newProg;
+        }
+
+        function openPostAssignSaveToLibraryPrompt(progObj) {
+            if (!progObj || typeof progObj !== 'object') return;
+            const cleanCopy = JSON.parse(JSON.stringify(progObj));
+            delete cleanCopy._offerSaveToLibraryAfterAssign;
+            delete cleanCopy.date;
+            pendingPostAssignLibraryProgram = cleanCopy;
+
+            const modal = document.getElementById('addToProgramOptionsModal');
+            const titleEl = document.getElementById('addToProgModalTitle');
+            const subEl = document.getElementById('addToProgModalSubtitle');
+            const dynamicBody = document.getElementById('addToProgModalBody');
+            if (!modal || !dynamicBody) return;
+
+            if (titleEl) titleEl.innerText = 'Programlarıma Kaydet';
+            if (subEl) subEl.style.display = 'none';
+
+            dynamicBody.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                    <div style="font-size:13.5px; font-weight:700; color:#E2E8F0; line-height:1.45;">
+                        "${escapeHTML(cleanCopy.title || 'Özel Programım')}" Programlarıma da kaydedilsin mi?
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" onclick="confirmPostAssignSaveToLibrary(true)" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(167,139,250,0.5); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; font-size:13px; font-weight:800; cursor:pointer;">
+                            Evet
+                        </button>
+                        <button type="button" onclick="confirmPostAssignSaveToLibrary(false)" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:#121024; color:#CBD5E1; font-size:13px; font-weight:800; cursor:pointer;">
+                            Hayır
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.classList.add('active');
+        }
+
+        function confirmPostAssignSaveToLibrary(shouldSave) {
+            const prog = pendingPostAssignLibraryProgram;
+            pendingPostAssignLibraryProgram = null;
+            closeAddToProgramOptionsModal();
+            if (shouldSave && prog) {
+                const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : null;
+                prog.updatedAt = Date.now();
+                if (typeof upsertUserCustomProgram === 'function') {
+                    upsertUserCustomProgram(prog, uid);
+                }
+                if (typeof renderLibrary === 'function') renderLibrary();
+                if (typeof showToast === 'function') {
+                    showToast(`"${prog.title || 'Program'}" Programlarıma kaydedildi.`);
+                }
+                return prog;
+            }
+            return null;
+        }
+
         /**
          * Finalizes the Library summary modal into starting, scheduling, or saving the program.
          */
         function finishLibraryTrayAction(mode) {
-            const titleVal = (document.getElementById('libTrayTitleInput')?.value || '').trim() || 'Özel Programım';
-            syncLibraryTrayTitle(titleVal);
-            closeAddToProgramOptionsModal();
+            const rawTitle = (document.getElementById('libTrayTitleInput')?.value || '').trim();
 
             if (mode === 'start' && typeof startActiveWorkoutFromCustom === 'function') {
+                syncLibraryTrayTitle(rawTitle || 'Özel Programım');
+                closeAddToProgramOptionsModal();
                 startActiveWorkoutFromCustom();
-                return;
+                return null;
             }
-            if (mode === 'assign_day' && typeof promptAssignStudioRoutineToDay === 'function') {
-                promptAssignStudioRoutineToDay();
-                return;
+            if (mode === 'assign_day') {
+                const draftProg = buildLibraryTrayWorkoutObject(rawTitle);
+                if (!draftProg) return null;
+                closeAddToProgramOptionsModal();
+                const assignPayload = Object.assign({}, JSON.parse(JSON.stringify(draftProg)), { _offerSaveToLibraryAfterAssign: true });
+                if (typeof openAssignWorkoutCalendarModal === 'function') {
+                    openAssignWorkoutCalendarModal(assignPayload, 'current');
+                }
+                return draftProg;
             }
-            if (mode === 'save' && typeof saveCustomRoutineToLibrary === 'function') {
-                saveCustomRoutineToLibrary();
-                syncLibraryTrayTitle('Özel Programım');
-                syncLibraryProgramTrayUI();
+            if (mode === 'save') {
+                const savedProg = buildAndPersistLibraryTrayProgram(rawTitle);
+                if (!savedProg) return null;
+                closeAddToProgramOptionsModal();
                 if (typeof switchLibrarySubTab === 'function') {
                     switchLibrarySubTab('programs');
+                } else if (typeof renderLibrary === 'function') {
+                    renderLibrary();
                 }
+                if (typeof showToast === 'function') {
+                    showToast(`"${savedProg.title}" Programlarıma kaydedildi.`);
+                }
+                return savedProg;
             }
+            return null;
         }
 
         function applyAddToStudioRoutine(exId) {
@@ -2168,9 +2321,17 @@
             return exercises.map(e => String((e && (e.id || e.exId)) || '')).join(',');
         }
 
+        function isLibraryProgramDraftTitleChanged(draft) {
+            if (!draft || draft.sourceType !== 'saved') return false;
+            const cur = String(draft.title !== undefined ? draft.title : (draft.baseTitle || '')).trim();
+            const base = String(draft.baseTitle || '').trim();
+            return cur !== base;
+        }
+
         function isLibraryProgramDraftDirty(draft) {
             if (!draft) return false;
-            return computeLibraryProgramSignature(draft.exercises) !== draft.originalSignature;
+            return computeLibraryProgramSignature(draft.exercises) !== draft.originalSignature
+                || isLibraryProgramDraftTitleChanged(draft);
         }
 
         function estimateSavedProgramDurationStats(exercises, style, scheme) {
@@ -2200,18 +2361,20 @@
             const scheme = prog.scheme ? JSON.parse(JSON.stringify(prog.scheme)) : { sets: 3, reps: '8-12', rest: 60 };
             const rawExs = Array.isArray(prog.exercises) ? prog.exercises : [];
             const normalized = rawExs.map(item => normalizeSavedProgramExerciseItem(item, scheme)).filter(Boolean);
+            const cleanTitle = String(prog.title || 'Kayıtlı Program').trim() || 'Kayıtlı Program';
             return {
                 ownerUid: uid,
                 sourceType: 'saved',
                 id: String(prog.id || ''),
-                baseTitle: String(prog.title || 'Kayıtlı Program'),
+                baseTitle: cleanTitle,
+                title: cleanTitle,
                 exercises: normalized,
                 originalSignature: computeLibraryProgramSignature(normalized),
                 originalOrderIds: computeLibraryProgramOrderIds(normalized),
                 style: prog.style || 'classic',
                 scheme: scheme,
                 split: prog.split || 'custom',
-                splitName: prog.splitName || prog.title || 'Kayıtlı Program',
+                splitName: prog.splitName || cleanTitle,
                 goal: prog.goal || 'hypertrophy',
                 warmups: Array.isArray(prog.warmups) ? JSON.parse(JSON.stringify(prog.warmups)) : null,
                 finisher: prog.finisher ? JSON.parse(JSON.stringify(prog.finisher)) : null,
@@ -2235,6 +2398,7 @@
                 sourceType: 'official',
                 id: tpl.id,
                 baseTitle: tpl.title,
+                title: tpl.title,
                 exercises: normalized,
                 originalSignature: computeLibraryProgramSignature(normalized),
                 originalOrderIds: computeLibraryProgramOrderIds(normalized),
@@ -2310,11 +2474,16 @@
                     : { name: "Balistik Bitiş", desc: "Maksimum tempolu bitiş seansı." };
             }
             const cleanBase = (baseProg && typeof baseProg === 'object') ? JSON.parse(JSON.stringify(baseProg)) : {};
+            const cleanTitle = String(newTitle || 'Kayıtlı Program').trim().slice(0, 160);
+            const prevTitle = cleanBase && cleanBase.title ? String(cleanBase.title).trim() : '';
+            const nextSplitName = (!cleanBase.splitName || String(cleanBase.splitName).trim() === prevTitle)
+                ? cleanTitle
+                : cleanBase.splitName;
             return Object.assign({}, cleanBase, {
                 id: String(newId),
-                title: String(newTitle || 'Kayıtlı Program').trim().slice(0, 160),
+                title: cleanTitle,
                 split: draft.split || cleanBase.split || 'custom',
-                splitName: cleanBase.splitName || draft.splitName || newTitle,
+                splitName: nextSplitName,
                 style: draft.style || cleanBase.style || 'classic',
                 goal: draft.goal || cleanBase.goal || 'hypertrophy',
                 scheme: draft.scheme ? JSON.parse(JSON.stringify(draft.scheme)) : (cleanBase.scheme || { sets: 3, reps: '8-12', rest: 60 }),
@@ -2343,10 +2512,11 @@
                 for (let d = 0; d < 7; d++) {
                     const day = sched[d];
                     if (day && (day.id === updatedProg.id || (day.customWorkout && day.customWorkout.id === updatedProg.id))) {
+                        const preservedWorkout = Object.assign({}, JSON.parse(JSON.stringify(updatedProg)), day.date ? { date: day.date } : {});
                         sched[d] = Object.assign({}, day, {
                             title: updatedProg.title,
                             desc: desc,
-                            customWorkout: JSON.parse(JSON.stringify(updatedProg)),
+                            customWorkout: preservedWorkout,
                             updatedAt: updatedProg.updatedAt
                         });
                         changed = true;
@@ -2361,10 +2531,12 @@
                     const overrides = getDateScheduleOverrides(uid) || {};
                     for (const [dateStr, day] of Object.entries(overrides)) {
                         if (day && !day.rest && (day.id === updatedProg.id || (day.customWorkout && day.customWorkout.id === updatedProg.id))) {
+                            const preservedDate = day.date || dateStr;
+                            const preservedWorkout = Object.assign({}, JSON.parse(JSON.stringify(updatedProg)), preservedDate ? { date: preservedDate } : {});
                             saveDateScheduleOverride(dateStr, Object.assign({}, day, {
                                 title: updatedProg.title,
                                 desc: desc,
-                                customWorkout: JSON.parse(JSON.stringify(updatedProg)),
+                                customWorkout: preservedWorkout,
                                 updatedAt: updatedProg.updatedAt
                             }), uid);
                         }
@@ -2455,43 +2627,64 @@
                 }).join('');
             }
 
-            const safeInputId = 'libProgSaveAsInput_' + String(progKey).replace(/[^a-zA-Z0-9_-]/g, '_');
-            let saveBarHtml = '';
-            if (isDirty) {
-                const empty = exercises.length === 0;
-                const statusText = empty ? 'Kaydetmek için en az 1 hareket ekleyin' : 'Değişiklikler kaydedilmedi';
-                const statusCls = empty ? 'lib-prog-save-status is-error' : 'lib-prog-save-status';
-                const actionBtns = draft.saveAsOpen
-                    ? `
-                        <div class="lib-prog-saveas-box">
-                            <label class="lib-prog-saveas-label" for="${esc(safeInputId)}">Yeni program adı</label>
-                            <input type="text" id="${esc(safeInputId)}" class="lib-prog-saveas-input" autocomplete="off" maxlength="160" placeholder="Yeni program adı" value="${esc(draft.saveAsTitle || '')}" oninput="updateSavedProgramSaveAsTitle(decodeURIComponent('${encodedKey}'), this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'));}">
-                            <div class="lib-prog-save-actions">
-                                <button type="button" class="lib-prog-btn-primary" ${empty ? 'disabled' : ''} onclick="confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'))">Yeni Kayıt Oluştur</button>
-                                <button type="button" class="lib-prog-btn-ghost" onclick="closeSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">İptal</button>
-                            </div>
-                        </div>
-                    `
-                    : `
-                        <div class="lib-prog-save-actions">
-                            ${draft.sourceType === 'saved' ? `<button type="button" class="lib-prog-btn-primary" ${empty ? 'disabled' : ''} onclick="overwriteSavedProgramDraft(decodeURIComponent('${encodedKey}'))">Üstüne Yaz</button>` : ''}
-                            <button type="button" class="${draft.sourceType === 'saved' ? 'lib-prog-btn-secondary' : 'lib-prog-btn-primary'}" ${empty ? 'disabled' : ''} onclick="openSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">Farklı Kaydet</button>
-                            <button type="button" class="lib-prog-btn-ghost" onclick="discardLibraryProgramDraft(decodeURIComponent('${encodedKey}'))">Vazgeç</button>
-                        </div>
-                    `;
-                saveBarHtml = `
-                    <div class="lib-prog-save-bar">
-                        <div class="${statusCls}">${esc(statusText)}</div>
-                        ${actionBtns}
+            const safeKeySuffix = String(progKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const safeInputId = 'libProgSaveAsInput_' + safeKeySuffix;
+            const safeTitleInputId = 'libProgTitleInput_' + safeKeySuffix;
+            const titleEditHtml = draft.sourceType === 'saved'
+                ? `
+                    <div class="lib-prog-title-edit-row">
+                        <label class="lib-prog-title-edit-label" for="${esc(safeTitleInputId)}">Program Adı</label>
+                        <input type="text" id="${esc(safeTitleInputId)}" class="lib-prog-title-edit-input" autocomplete="off" maxlength="160" placeholder="Program adını yazın" value="${esc(draft.title !== undefined ? draft.title : draft.baseTitle)}" oninput="updateLibraryProgramDraftTitle(decodeURIComponent('${encodedKey}'), this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">
                     </div>
-                `;
-            }
+                `
+                : '';
 
             return `
                 <div class="lib-prog-drawer">
+                    ${titleEditHtml}
                     ${rowsHtml}
                     <button type="button" class="lib-prog-add-btn" onclick="openLibProgramPickerModal(decodeURIComponent('${encodedKey}'), 'add', null)">+ Hareket Ekle</button>
-                    ${saveBarHtml}
+                    <div class="lib-prog-save-bar-host" data-lib-save-host="${esc(progKey)}">${isDirty ? buildLibraryProgramSaveBarInnerHTML(progKey, draft, esc) : ''}</div>
+                </div>
+            `;
+        }
+
+        function buildLibraryProgramSaveBarInnerHTML(progKey, draft, esc) {
+            const encodedKey = encodeURIComponent(String(progKey));
+            const exercises = Array.isArray(draft.exercises) ? draft.exercises : [];
+            const emptyEx = exercises.length === 0;
+            const cleanDraftTitle = String(draft.title !== undefined ? draft.title : (draft.baseTitle || '')).trim();
+            const emptyTitle = draft.sourceType === 'saved' && cleanDraftTitle.length === 0;
+            const disableOverwrite = emptyEx || emptyTitle;
+            const statusText = emptyEx
+                ? 'Kaydetmek için en az 1 hareket ekleyin'
+                : (emptyTitle ? 'Kaydetmek için program adı girin' : 'Değişiklikler kaydedilmedi');
+            const statusCls = (emptyEx || emptyTitle) ? 'lib-prog-save-status is-error' : 'lib-prog-save-status';
+            const safeInputId = 'libProgSaveAsInput_' + String(progKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+            const actionBtns = draft.saveAsOpen
+                ? `
+                    <div class="lib-prog-saveas-box">
+                        <label class="lib-prog-saveas-label" for="${esc(safeInputId)}">Yeni program adı</label>
+                        <input type="text" id="${esc(safeInputId)}" class="lib-prog-saveas-input" autocomplete="off" maxlength="160" placeholder="Yeni program adı" value="${esc(draft.saveAsTitle || '')}" oninput="updateSavedProgramSaveAsTitle(decodeURIComponent('${encodedKey}'), this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'));}">
+                        <div class="lib-prog-save-actions">
+                            <button type="button" class="lib-prog-btn-primary" ${emptyEx ? 'disabled' : ''} onclick="confirmSaveAsNewLibraryProgram(decodeURIComponent('${encodedKey}'))">Yeni Kayıt Oluştur</button>
+                            <button type="button" class="lib-prog-btn-ghost" onclick="closeSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">İptal</button>
+                        </div>
+                    </div>
+                `
+                : `
+                    <div class="lib-prog-save-actions">
+                        ${draft.sourceType === 'saved' ? `<button type="button" class="lib-prog-btn-primary" ${disableOverwrite ? 'disabled' : ''} onclick="overwriteSavedProgramDraft(decodeURIComponent('${encodedKey}'))">Üstüne Yaz</button>` : ''}
+                        <button type="button" class="${draft.sourceType === 'saved' ? 'lib-prog-btn-secondary' : 'lib-prog-btn-primary'}" ${emptyEx ? 'disabled' : ''} onclick="openSavedProgramSaveAsInline(decodeURIComponent('${encodedKey}'))">Farklı Kaydet</button>
+                        <button type="button" class="lib-prog-btn-ghost" onclick="discardLibraryProgramDraft(decodeURIComponent('${encodedKey}'))">Vazgeç</button>
+                    </div>
+                `;
+
+            return `
+                <div class="lib-prog-save-bar">
+                    <div class="${statusCls}">${esc(statusText)}</div>
+                    ${actionBtns}
                 </div>
             `;
         }
@@ -2513,6 +2706,8 @@
                     prevAnchorTop = prevEl.getBoundingClientRect().top;
                 }
             }
+
+            const pencilSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 
             if (savedListEl) {
                 const saved = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
@@ -2544,7 +2739,10 @@
                             <div class="lib-prog-card" data-lib-prog-card="${esc(progId)}">
                                 <div class="lib-prog-head" onclick="toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'saved')">
                                     <div class="lib-prog-head-main">
-                                        <div class="lib-prog-title">${titleText}</div>
+                                        <div class="lib-prog-title-row">
+                                            <div class="lib-prog-title">${titleText}</div>
+                                            <button type="button" class="lib-prog-rename-btn" title="İsim Değiştir" aria-label="Program Adını Değiştir" onclick="event.stopPropagation(); openLibraryProgramRenameFocus(decodeURIComponent('${encodedId}'))">${pencilSvg}</button>
+                                        </div>
                                         <div class="lib-prog-meta">${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}</div>
                                     </div>
                                     <button type="button" class="lib-prog-toggle-btn${isOpen ? ' is-open' : ''}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="event.stopPropagation(); toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'saved')">
@@ -2553,7 +2751,7 @@
                                 </div>
                                 <div class="lib-prog-actions">
                                     <button type="button" onclick="loadSavedProgram(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap;">Başlat</button>
-                                    <button type="button" onclick="assignSavedProgramToCalendar(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:#2C2550; color:#F8FAFC; cursor:pointer; white-space:nowrap;">Planla</button>
+                                    <button type="button" onclick="assignSavedProgramToCalendar(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:#2C2550; color:#F8FAFC; cursor:pointer; white-space:nowrap;">Güne Ata</button>
                                     <button type="button" onclick="deleteSavedProgram(decodeURIComponent('${encodedId}'))" style="padding:8px 12px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(248, 113, 113, 0.4); background:#3B1219; color:#FCA5A5; cursor:pointer; white-space:nowrap;">Sil</button>
                                 </div>
                                 ${drawerHtml}
@@ -2580,17 +2778,18 @@
 
                     return `
                         <div class="lib-prog-card" data-lib-prog-card="${esc(tpl.id)}">
-                            <div class="lib-prog-official-top">
-                                <div class="lib-prog-head is-official" onclick="toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
-                                    <div class="lib-prog-head-main">
-                                        <div class="lib-prog-title">${esc(tpl.cardTitle)}</div>
-                                        <div class="lib-prog-meta">${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}</div>
-                                    </div>
-                                    <button type="button" class="lib-prog-toggle-btn${isOpen ? ' is-open' : ''}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="event.stopPropagation(); toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
-                                        <span>${isOpen ? 'Gizle' : 'İçerik'}</span>${chevronSvg}
-                                    </button>
+                            <div class="lib-prog-head" onclick="toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
+                                <div class="lib-prog-head-main">
+                                    <div class="lib-prog-title">${esc(tpl.cardTitle)}</div>
+                                    <div class="lib-prog-meta">${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}</div>
                                 </div>
-                                <button type="button" onclick="loadOfficialRoutine(decodeURIComponent('${encodedId}'))" style="padding:8px 14px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap; flex-shrink:0;">Aç</button>
+                                <button type="button" class="lib-prog-toggle-btn${isOpen ? ' is-open' : ''}" aria-expanded="${isOpen ? 'true' : 'false'}" onclick="event.stopPropagation(); toggleLibraryProgramDrawer(decodeURIComponent('${encodedId}'), 'official')">
+                                    <span>${isOpen ? 'Gizle' : 'İçerik'}</span>${chevronSvg}
+                                </button>
+                            </div>
+                            <div class="lib-prog-actions">
+                                <button type="button" onclick="loadOfficialRoutine(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); background-color:#6D28D9; color:#FFFFFF; cursor:pointer; white-space:nowrap;">Başlat</button>
+                                <button type="button" onclick="assignOfficialRoutineToCalendar(decodeURIComponent('${encodedId}'))" style="flex:1; min-width:76px; padding:8px 10px; font-size:12px; font-weight:800; border-radius:8px; border:1px solid rgba(167, 139, 250, 0.35); background:#2C2550; color:#F8FAFC; cursor:pointer; white-space:nowrap;">Güne Ata</button>
                             </div>
                             ${drawerHtml}
                         </div>
@@ -2680,6 +2879,47 @@
             renderSavedProgramsPane({ anchorProgKey: progKey });
         }
 
+        function updateLibraryProgramDraftTitle(progKey, val) {
+            const key = String(progKey || '');
+            const draft = getOrEnsureLibraryProgramDraft(key, 'saved');
+            if (!draft) return;
+            draft.title = String(val !== undefined && val !== null ? val : '');
+            const esc = typeof escapeHTML === 'function' ? escapeHTML : (s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+            const isDirty = isLibraryProgramDraftDirty(draft);
+            const cardEl = findLibProgramCardElement(key);
+            if (!cardEl) {
+                renderSavedProgramsPane({ anchorProgKey: key });
+                return;
+            }
+            const host = cardEl.querySelector('[data-lib-save-host]');
+            if (host) {
+                host.innerHTML = isDirty ? buildLibraryProgramSaveBarInnerHTML(key, draft, esc) : '';
+            }
+            const metaEl = cardEl.querySelector('.lib-prog-meta');
+            if (metaEl) {
+                const exCount = Array.isArray(draft.exercises) ? draft.exercises.length : 0;
+                const dur = estimateSavedProgramDurationStats(draft.exercises, draft.style, draft.scheme).totalMinutes;
+                const metaText = dur > 0 ? `${exCount} Hareket • ${dur} Dk` : `${exCount} Hareket`;
+                metaEl.innerHTML = `${esc(metaText)}${isDirty ? ` <span class="lib-prog-dirty-dot">• Kaydedilmedi</span>` : ''}`;
+            }
+        }
+
+        function openLibraryProgramRenameFocus(progKey) {
+            syncLibraryProgramDraftsForActiveUser();
+            const key = String(progKey || '');
+            if (!key) return;
+            const draft = getOrEnsureLibraryProgramDraft(key, 'saved');
+            if (!draft) return;
+            expandedLibraryProgramIds.add(key);
+            renderSavedProgramsPane({ anchorProgKey: key });
+            const safeTitleInputId = 'libProgTitleInput_' + key.replace(/[^a-zA-Z0-9_-]/g, '_');
+            const inp = document.getElementById(safeTitleInputId);
+            if (inp && typeof inp.focus === 'function') {
+                inp.focus();
+                if (typeof inp.select === 'function') inp.select();
+            }
+        }
+
         function openSavedProgramSaveAsInline(progKey) {
             const draft = getOrEnsureLibraryProgramDraft(progKey);
             if (!draft) return;
@@ -2688,7 +2928,10 @@
                 return;
             }
             draft.saveAsOpen = true;
-            if (!draft.saveAsTitle) {
+            const changedTitle = String(draft.title || '').trim();
+            if (isLibraryProgramDraftTitleChanged(draft) && changedTitle) {
+                draft.saveAsTitle = changedTitle;
+            } else if (!draft.saveAsTitle) {
                 draft.saveAsTitle = suggestUniqueProgramTitle(draft.baseTitle);
             }
             renderSavedProgramsPane({ anchorProgKey: progKey });
@@ -2734,7 +2977,15 @@
                 if (typeof showToast === 'function') showToast('Program bulunamadı.');
                 return false;
             }
-            const updatedProg = buildPersistedProgramFromDraft(baseProg, draft, baseProg.id, baseProg.title);
+            const cleanTitle = String(draft.title !== undefined ? draft.title : (baseProg.title || '')).trim().slice(0, 160);
+            if (!cleanTitle) {
+                if (typeof showToast === 'function') showToast('Program adı girin.');
+                const safeTitleInputId = 'libProgTitleInput_' + key.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const inp = document.getElementById(safeTitleInputId);
+                if (inp && typeof inp.focus === 'function') inp.focus();
+                return false;
+            }
+            const updatedProg = buildPersistedProgramFromDraft(baseProg, draft, baseProg.id, cleanTitle);
             if (typeof upsertUserCustomProgram === 'function') {
                 upsertUserCustomProgram(updatedProg, uid);
             }
@@ -3270,6 +3521,50 @@
             startActiveWorkoutFromGenerated();
         }
 
+        function assignOfficialRoutineToCalendar(routineId) {
+            const target = getOfficialLibraryRoutineById(routineId);
+            if (!target) return;
+            const pendingDraft = libraryProgramDrafts.get(target.id);
+            if (pendingDraft && isLibraryProgramDraftDirty(pendingDraft)) {
+                expandedLibraryProgramIds.add(target.id);
+                renderSavedProgramsPane({ anchorProgKey: target.id });
+                if (typeof showToast === 'function') showToast('Önce Farklı Kaydet veya Vazgeç seçin.');
+                return;
+            }
+
+            const rawExercises = target.exerciseIds.map(id => EXERCISES_DB.find(e => e.id === id)).filter(Boolean);
+            const exercises = (typeof sanitizeAndAdaptPresetWorkout === 'function')
+                ? sanitizeAndAdaptPresetWorkout(rawExercises, target.style, target.scheme, false)
+                : rawExercises;
+            const usedIds = exercises.map(e => e.id);
+            const usedFamilies = new Set(exercises.map(e => (typeof getExerciseMovementFamily === 'function' ? getExerciseMovementFamily(e) : '')).filter(Boolean));
+            const safeFinisher = (typeof resolveSafeWorkoutFinisher === 'function')
+                ? resolveSafeWorkoutFinisher(usedIds, usedFamilies)
+                : { name: "3 Dk Tabata Finisher", desc: "Patlayıcı kondisyon" };
+
+            const workoutObj = {
+                id: target.id,
+                title: target.title,
+                split: target.split,
+                splitName: 'Çelik Kodu Klasik',
+                style: target.style,
+                goal: 'hypertrophy',
+                duration: target.duration,
+                scheme: target.scheme,
+                warmups: [
+                    { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ve geniş dairelerle ısıt." },
+                    { name: "World's Greatest Stretch", dur: "60 sn", cue: "Derin lunge ile omurga rotasyonu." }
+                ],
+                exercises: exercises,
+                finisher: safeFinisher,
+                createdAt: Date.now()
+            };
+
+            if (typeof openAssignWorkoutCalendarModal === 'function') {
+                openAssignWorkoutCalendarModal(JSON.parse(JSON.stringify(workoutObj)), 'current');
+            }
+        }
+
 
         // ==================== EXERCISE DETAIL MODAL LOGIC ====================
         function openExerciseDetailModal(exIdOrObj) {
@@ -3733,6 +4028,13 @@
         window.updateSavedProgramSaveAsTitle = updateSavedProgramSaveAsTitle;
         window.confirmSaveAsNewLibraryProgram = confirmSaveAsNewLibraryProgram;
         window.discardLibraryProgramDraft = discardLibraryProgramDraft;
+        window.updateLibraryProgramDraftTitle = updateLibraryProgramDraftTitle;
+        window.openLibraryProgramRenameFocus = openLibraryProgramRenameFocus;
+        window.assignOfficialRoutineToCalendar = assignOfficialRoutineToCalendar;
+        window.buildAndPersistLibraryTrayProgram = buildAndPersistLibraryTrayProgram;
+        window.clearLibraryTraySelectionSilent = clearLibraryTraySelectionSilent;
+        window.openPostAssignSaveToLibraryPrompt = openPostAssignSaveToLibraryPrompt;
+        window.confirmPostAssignSaveToLibrary = confirmPostAssignSaveToLibrary;
 
         function switchExDetailTab(tab) {
             document.getElementById('btnExDetailTabForm').classList.toggle('active', tab === 'form');

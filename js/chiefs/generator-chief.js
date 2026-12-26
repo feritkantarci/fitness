@@ -4391,9 +4391,6 @@ Türkçe, sade, motive edici ve net yaz.`;
                                 <button type="button" class="wk-card-btn-action" onclick="promptAssignGeneratedToAnyDay()">
                                     Gün Seç
                                 </button>
-                                <button type="button" class="wk-card-btn-action" onclick="saveGeneratedToLibrary()">
-                                    Kaydet
-                                </button>
                             </div>
                         </div>
 
@@ -4439,6 +4436,9 @@ Türkçe, sade, motive edici ve net yaz.`;
                     </div>`;
             const dockHtml = listModeActive
                 ? `<div class="wk-carousel-dock wk-dock-dual">
+                        <button type="button" class="wk-dock-assign-btn" onclick="saveGeneratedToLibrary()">
+                            Programlarıma Kaydet
+                        </button>
                         <button type="button" class="wk-dock-assign-btn" onclick="promptAssignGeneratedToAnyDay()">
                             Takvime Ata
                         </button>
@@ -4446,19 +4446,26 @@ Türkçe, sade, motive edici ve net yaz.`;
                             <span>${startLabel}</span>
                         </button>
                     </div>`
-                : `<div class="wk-carousel-dock">
-                        <button type="button" class="wk-dock-nav-btn ${currentIdx === 0 ? 'is-disabled' : ''}" id="wkDockPrevBtn" onclick="stepWorkoutCarousel(-1)" aria-label="Önceki Hareket">
-                            ‹
-                        </button>
-                        <button type="button" class="wk-dock-assign-btn" onclick="promptAssignGeneratedToAnyDay()">
-                            Takvime Ata
-                        </button>
-                        <button type="button" class="wk-dock-start-btn" onclick="${startAction}">
-                            <span>${startLabel}</span>
-                        </button>
-                        <button type="button" class="wk-dock-nav-btn ${currentIdx >= totalCards - 1 ? 'is-disabled' : ''}" id="wkDockNextBtn" onclick="stepWorkoutCarousel(1)" aria-label="Sonraki Hareket">
-                            ›
-                        </button>
+                : `<div class="wk-carousel-dock wk-dock-cards-stack">
+                        <div class="wk-dock-cards-actions">
+                            <button type="button" class="wk-dock-assign-btn" onclick="saveGeneratedToLibrary()">
+                                Programlarıma Kaydet
+                            </button>
+                            <button type="button" class="wk-dock-assign-btn" onclick="promptAssignGeneratedToAnyDay()">
+                                Takvime Ata
+                            </button>
+                        </div>
+                        <div class="wk-dock-cards-row">
+                            <button type="button" class="wk-dock-nav-btn ${currentIdx === 0 ? 'is-disabled' : ''}" id="wkDockPrevBtn" onclick="stepWorkoutCarousel(-1)" aria-label="Önceki Hareket">
+                                ‹
+                            </button>
+                            <button type="button" class="wk-dock-start-btn" onclick="${startAction}">
+                                <span>${startLabel}</span>
+                            </button>
+                            <button type="button" class="wk-dock-nav-btn ${currentIdx >= totalCards - 1 ? 'is-disabled' : ''}" id="wkDockNextBtn" onclick="stepWorkoutCarousel(1)" aria-label="Sonraki Hareket">
+                                ›
+                            </button>
+                        </div>
                     </div>`;
 
             const headerInfoIconSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;

@@ -3282,6 +3282,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         const listShellHtml = ctx.buildWorkoutCardsCarouselHtml(sampleW, 'generated');
         const listHidesStoryAndCounter = defaultIsList &&
           listShellHtml.includes('id="wkListView"') &&
+          listShellHtml.includes('Programlarıma Kaydet') &&
           !listShellHtml.includes('id="wkStoryBarsWrap"') &&
           !listShellHtml.includes('id="wkCarouselCounter"');
 
@@ -3302,6 +3303,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           />\s*Değiştir\s*</.test(cardsHtml) &&
           !cardsHtml.includes('Alternatif') &&
           !cardsHtml.includes('Rastgele') &&
+          cardsHtml.includes('Programlarıma Kaydet') &&
+          !cardsHtml.includes('onclick="saveGeneratedToLibrary()">\n                                    Kaydet') &&
           !cardTrackHtml.includes('wk-i-badge') &&
           cssCode.includes('#generatorTab .wk-carousel-wrap .wk-card-media-box');
 
@@ -6344,6 +6347,100 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           const cardioNoMediaWrapOk = !cardioGridHtml.includes('lib-card-media-wrap');
           switchLibraryExerciseMode('fitness');
 
+          // Kütüphane tepsisinden isim verip Güne Ata -> Programlarıma otomatik kaydetmez, yalnızca seçilen tek güne atar ve Evet/Hayır sorar
+          customRoutineState.exercises = [
+            { exId: 'db_bench_press', sets: 3, reps: '8-12', weight: '' },
+            { exId: 'bw_hollow_body', sets: 3, reps: '30 sn', weight: '' }
+          ];
+          openLibraryProgramSummaryModal();
+          const trayModalHtml = String(document.getElementById('addToProgModalBody')?.innerHTML || '');
+          const trayHasDualButtons = trayModalHtml.includes('Programlarıma Kaydet') && trayModalHtml.includes('Güne Ata');
+          const trayInput = document.getElementById('libTrayTitleInput');
+          if (trayInput) trayInput.value = 'T81 Tepsi Programı';
+          const trayAssignedProg = finishLibraryTrayAction('assign_day');
+          const beforeAssignSaved = getUserCustomPrograms(uid).some(p => p.id === trayAssignedProg?.id);
+
+          const todayDt = new Date();
+          todayDt.setHours(0, 0, 0, 0);
+          const twoWkLaterDt = new Date(todayDt.getFullYear(), todayDt.getMonth(), todayDt.getDate() + 14);
+          const oneWkLaterDt = new Date(todayDt.getFullYear(), todayDt.getMonth(), todayDt.getDate() + 7);
+          const threeWkLaterDt = new Date(todayDt.getFullYear(), todayDt.getMonth(), todayDt.getDate() + 21);
+          const twoWkLaterYMD = formatDateYMD(twoWkLaterDt);
+          const todayDow = todayDt.getDay();
+          const prevTodayPlan = getPlanForDate(todayDt);
+          executeAssignWorkoutToDay(todayDow, twoWkLaterYMD, 'current');
+
+          const promptOpened = Boolean(
+            document.getElementById('addToProgramOptionsModal')?.classList.contains('active') &&
+            String(document.getElementById('addToProgModalBody')?.innerHTML || '').includes('Programlarıma da kaydedilsin mi?')
+          );
+          confirmPostAssignSaveToLibrary(false);
+          const notSavedOnNo = !getUserCustomPrograms(uid).some(p => p.id === trayAssignedProg?.id);
+          const assignedOnlyToTargetDay = Boolean(
+            getPlanForDate(twoWkLaterDt)?.id === trayAssignedProg?.id &&
+            getPlanForDate(todayDt)?.id !== trayAssignedProg?.id &&
+            getPlanForDate(todayDt)?.id === prevTodayPlan?.id &&
+            getPlanForDate(oneWkLaterDt)?.id !== trayAssignedProg?.id &&
+            getPlanForDate(threeWkLaterDt)?.id !== trayAssignedProg?.id
+          );
+
+          customRoutineState.exercises = [
+            { exId: 'db_goblet_squat', sets: 3, reps: '10', weight: '' }
+          ];
+          openLibraryProgramSummaryModal();
+          const trayInput2 = document.getElementById('libTrayTitleInput');
+          if (trayInput2) trayInput2.value = 'T81 Onaylı Program';
+          const trayAssignedProg2 = finishLibraryTrayAction('assign_day');
+          executeAssignWorkoutToDay(todayDow, formatDateYMD(threeWkLaterDt), 'current');
+          confirmPostAssignSaveToLibrary(true);
+          const savedOnYes = getUserCustomPrograms(uid).some(p => p.id === trayAssignedProg2?.id && p.title === 'T81 Onaylı Program');
+          // Temizle ki sonraki copyBtnText/count kontrolleri etkilenmesin
+          if (trayAssignedProg2?.id) removeUserCustomProgram(trayAssignedProg2.id, uid);
+
+          const traySavedOk = Boolean(
+            trayAssignedProg &&
+            trayAssignedProg.title === 'T81 Tepsi Programı' &&
+            !beforeAssignSaved &&
+            promptOpened &&
+            notSavedOnNo &&
+            assignedOnlyToTargetDay &&
+            savedOnYes &&
+            Array.isArray(customRoutineState.exercises) && customRoutineState.exercises.length === 0
+          );
+
+          // Kayıtlı program isim değiştirme -> Üstüne Yaz (takvim başlığı dahil senkron) -> Değiştirip Farklı Kaydet ile türetme
+          updateLibraryProgramDraftTitle(progId, 'T81 Yeni İsim');
+          const dirtyAfterRenameOnly = Boolean(
+            document.getElementById('savedProgramsList')?.innerHTML.includes('Kaydedilmedi') &&
+            document.getElementById('savedProgramsList')?.innerHTML.includes('Üstüne Yaz')
+          );
+          const renameOverwriteOk = overwriteSavedProgramDraft(progId) === true;
+          const renamedOrig = getUserCustomPrograms(uid).find(p => p && p.id === progId);
+          const renamedSched = getWeeklySchedule(uid)[0];
+          const renameSyncedOk = Boolean(
+            renameOverwriteOk &&
+            renamedOrig && renamedOrig.title === 'T81 Yeni İsim' &&
+            renamedSched && renamedSched.id === progId && renamedSched.title === 'T81 Yeni İsim'
+          );
+
+          updateLibraryProgramDraftTitle(progId, 'T81 Türetilmiş Program');
+          openLibProgramPickerModal(progId, 'add', null);
+          pickLibProgramExercise('db_goblet_squat');
+          closeLibProgramPickerModal();
+          openSavedProgramSaveAsInline(progId);
+          const derivedProg = confirmSaveAsNewLibraryProgram(progId);
+          const allAfterDerive = getUserCustomPrograms(uid);
+          const derivedOk = Boolean(
+            derivedProg &&
+            derivedProg.title === 'T81 Türetilmiş Program' &&
+            derivedProg.exercises.length === 3 &&
+            allAfterDerive.some(p => p.id === progId && p.title === 'T81 Yeni İsim' && p.exercises.length === 2)
+          );
+
+          // Klasik şablonda Güne Ata butonu bulunmalı
+          const officialPaneHtml = String(document.getElementById('officialProgramsList')?.innerHTML || '');
+          const officialHasAssignBtn = officialPaneHtml.includes('Güne Ata') && officialPaneHtml.includes('assignOfficialRoutineToCalendar');
+
           setUserExcludedExerciseIds(origEx);
           return {
             cleanOnOpen, excludedHiddenInPicker, addedOk, dirtyShown,
@@ -6352,7 +6449,8 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             copyCardioOk, copyTimeOk, copyBenchOk, origUnchangedAfterCopy,
             overwriteSynced, offCleanOnOpen, offHasNoOverwrite, offCopyOk, offStillIntact,
             legacyHealedOk, replaceSameMuscleDefaultOk,
-            allShortNamesClean, cardioNoDiagramOk, cardioNoMediaWrapOk
+            allShortNamesClean, cardioNoDiagramOk, cardioNoMediaWrapOk,
+            trayHasDualButtons, traySavedOk, dirtyAfterRenameOnly, renameSyncedOk, derivedOk, officialHasAssignBtn
           };
         })()`, ctx);
 
@@ -6364,6 +6462,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           && res.overwriteSynced && res.offCleanOnOpen && res.offHasNoOverwrite && res.offCopyOk && res.offStillIntact
           && res.legacyHealedOk && res.replaceSameMuscleDefaultOk
           && res.allShortNamesClean && res.cardioNoDiagramOk && res.cardioNoMediaWrapOk
+          && res.trayHasDualButtons && res.traySavedOk && res.dirtyAfterRenameOnly && res.renameSyncedOk && res.derivedOk && res.officialHasAssignBtn
         );
         return { ok, actual: JSON.stringify(res) };
       }

@@ -6839,32 +6839,42 @@ KURALLAR:
         function executeAssignWorkoutToDay(dayIdx, dateStr = null, targetWeek = 'current') {
             if (!pendingWorkoutToAssign) return;
             const workout = pendingWorkoutToAssign;
+            const shouldOfferLibrarySave = Boolean(workout && workout._offerSaveToLibraryAfterAssign);
             const user = getActiveUser();
             const uid = user ? user.id : 'default';
             const dayName = DAY_NAMES_TR[dayIdx] || '';
             const todayDate = new Date();
             const todayIdx = todayDate.getDay();
             const todayYMD = typeof formatDateYMD === 'function' ? formatDateYMD(todayDate) : '';
-            const isAssigningToToday = (targetWeek === 'current' && (dayIdx === todayIdx || dateStr === todayYMD));
 
-            const details = (workout.exercises && Array.isArray(workout.exercises)) 
-                ? workout 
+            const hasExplicitDate = Boolean(dateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim()));
+            const resolvedTargetDateStr = hasExplicitDate
+                ? String(dateStr).trim()
+                : resolveScheduleDateStr(dayIdx, (dayIdx === todayIdx && targetWeek !== 'next' ? todayYMD : null), targetWeek === 'next' ? 1 : 0);
+            const isAssigningToToday = resolvedTargetDateStr
+                ? (resolvedTargetDateStr === todayYMD)
+                : (targetWeek === 'current' && dayIdx === todayIdx);
+
+            const details = (workout.exercises && Array.isArray(workout.exercises))
+                ? workout
                 : ((typeof getWorkoutDetailsForPlan === 'function' ? getWorkoutDetailsForPlan(workout) : null) || workout);
-            const exercisesList = details.exercises || [];
-            const cleanTitle = details.title || workout.title || `${dayName} Antrenmanı`;
+            const cleanDetails = JSON.parse(JSON.stringify(details));
+            delete cleanDetails._offerSaveToLibraryAfterAssign;
+            if (resolvedTargetDateStr) cleanDetails.date = resolvedTargetDateStr;
+
+            const exercisesList = cleanDetails.exercises || [];
+            const cleanTitle = cleanDetails.title || workout.title || `${dayName} Antrenmanı`;
 
             const planObj = {
                 id: workout.id || ('assigned_' + dayIdx + '_' + Date.now()),
                 title: cleanTitle,
                 type: workout.type || (workout.isCustom ? 'custom_saved' : 'custom_generated'),
-                desc: `${exercisesList.length} Hareket • ${details.duration || 45} Dk`,
+                desc: `${exercisesList.length} Hareket • ${cleanDetails.duration || 45} Dk`,
                 rest: false,
-                customWorkout: JSON.parse(JSON.stringify(details))
+                date: resolvedTargetDateStr || undefined,
+                customWorkout: cleanDetails
             };
 
-            const resolvedTargetDateStr = (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr))
-                ? dateStr
-                : resolveScheduleDateStr(dayIdx, dateStr || (dayIdx === todayIdx && targetWeek !== 'next' ? todayYMD : null), targetWeek === 'next' ? 1 : 0);
             syncDayPlanToDateAndWeek(dayIdx, resolvedTargetDateStr, planObj, uid, targetWeek === 'next');
             if (typeof calendarScreenState !== 'undefined' && resolvedTargetDateStr) {
                 calendarScreenState.anchorDate = new Date(resolvedTargetDateStr + 'T00:00:00');
@@ -6889,6 +6899,10 @@ KURALLAR:
                 } catch(e) {}
             }
 
+            if (shouldOfferLibrarySave && typeof clearLibraryTraySelectionSilent === 'function') {
+                clearLibraryTraySelectionSilent();
+            }
+
             closeAssignWorkoutCalendarModal();
 
             if (typeof renderActiveWorkout === 'function') renderActiveWorkout();
@@ -6908,6 +6922,9 @@ KURALLAR:
             }
             if (typeof showToast === 'function') {
                 showToast(`"${cleanTitle}" ${targetLabel} gününe planlandı.`);
+            }
+            if (shouldOfferLibrarySave && typeof openPostAssignSaveToLibraryPrompt === 'function') {
+                openPostAssignSaveToLibraryPrompt(cleanDetails);
             }
         }
         window.executeAssignWorkoutToDay = executeAssignWorkoutToDay;
@@ -9018,7 +9035,7 @@ KURALLAR:
                     return Object.assign({}, restDefault);
                 }
                 // Eski hatadan dolayı haftalık şablonun birebir kopyası diğer haftalara sızdıysa otomatik temizle
-                if (!isCurrentWk && schedule[dayIdx] && ovPlan.id && ovPlan.id === schedule[dayIdx].id
+                if (!isCurrentWk && !ovAssigned && schedule[dayIdx] && ovPlan.id && ovPlan.id === schedule[dayIdx].id
                     && Number(ovPlan.updatedAt || 0) === Number(schedule[dayIdx].updatedAt || 0)) {
                     saveDateScheduleOverride(dStr, null);
                     return Object.assign({}, restDefault);

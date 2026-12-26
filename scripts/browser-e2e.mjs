@@ -861,10 +861,31 @@ async function run() {
         if (ovBtn) ovBtn.click();
       });
       await sleep(160);
+      await page.evaluate(() => {
+        const head = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-head');
+        const isOpen = Boolean(document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-drawer'));
+        if (!isOpen && head) head.click();
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const titleInp = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-title-edit-input');
+        if (titleInp) {
+          titleInp.value = 'E9 Güncel Başlık';
+          titleInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      await sleep(120);
+      await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('[data-lib-prog-card="saved_e9_base"] .lib-prog-save-actions button'));
+        const ovBtn = btns.find(b => b.textContent.trim() === 'Üstüne Yaz');
+        if (ovBtn) ovBtn.click();
+      });
+      await sleep(160);
       const afterOverwrite = await page.evaluate(() => {
         const uid = typeof getActiveUserId === 'function' ? getActiveUserId() : 'demo_guest';
         const list = typeof getUserCustomPrograms === 'function' ? getUserCustomPrograms(uid) : [];
         const orig = list.find(p => p.id === 'saved_e9_base');
+        const titleTxt = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-title')?.innerText || '';
         const metaTxt = document.querySelector('[data-lib-prog-card="saved_e9_base"] .lib-prog-meta')?.innerText || '';
         const sw = document.documentElement.scrollWidth;
         // Temizle
@@ -872,6 +893,8 @@ async function run() {
         if (typeof switchLibrarySubTab === 'function') switchLibrarySubTab('exercises');
         return {
           origLen: orig ? orig.exercises.length : -1,
+          origTitle: orig ? orig.title : '',
+          titleUpdated: titleTxt.includes('E9 Güncel Başlık'),
           metaShows2: metaTxt.includes('2 Hareket'),
           scrollWidth: sw
         };
@@ -883,7 +906,7 @@ async function run() {
         && pickerCheck.modalActive && pickerCheck.clickedAdd && pickerCheck.scrollWidth <= 390
         && afterSaveAs.count === 2 && afterSaveAs.hasOrig && afterSaveAs.hasCopy
         && afterSaveAs.origLen === 3 && afterSaveAs.copyLen === 4
-        && afterOverwrite.origLen === 2 && afterOverwrite.metaShows2 && afterOverwrite.scrollWidth <= 390
+        && afterOverwrite.origLen === 2 && afterOverwrite.origTitle === 'E9 Güncel Başlık' && afterOverwrite.titleUpdated && afterOverwrite.metaShows2 && afterOverwrite.scrollWidth <= 390
       );
       return {
         ok,
