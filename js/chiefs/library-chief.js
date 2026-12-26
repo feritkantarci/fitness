@@ -3353,14 +3353,15 @@
             }
 
             // Muscle breakdown helper with exact biomechanical factors
-            const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category);
+            const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id);
             let pMuscleLabels = '';
             let sMuscleLabels = '';
 
             if (spec.type === 'CONDITIONING' || spec.pFactor === 0) {
                 pMuscleLabels = `<span style="background:rgba(148,163,184,0.15); color:#94a3b8; border:1px solid rgba(148,163,184,0.3); padding:3px 8px; border-radius:12px; font-size:11px; font-weight:700;">Metabolik Kondisyon (0 Set Hipertrofi)</span>`;
             } else {
-                pMuscleLabels = `<span style="background:rgba(245,158,11,0.2); color:var(--gold); border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">${spec.primary} (Ana Kas: +${spec.pFactor.toFixed(2)} Set)</span>`;
+                const allPrimaries = [spec.primary, ...(Array.isArray(spec.extraPrimaries) ? spec.extraPrimaries : [])].filter(Boolean);
+                pMuscleLabels = allPrimaries.map(pM => `<span style="background:rgba(245,158,11,0.2); color:var(--gold); border:1px solid rgba(245,158,11,0.4); padding:3px 8px; border-radius:12px; font-size:11px; font-weight:800;">${escapeHTML(pM)} (Ana Kas: +${spec.pFactor.toFixed(2)} Set)</span>`).join(' ');
             }
 
             if (spec.sec && typeof spec.sec === 'object' && Object.keys(spec.sec).length > 0) {

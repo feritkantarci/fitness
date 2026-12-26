@@ -6482,6 +6482,94 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         );
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T83',
+      owner: 'analytics-guard',
+      title: 'Çift & Çoklu Primer Eşitleme (Eğilerek Arka Omuz Açış + Evrensel Katalog Tutarlılığı)',
+      expected: 'db_rear_delt_fly Omuz (Arka Omuz) ve Sırt (Orta Sırt) bölgelerine doğrudan ana set yazar; tüm çoklu primer hareketler ekstra primerle eşleşir',
+      run: () => {
+        ctx.__seedState();
+        const res = vm.runInContext(`(() => {
+          const uid = 'usr_exam';
+          const today = toIsoDateKeyLocal(new Date());
+          const rearEx = EXERCISES_DB.find(e => e.id === 'db_rear_delt_fly');
+          const cardLabel = getLibExercisePrimaryMuscleText(rearEx);
+          const rearSpec = resolveExerciseBiomechanics(rearEx.name, rearEx.muscle, rearEx.category, rearEx.id);
+
+          localStorage.setItem('celik_kodu_history_' + uid, JSON.stringify([{
+            id: 'log_t83',
+            date: today,
+            timestamp: Date.now(),
+            program: 'T83 Çift Primer Testi',
+            totalVolumeKg: 300,
+            exercises: [{
+              id: 'db_rear_delt_fly',
+              name: rearEx.name,
+              muscle: rearEx.muscle,
+              category: rearEx.category,
+              completedSetsCount: 3,
+              sets: [
+                { setNo: 1, weight: 8, reps: 15, completed: true },
+                { setNo: 2, weight: 8, reps: 15, completed: true },
+                { setNo: 3, weight: 8, reps: 15, completed: true }
+              ]
+            }]
+          }]));
+
+          const a = calculateWeeklyMuscleSufficiency('week_done', 0);
+          const sh = a.muscles.find(m => m.id === 'shoulders');
+          const bk = a.muscles.find(m => m.id === 'back');
+          const shComp = computeMuscleCompartmentMap(sh, 'week_done');
+          const bkComp = computeMuscleCompartmentMap(bk, 'week_done');
+          const rearSt = evaluateCompartmentState(shComp.rear, 'week_done');
+          const midBackSt = evaluateCompartmentState(bkComp.mid, 'week_done');
+
+          const multiMismatchIds = [];
+          EXERCISES_DB.forEach(ex => {
+            if (!ex || ex.category === 'conditioning' || /^cond_/.test(String(ex.id || ''))) return;
+            const normP = normalizeMainMuscleList(ex.primaryMuscles);
+            if (normP.length <= 1) return;
+            const sp = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id);
+            if (!sp || sp.type === 'CONDITIONING' || sp.pFactor === 0) return;
+            const spPrimIds = [ACADEMIC_MUSCLE_TO_ID[sp.primary] || sp.primary, ...((sp.extraPrimaries || []).map(x => ACADEMIC_MUSCLE_TO_ID[x] || x))];
+            const missing = normP.filter(p => !spPrimIds.includes(p));
+            const dupInSec = Object.keys(sp.sec || {}).some(sk => {
+              const sId = ACADEMIC_MUSCLE_TO_ID[sk] || sk;
+              return normP.includes(sId);
+            });
+            if (missing.length > 0 || dupInSec) multiMismatchIds.push(ex.id);
+          });
+
+          return {
+            cardLabel,
+            specPrimary: rearSpec && rearSpec.primary,
+            specExtra: rearSpec && rearSpec.extraPrimaries,
+            secHasBack: Boolean(rearSpec && rearSpec.sec && rearSpec.sec['Sırt'] !== undefined),
+            shDirect: sh && sh.doneDirectSets,
+            bkDirect: bk && bk.doneDirectSets,
+            bkSec: bk && bk.doneSecondarySets,
+            rearWorked: rearSt.isWorked,
+            midBackWorked: midBackSt.isWorked,
+            multiMismatchCount: multiMismatchIds.length,
+            multiMismatchIds
+          };
+        })()`, ctx);
+
+        const ok = Boolean(
+          res.cardLabel === 'Omuz, Sırt' &&
+          res.specPrimary === 'Omuz' &&
+          Array.isArray(res.specExtra) && res.specExtra.includes('Sırt') &&
+          res.secHasBack === false &&
+          res.shDirect >= 2.5 &&
+          res.bkDirect >= 2.5 &&
+          res.bkSec === 0 &&
+          res.rearWorked === true &&
+          res.midBackWorked === true &&
+          res.multiMismatchCount === 0
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 

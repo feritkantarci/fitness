@@ -6841,14 +6841,30 @@ Aşağıdaki JSON şemasında çıktı ver:
 
                         addMuscleVolume(primName, setsCount, fatigueDecay, granPrimName, true);
 
+                        const countedContextPrimaries = new Set([primName]);
+                        const countedGranularPrimaries = new Set([granPrimName]);
+                        if (spec && Array.isArray(spec.extraPrimaries)) {
+                            spec.extraPrimaries.forEach(extraRaw => {
+                                const extraMapped = mapAcademicToContextMuscle(extraRaw);
+                                const extraGran = mapAcademicToGranularMuscle(extraRaw);
+                                const mTarget = (extraMapped && !countedContextPrimaries.has(extraMapped)) ? extraMapped : null;
+                                const gTarget = (extraGran && !countedGranularPrimaries.has(extraGran)) ? extraGran : null;
+                                if (mTarget) countedContextPrimaries.add(mTarget);
+                                if (gTarget) countedGranularPrimaries.add(gTarget);
+                                if (mTarget || gTarget) {
+                                    addMuscleVolume(mTarget, setsCount, fatigueDecay, gTarget, true);
+                                }
+                            });
+                        }
+
                         // Bileşik hareketlerin ikincil kas katkılarını da hesaba kat
                         if (spec && spec.sec && typeof spec.sec === 'object') {
                             Object.entries(spec.sec).forEach(([secRaw, factor]) => {
                                 const secMapped = mapAcademicToContextMuscle(secRaw);
                                 const secGranMapped = mapAcademicToGranularMuscle(secRaw);
                                 const secSets = Math.round(setsCount * (Number(factor) || 0.35) * 10) / 10;
-                                const mTarget = (secMapped && secMapped !== primName) ? secMapped : null;
-                                const gTarget = (secGranMapped && secGranMapped !== granPrimName) ? secGranMapped : null;
+                                const mTarget = (secMapped && !countedContextPrimaries.has(secMapped)) ? secMapped : null;
+                                const gTarget = (secGranMapped && !countedGranularPrimaries.has(secGranMapped)) ? secGranMapped : null;
                                 if (mTarget || gTarget) {
                                     addMuscleVolume(mTarget, secSets, fatigueDecay * 0.65, gTarget, false);
                                 }
@@ -11599,7 +11615,7 @@ KURALLAR:
                     completedExercisesMap[exName] = (completedExercisesMap[exName] || 0) + 1;
 
                     const spec = (typeof resolveExerciseBiomechanics === 'function')
-                        ? resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category)
+                        ? resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id || ex.exId || '')
                         : null;
                     const primName = (spec && spec.primary) ? spec.primary : (ex.muscle || 'Genel');
 
@@ -11608,10 +11624,13 @@ KURALLAR:
                         : (Array.isArray(ex.sets) ? ex.sets.filter(s => s && s.completed).length : (Number(ex.sets) || 3));
 
                     const setsToAdd = cSets > 0 ? cSets : 3;
-                    monthMuscleSets[primName] = (monthMuscleSets[primName] || 0) + setsToAdd;
-                    if (isLastWeek) {
-                        lastWeekMuscleSets[primName] = (lastWeekMuscleSets[primName] || 0) + setsToAdd;
-                    }
+                    const allPrimTargets = Array.from(new Set([primName, ...(spec && Array.isArray(spec.extraPrimaries) ? spec.extraPrimaries : [])].filter(Boolean)));
+                    allPrimTargets.forEach(pName => {
+                        monthMuscleSets[pName] = (monthMuscleSets[pName] || 0) + setsToAdd;
+                        if (isLastWeek) {
+                            lastWeekMuscleSets[pName] = (lastWeekMuscleSets[pName] || 0) + setsToAdd;
+                        }
+                    });
                 });
             });
 

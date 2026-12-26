@@ -3216,6 +3216,44 @@
           }
 };
 
+        function alignBiomechanicsSpecWithCanonicalDb(baseSpec, dbEx) {
+            if (!baseSpec || !dbEx) return baseSpec;
+            if (baseSpec.type === 'CONDITIONING' || baseSpec.pFactor === 0) return baseSpec;
+            if (dbEx.category === 'conditioning' || /^cond_/.test(String(dbEx.id || ''))) return baseSpec;
+            const normP = (typeof normalizeMainMuscleList === 'function')
+                ? normalizeMainMuscleList(dbEx.primaryMuscles)
+                : (Array.isArray(dbEx.primaryMuscles) ? dbEx.primaryMuscles.slice() : []);
+            if (normP.length <= 1) return baseSpec;
+            const primaryNames = Array.from(new Set(normP.map(m => ID_TO_ACADEMIC_NAME[m]).filter(Boolean)));
+            if (primaryNames.length <= 1) return baseSpec;
+            const primName = (baseSpec.primary && primaryNames.includes(baseSpec.primary))
+                ? baseSpec.primary
+                : primaryNames[0];
+            const extraPrimaries = primaryNames.filter(n => n !== primName);
+            const secObj = {};
+            if (baseSpec.sec && typeof baseSpec.sec === 'object') {
+                Object.entries(baseSpec.sec).forEach(([k, v]) => {
+                    if (!primaryNames.includes(k)) secObj[k] = v;
+                });
+            }
+            const pSet = new Set(normP);
+            const normS = ((typeof normalizeMainMuscleList === 'function')
+                ? normalizeMainMuscleList(dbEx.secondaryMuscles)
+                : (Array.isArray(dbEx.secondaryMuscles) ? dbEx.secondaryMuscles.slice() : []))
+                .filter(m => !pSet.has(m));
+            normS.forEach(mId => {
+                const mName = ID_TO_ACADEMIC_NAME[mId];
+                if (mName && !primaryNames.includes(mName) && secObj[mName] === undefined) {
+                    secObj[mName] = 0.35;
+                }
+            });
+            return Object.assign({}, baseSpec, {
+                primary: primName,
+                extraPrimaries,
+                sec: secObj
+            });
+        }
+
         function resolveExerciseBiomechanics(name = '', rawMuscle = '', category = '', exId = '') {
             const cleanExId = String(exId || '').trim();
             const cleanName = normSearchText(name);
@@ -3272,13 +3310,13 @@
             }
 
             if (cleanExId && ACADEMIC_SPECS_BY_ID[cleanExId]) {
-                return ACADEMIC_SPECS_BY_ID[cleanExId];
+                return alignBiomechanicsSpecWithCanonicalDb(ACADEMIC_SPECS_BY_ID[cleanExId], dbEx);
             }
             if (dbEx && ACADEMIC_SPECS_BY_ID[dbEx.id]) {
-                return ACADEMIC_SPECS_BY_ID[dbEx.id];
+                return alignBiomechanicsSpecWithCanonicalDb(ACADEMIC_SPECS_BY_ID[dbEx.id], dbEx);
             }
             if (ACADEMIC_SPECS_BY_ID[name]) {
-                return ACADEMIC_SPECS_BY_ID[name];
+                return alignBiomechanicsSpecWithCanonicalDb(ACADEMIC_SPECS_BY_ID[name], dbEx);
             }
 
             if (dbEx && dbEx.category === 'conditioning') {
@@ -3287,31 +3325,40 @@
 
             for (const [key, val] of Object.entries(ACADEMIC_EXERCISE_SPEC)) {
                 const nk = normSearchText(key);
-                if (cleanName === nk) return val;
+                if (cleanName === nk) return alignBiomechanicsSpecWithCanonicalDb(val, dbEx);
             }
             // Uzun anahtarları önce dene ki 'şınav' -> 'elmas şınav' çarpışması yaşanmasın
             const sortedSpecEntries = Object.entries(ACADEMIC_EXERCISE_SPEC).sort((a, b) => b[0].length - a[0].length);
             for (const [key, val] of sortedSpecEntries) {
                 const nk = normSearchText(key);
                 if (cleanName.includes(nk) || nk.includes(cleanName)) {
-                    return val;
+                    return alignBiomechanicsSpecWithCanonicalDb(val, dbEx);
                 }
             }
 
             if (dbEx && Array.isArray(dbEx.primaryMuscles) && dbEx.primaryMuscles.length > 0) {
-                const primName = ID_TO_ACADEMIC_NAME[dbEx.primaryMuscles[0]] || 'Göğüs';
+                const normP = (typeof normalizeMainMuscleList === 'function')
+                    ? normalizeMainMuscleList(dbEx.primaryMuscles)
+                    : dbEx.primaryMuscles.slice();
+                const primaryNames = Array.from(new Set(normP.map(m => ID_TO_ACADEMIC_NAME[m]).filter(Boolean)));
+                const primName = primaryNames[0] || ID_TO_ACADEMIC_NAME[dbEx.primaryMuscles[0]] || 'Göğüs';
+                const extraPrimaries = primaryNames.slice(1);
+                const pSet = new Set(normP);
+                const normS = ((typeof normalizeMainMuscleList === 'function')
+                    ? normalizeMainMuscleList(dbEx.secondaryMuscles)
+                    : (Array.isArray(dbEx.secondaryMuscles) ? dbEx.secondaryMuscles.slice() : []))
+                    .filter(m => !pSet.has(m));
                 const secObj = {};
-                dbEx.primaryMuscles.slice(1).forEach(mId => {
+                normS.forEach(mId => {
                     const mName = ID_TO_ACADEMIC_NAME[mId];
-                    if (mName && mName !== primName) secObj[mName] = 0.65;
-                });
-                (dbEx.secondaryMuscles || []).forEach(mId => {
-                    const mName = ID_TO_ACADEMIC_NAME[mId];
-                    if (mName && mName !== primName && !secObj[mName]) secObj[mName] = 0.35;
+                    if (mName && mName !== primName && !extraPrimaries.includes(mName) && !secObj[mName]) {
+                        secObj[mName] = 0.35;
+                    }
                 });
                 return {
                     primary: primName,
-                    pFactor: dbEx.primaryMuscles.length > 1 ? 0.85 : 1.0,
+                    extraPrimaries,
+                    pFactor: primaryNames.length > 1 ? 0.85 : 1.0,
                     sec: secObj,
                     type: dbEx.equipment === 'bodyweight' ? 'BODYWEIGHT_STRENGTH' : 'HEAVY_COMPOUND',
                     sfr: 'HIGH',
@@ -3523,7 +3570,7 @@
                         : (Array.isArray(ex.sets) ? ex.sets.filter(s => s && s.completed).length : (Number(ex.sets) || 0));
                     if (cSets <= 0) return;
 
-                    const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category);
+                    const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id || ex.exId || '');
                     if (!spec || spec.type === 'CONDITIONING' || spec.pFactor === 0) {
                         return; // Metabolik dayanıklılık hipertrofi set havuzuna eklenmez
                     }
@@ -3612,7 +3659,7 @@
 
                 details.exercises.forEach(ex => {
                     const pSets = Number(ex.targetSets || ex.sets) || (details.scheme && Number(details.scheme.sets)) || 3;
-                    const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category);
+                    const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id || ex.exId || '');
                     if (!spec || spec.type === 'CONDITIONING' || spec.pFactor === 0) {
                         return;
                     }
@@ -5570,12 +5617,19 @@
                         computedLogVol += exVol;
                         if (cSets === 0 && exVol === 0) return;
 
-                        const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category);
+                        const spec = resolveExerciseBiomechanics(ex.name, ex.muscle, ex.category, ex.id || ex.exId || '');
                         const normExName = normSearchText(ex.name || '');
                         const isRearOrPullShoulder = /face pull|rear delt|arka omuz|ters fly|reverse fly|pull apart|halo|high pull|snatch|cuban/.test(normExName);
                         const shares = [];
                         if (spec.primary && spec.pFactor > 0) {
                             shares.push({ muscle: spec.primary, factor: spec.pFactor });
+                        }
+                        if (Array.isArray(spec.extraPrimaries)) {
+                            spec.extraPrimaries.forEach(ep => {
+                                if (ep && spec.pFactor > 0 && !shares.some(s => s.muscle === ep)) {
+                                    shares.push({ muscle: ep, factor: spec.pFactor });
+                                }
+                            });
                         }
                         if (spec.sec && typeof spec.sec === 'object') {
                             Object.entries(spec.sec).forEach(([mName, factor]) => {
