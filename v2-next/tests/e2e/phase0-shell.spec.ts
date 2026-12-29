@@ -37,9 +37,15 @@ test.describe('Phase 0 Yalın Koyu visual shell', () => {
     expect(cspHeader).not.toContain('wasm-unsafe-eval');
     expect(cspHeader).not.toMatch(/https:\/\/\*/);
 
-    // Dark canvas surface (#0B0A14)
-    const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bodyBg).toBe('rgb(11, 10, 20)');
+    // Dark canvas surface (#0B0A14) and overflow-x: clip so sticky header stays anchored
+    const rootStyles = await page.evaluate(() => ({
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      htmlOverflowX: getComputedStyle(document.documentElement).overflowX,
+      bodyOverflowX: getComputedStyle(document.body).overflowX,
+    }));
+    expect(rootStyles.bodyBg).toBe('rgb(11, 10, 20)');
+    expect(rootStyles.htmlOverflowX).toBe('clip');
+    expect(rootStyles.bodyOverflowX).toBe('clip');
 
     // Single-line header with ÇELİK KODU
     const brand = page.locator('header').getByText('ÇELİK KODU', { exact: true });
@@ -85,23 +91,72 @@ test.describe('Phase 0 Yalın Koyu visual shell', () => {
     const navOverflow = await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(navOverflow).toBe(true);
 
-    // Hollow i info modal opens with role="dialog" and closes via ✕ button
+    // Hollow i info modal opens via portal on document.body, sits above bottom nav,
+    // locks body scroll, transfers & traps focus, and restores state on ✕ / Escape
     const infoTrigger = page.getByRole('button', { name: 'Uygulama bilgisi' });
     await expect(infoTrigger).toBeVisible();
     await infoTrigger.click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+
+    const modalStacking = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"]');
+      const header = document.querySelector('header');
+      const navEl = document.querySelector('nav');
+      const overlay = dlg?.parentElement ?? null;
+      const navRect = navEl?.getBoundingClientRect();
+      const topAtNav = navRect
+        ? document.elementFromPoint(navRect.left + navRect.width / 2, navRect.top + navRect.height / 2)
+        : null;
+      return {
+        overlayParentIsBody: overlay?.parentElement === document.body,
+        insideHeader: header ? header.contains(dlg) : false,
+        hitOverlayOverNav: Boolean(overlay && topAtNav && overlay.contains(topAtNav)),
+        hitNavDirectly: Boolean(navEl && topAtNav && navEl.contains(topAtNav)),
+        bodyOverflow: document.body.style.overflow,
+        focusInsideDialog: Boolean(dlg && dlg.contains(document.activeElement)),
+      };
+    });
+    expect(modalStacking.overlayParentIsBody).toBe(true);
+    expect(modalStacking.insideHeader).toBe(false);
+    expect(modalStacking.hitOverlayOverNav).toBe(true);
+    expect(modalStacking.hitNavDirectly).toBe(false);
+    expect(modalStacking.bodyOverflow).toBe('hidden');
+    expect(modalStacking.focusInsideDialog).toBe(true);
+
+    // Focus trap keeps Tab and Shift+Tab inside the open dialog
+    for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      const stillInside = await page.evaluate(() => {
+        const dlg = document.querySelector('[role="dialog"]');
+        return Boolean(dlg && dlg.contains(document.activeElement));
+      });
+      expect(stillInside).toBe(true);
+    }
+
     const closeBtn = dialog.getByRole('button', { name: 'Kapat' });
     await expect(closeBtn).toHaveText('✕');
     await closeBtn.click();
     await expect(dialog).toBeHidden();
+    const afterClose = await page.evaluate(() => ({
+      bodyOverflow: document.body.style.overflow,
+      focusedLabel: document.activeElement?.getAttribute('aria-label'),
+    }));
+    expect(afterClose.bodyOverflow).toBe('');
+    expect(afterClose.focusedLabel).toBe('Uygulama bilgisi');
 
-    // Info modal also closes via Escape
+    // Info modal also closes via Escape and restores focus & body scroll
     await infoTrigger.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    const afterEscape = await page.evaluate(() => ({
+      bodyOverflow: document.body.style.overflow,
+      focusedLabel: document.activeElement?.getAttribute('aria-label'),
+    }));
+    expect(afterEscape.bodyOverflow).toBe('');
+    expect(afterEscape.focusedLabel).toBe('Uygulama bilgisi');
 
     // PWA manifest endpoint
     const manifestRes = await request.get('/manifest.webmanifest');
