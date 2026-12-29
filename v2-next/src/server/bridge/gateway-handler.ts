@@ -1,3 +1,4 @@
+import { getApps } from 'firebase-admin/app';
 import { maskGatewayErrorText } from './error-mask';
 import {
   assertBridgeCloudWriteAllowed,
@@ -9,6 +10,7 @@ import {
   createDistributedPushLock,
   createFirestoreLockStore,
   createInMemoryLockStore,
+  type DistributedLockStore,
   type WithLockOptions,
 } from './distributed-lock';
 import {
@@ -234,6 +236,18 @@ async function fetchCentralMasterCatalogFromFirestore(
   };
 }
 
+function isFirebaseAdminConfigured(): boolean {
+  return Boolean(
+    getApps().length > 0 ||
+      (process.env.FIREBASE_ADMIN_CLIENT_EMAIL?.trim() &&
+        process.env.FIREBASE_ADMIN_PRIVATE_KEY?.trim()) ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true' ||
+      process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim() ||
+      process.env.FIRESTORE_EMULATOR_HOST?.trim()
+  );
+}
+
 let defaultPushLock:
   | ReturnType<typeof createDistributedPushLock>
   | null = null;
@@ -242,21 +256,51 @@ function getDefaultPushLock() {
   if (defaultPushLock) return defaultPushLock;
   const fallbackStore = createInMemoryLockStore();
 
-  const lazyStore = {
+  const resolveConfiguredFirestoreStore = (): DistributedLockStore => {
+    try {
+      const { db } = getFirebaseAdminServices();
+      return createFirestoreLockStore(db);
+    } catch {
+      throw new BridgeHttpError(
+        'Saat gönderim kilidi servisi başlatılamadı.',
+        503,
+        'push-lock'
+      );
+    }
+  };
+
+  const lazyStore: DistributedLockStore = {
     async tryAcquire(lockKey: string, ownerId: string, ttlMs: number): Promise<boolean> {
-      try {
-        const { db } = getFirebaseAdminServices();
-        return await createFirestoreLockStore(db).tryAcquire(lockKey, ownerId, ttlMs);
-      } catch {
+      if (!isFirebaseAdminConfigured()) {
         return fallbackStore.tryAcquire(lockKey, ownerId, ttlMs);
+      }
+      const firestoreStore = resolveConfiguredFirestoreStore();
+      try {
+        return await firestoreStore.tryAcquire(lockKey, ownerId, ttlMs);
+      } catch (err) {
+        if (err instanceof BridgeHttpError) throw err;
+        throw new BridgeHttpError(
+          'Saat gönderim kilidi geçici olarak kullanılamıyor.',
+          503,
+          'push-lock'
+        );
       }
     },
     async release(lockKey: string, ownerId: string): Promise<void> {
-      try {
-        const { db } = getFirebaseAdminServices();
-        await createFirestoreLockStore(db).release(lockKey, ownerId);
-      } catch {
+      if (!isFirebaseAdminConfigured()) {
         await fallbackStore.release(lockKey, ownerId);
+        return;
+      }
+      const firestoreStore = resolveConfiguredFirestoreStore();
+      try {
+        await firestoreStore.release(lockKey, ownerId);
+      } catch (err) {
+        if (err instanceof BridgeHttpError) throw err;
+        throw new BridgeHttpError(
+          'Saat gönderim kilidi serbest bırakılamadı.',
+          503,
+          'push-lock'
+        );
       }
     },
   };
@@ -799,51 +843,71 @@ export function createGatewayHandler(deps: GatewayDeps = {}) {
         }`;
         const lock = deps.pushLock ?? getDefaultPushLock();
 
-        const pushResult = await lock.withLock(lockKey, async () => {
-          if (tredict && Array.isArray(planPayload?.planTrainings) && planPayload.planTrainings.length > 0) {
-            const createdWorkouts = await addTredictStrengthTrainingsToLiveCalendar(
-              tredict,
-              planPayload.planTrainings,
-              tzOffsetMinutes,
-              fetchFn
-            );
-            return {
-              status: 200,
-              body: {
-                ok: true,
-                provider: 'tredict_live_calendar',
-                directCalendarSync: true,
-                count: createdWorkouts.length,
-                workouts: createdWorkouts,
-              },
-            };
-          }
+        let pushResult: { status: number; body: Record<string, unknown> };
+        try {
+          pushResult = await lock.withLock(lockKey, async () => {
+            if (
+              tredict &&
+              Array.isArray(planPayload?.planTrainings) &&
+              planPayload.planTrainings.length > 0
+            ) {
+              const createdWorkouts = await addTredictStrengthTrainingsToLiveCalendar(
+                tredict,
+                planPayload.planTrainings,
+                tzOffsetMinutes,
+                fetchFn
+              );
+              return {
+                status: 200,
+                body: {
+                  ok: true,
+                  provider: 'tredict_live_calendar',
+                  directCalendarSync: true,
+                  count: createdWorkouts.length,
+                  workouts: createdWorkouts,
+                },
+              };
+            }
 
-          if (intervalsToken && Array.isArray(body.intervalsEvents) && body.intervalsEvents.length > 0) {
-            const created = await callIntervalsApi(
-              '/athlete/0/events/bulk?upsert=true',
-              'POST',
-              body.intervalsEvents,
-              intervalsToken,
-              fetchFn
-            );
-            return {
-              status: 200,
-              body: {
-                ok: true,
-                provider: 'intervals.icu',
-                directCalendarSync: true,
-                count: Array.isArray(created) ? created.length : 1,
-                events: created,
-              },
-            };
-          }
+            if (
+              intervalsToken &&
+              Array.isArray(body.intervalsEvents) &&
+              body.intervalsEvents.length > 0
+            ) {
+              const created = await callIntervalsApi(
+                '/athlete/0/events/bulk?upsert=true',
+                'POST',
+                body.intervalsEvents,
+                intervalsToken,
+                fetchFn
+              );
+              return {
+                status: 200,
+                body: {
+                  ok: true,
+                  provider: 'intervals.icu',
+                  directCalendarSync: true,
+                  count: Array.isArray(created) ? created.length : 1,
+                  events: created,
+                },
+              };
+            }
 
-          return {
-            status: 400,
-            body: { ok: false, error: 'Geçersiz antrenman planı veya eksik Tredict anahtarı.' },
-          };
-        });
+            return {
+              status: 400,
+              body: { ok: false, error: 'Geçersiz antrenman planı veya eksik Tredict anahtarı.' },
+            };
+          });
+        } catch (lockErr) {
+          if (lockErr instanceof BridgeHttpError) {
+            throw lockErr;
+          }
+          const msg = lockErr instanceof Error ? lockErr.message : String(lockErr);
+          if (/kilidi zaman aşımına uğradı|lock.*timeout/i.test(msg)) {
+            throw new BridgeHttpError(msg, 409, 'push-lock');
+          }
+          throw new BridgeHttpError(msg, 503, 'push-lock');
+        }
 
         return jsonResponse(pushResult.status, pushResult.body, origin);
       }
@@ -893,9 +957,17 @@ export function createGatewayHandler(deps: GatewayDeps = {}) {
           return jsonResponse(400, { ok: false, error: 'Aktivite ID gerekli.' }, origin);
         }
 
-        if (String(actId).startsWith('i') && intervalsToken) {
+        const actIdStr = String(actId).trim();
+        if (!/^[a-zA-Z0-9_-]+$/.test(actIdStr)) {
+          return jsonResponse(400, { ok: false, error: 'Geçersiz aktivite kimliği' }, origin);
+        }
+
+        if (actIdStr.startsWith('i') && intervalsToken) {
+          if (!/^i[a-zA-Z0-9_-]+$/.test(actIdStr)) {
+            return jsonResponse(400, { ok: false, error: 'Geçersiz aktivite kimliği' }, origin);
+          }
           const updated = await callIntervalsApi(
-            `/activity/${actId}`,
+            `/activity/${encodeURIComponent(actIdStr)}`,
             'PUT',
             {
               name: body.title,
@@ -916,8 +988,8 @@ export function createGatewayHandler(deps: GatewayDeps = {}) {
         }
 
         const updated = await tredict.callTool('activity-update', {
-          id: actId,
-          activityId: actId,
+          id: actIdStr,
+          activityId: actIdStr,
           title: body.title,
           notes: body.notes,
         });

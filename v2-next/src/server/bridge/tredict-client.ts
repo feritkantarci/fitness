@@ -541,6 +541,19 @@ interface DecisionChange {
   workoutId?: string;
 }
 
+function isValidDecisionUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'www.tredict.com' || parsed.hostname === 'tredict.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function confirmAndDeleteCalendarBatch(
   tredict: TredictClient,
   deleteIds: string[],
@@ -557,6 +570,9 @@ export async function confirmAndDeleteCalendarBatch(
       | { decisionUrl?: string; changes?: DecisionChange[] }
       | undefined;
     if (!sc?.decisionUrl || !Array.isArray(sc.changes)) continue;
+    if (!isValidDecisionUrl(sc.decisionUrl)) {
+      throw new BridgeHttpError('Geçersiz Tredict karar adresi.', 502, 'tredict-upstream');
+    }
 
     for (const chg of sc.changes) {
       if (chg.action !== 'delete' || !chg.requestToken || !chg.workoutId) continue;
@@ -566,6 +582,14 @@ export async function confirmAndDeleteCalendarBatch(
         signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({ requestToken: chg.requestToken, decision: 'confirm' }),
       });
+      if (!decRes.ok) {
+        const errText = await decRes.text().catch(() => '');
+        throw new BridgeHttpError(
+          `Tredict karar servisi HTTP ${decRes.status}: ${errText.slice(0, 160)}`,
+          502,
+          'tredict-upstream'
+        );
+      }
       const dec = (await decRes.json()) as { allowedToken?: string } | null;
       if (dec?.allowedToken) {
         await tredict.callTool('delete-calendar-training', {
@@ -684,7 +708,7 @@ export async function addTredictStrengthTrainingsToLiveCalendar(
       | { decisionUrl?: string; changes?: DecisionChange[] }
       | undefined;
 
-    if (!sc || !sc.decisionUrl || !Array.isArray(sc.changes) || !sc.changes.length) {
+    if (!sc || !isValidDecisionUrl(sc.decisionUrl) || !Array.isArray(sc.changes) || !sc.changes.length) {
       throw new BridgeHttpError(
         typeof uiRes?.rawText === 'string' && uiRes.rawText
           ? uiRes.rawText
@@ -703,6 +727,14 @@ export async function addTredictStrengthTrainingsToLiveCalendar(
         signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({ requestToken: chg.requestToken, decision: 'confirm' }),
       });
+      if (!decResp.ok) {
+        const errText = await decResp.text().catch(() => '');
+        throw new BridgeHttpError(
+          `Tredict karar servisi HTTP ${decResp.status}: ${errText.slice(0, 160)}`,
+          502,
+          'tredict-upstream'
+        );
+      }
       const decRes = (await decResp.json()) as { allowedToken?: string } | null;
       if (decRes?.allowedToken) {
         tokens.push({

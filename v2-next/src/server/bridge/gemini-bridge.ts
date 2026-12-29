@@ -124,7 +124,10 @@ export async function generateWithGeminiBridge(
   params: GeminiGenerateParams
 ): Promise<GeminiGenerateResult> {
   const fetchFn = params.fetchFn ?? globalThis.fetch;
-  const maxTokens = Math.min(65_536, Math.max(64, Number(params.maxTokens || 32_768)));
+  const rawMaxTokens = Number(params.maxTokens);
+  const maxTokens = Number.isFinite(rawMaxTokens)
+    ? Math.min(65_536, Math.max(64, Math.round(rawMaxTokens)))
+    : 32_768;
   const deadline = Date.now() + 11_500;
   let lastErr = 'Gemini yanıt üretemedi.';
 

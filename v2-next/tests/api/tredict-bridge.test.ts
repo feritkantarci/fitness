@@ -843,4 +843,175 @@ describe('POST delete-dates, POST activity-update & 1 MiB body cap', () => {
     const data = await res.json();
     expect(data.ok).toBe(false);
   });
+
+  it('rejects > 1 MiB ReadableStream without Content-Length and with spoofed small Content-Length with HTTP 413', async () => {
+    const gw = createTestGateway();
+    const makeOversizedStream = () =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          const chunk = new Uint8Array(64 * 1024).fill(120); // 'x'
+          for (let i = 0; i < 18; i++) {
+            controller.enqueue(chunk);
+          }
+          controller.close();
+        },
+      });
+
+    const reqWithoutLength = new Request('https://v2.fitness.kantarci.io/api/tredict/ai-generate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer approved-token',
+      },
+      body: makeOversizedStream(),
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+    const rNoLen = await gw(reqWithoutLength);
+    expect(rNoLen.status).toBe(413);
+
+    const reqSpoofedLength = new Request('https://v2.fitness.kantarci.io/api/tredict/ai-generate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': '10',
+        Authorization: 'Bearer approved-token',
+      },
+      body: makeOversizedStream(),
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+    const rSpoofed = await gw(reqSpoofedLength);
+    expect(rSpoofed.status).toBe(413);
+  });
+
+  it('rejects malformed JSON body with HTTP 400', async () => {
+    const gw = createTestGateway();
+    const res = await gw(
+      new Request('https://v2.fitness.kantarci.io/api/tredict/ai-generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer approved-token',
+        },
+        body: '{not-valid-json',
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ ok: false });
+  });
+
+  it('rejects invalid activity-update ID (e.g. path traversal) with HTTP 400 without calling upstream', async () => {
+    const fetchFn = vi.fn();
+    const gw = createTestGateway({ fetchFn: fetchFn as typeof fetch });
+
+    const res = await gw(
+      new Request('https://v2.fitness.kantarci.io/api/tredict/activity-update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer approved-token',
+          'X-Intervals-Token': 'icu_tok',
+        },
+        body: JSON.stringify({ id: 'i1/../../athlete/0', title: 'Hijack' }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      ok: false,
+      error: 'Geçersiz aktivite kimliği',
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('maps push-workout lock timeout to HTTP 409', async () => {
+    const store = createInMemoryLockStore();
+    await store.tryAcquire('usr_allowed:tr_123456789012', 'other-instance', 60_000);
+    const busyLock = createDistributedPushLock(store, {
+      defaultMaxWaitMs: 30,
+      pollIntervalMs: 5,
+    });
+
+    const fetchFn = vi.fn();
+    const gw = createTestGateway({
+      pushLock: busyLock,
+      fetchFn: fetchFn as typeof fetch,
+    });
+
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const res = await gw(
+      new Request('https://v2.fitness.kantarci.io/api/tredict/push-workout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer approved-token',
+          'X-Tredict-Token': 'tr_123456789012',
+        },
+        body: JSON.stringify({
+          planPayload: {
+            planTrainings: [
+              {
+                calendarDate: tomorrow,
+                structuredWorkout: { sportType: 'misc', subSportType: 'strength_training', title: 'Test', steps: [] },
+              },
+            ],
+          },
+        }),
+      })
+    );
+
+    expect(res.status).toBe(409);
+    const data = await res.json();
+    expect(data).toMatchObject({ ok: false, layer: 'push-lock' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with HTTP 503 when Firebase Admin is configured and default Firestore lock fails', async () => {
+    const prevEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+    const prevKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY;
+
+    try {
+      process.env.FIREBASE_ADMIN_CLIENT_EMAIL = 'bad@test.iam.gserviceaccount.com';
+      process.env.FIREBASE_ADMIN_PRIVATE_KEY = 'not-a-valid-pem-key';
+
+      const fetchFn = vi.fn();
+      const gw = createTestGateway({
+        pushLock: undefined,
+        fetchFn: fetchFn as typeof fetch,
+      });
+
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const res = await gw(
+        new Request('https://v2.fitness.kantarci.io/api/tredict/push-workout', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer approved-token',
+            'X-Tredict-Token': 'tr_tok',
+          },
+          body: JSON.stringify({
+            planPayload: {
+              planTrainings: [
+                {
+                  calendarDate: tomorrow,
+                  structuredWorkout: { sportType: 'misc', subSportType: 'strength_training', title: 'Test', steps: [] },
+                },
+              ],
+            },
+          }),
+        })
+      );
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ ok: false, layer: 'push-lock' });
+      expect(fetchFn).not.toHaveBeenCalled();
+    } finally {
+      if (prevEmail === undefined) delete process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
+      else process.env.FIREBASE_ADMIN_CLIENT_EMAIL = prevEmail;
+      if (prevKey === undefined) delete process.env.FIREBASE_ADMIN_PRIVATE_KEY;
+      else process.env.FIREBASE_ADMIN_PRIVATE_KEY = prevKey;
+    }
+  });
 });
