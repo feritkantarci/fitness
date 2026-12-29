@@ -1182,7 +1182,7 @@ export function WorkoutView({
         <div className="flex items-center justify-between gap-2 pb-2">
           <div className="flex min-w-0 items-center gap-2">
             {ex.blockLabel ? (
-              <span className="shrink-0 text-[11px] font-semibold text-[#8B5CF6]">
+              <span className="shrink-0 text-[11px] font-semibold text-[#A78BFA]">
                 {ex.blockLabel}
               </span>
             ) : (
@@ -1396,7 +1396,7 @@ export function WorkoutView({
                   className="flex items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.06)] py-1.5 text-[12px]"
                 >
                   <span className="truncate text-[#F8FAFC]">{pr.name}</span>
-                  <span className="shrink-0 font-semibold text-[#8B5CF6]">
+                  <span className="shrink-0 font-semibold text-[#A78BFA]">
                     {pr.newVal} ({pr.diff})
                   </span>
                 </div>

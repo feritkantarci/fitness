@@ -2,7 +2,6 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { InfoModal } from '@/components/shell/InfoModal';
 import type { workoutRepository } from '@/data/workout/workout-repository';
 import type { WatchActivityInput } from '@/domain/garmin/garmin-matcher';
 import { toLocalYmdString, type WorkoutLogRecord } from '@/domain/history/history-engine';
@@ -262,12 +261,6 @@ export function WatchSyncModal({
             >
               Saat Senkronu
             </h2>
-            <InfoModal title="Saat Köprüsü" label="Saat senkronu bilgisi">
-              <p className="m-0 text-[13px] leading-relaxed text-[#CBD5E1]">
-                Hareket kimlikleri korunur; saate tanımsız hareketler notlu iletilir ve
-                saatten yalnızca nabız, süre ve kalori verisi alınır.
-              </p>
-            </InfoModal>
           </div>
           <button
             ref={closeButtonRef}
@@ -282,6 +275,10 @@ export function WatchSyncModal({
 
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <p className="m-0 border-b border-[rgba(255,255,255,0.06)] pb-2.5 text-[12px] leading-relaxed text-[#94A3B8]">
+            Hareket kimlikleri korunur; saatten yalnızca nabız, süre ve kalori verisi
+            alınır.
+          </p>
           <div className="flex flex-col">
             <div className="flex items-center justify-between gap-3 border-b border-[rgba(255,255,255,0.06)] py-2 text-[13px]">
               <span className="text-[#94A3B8]">Bağlantı</span>
