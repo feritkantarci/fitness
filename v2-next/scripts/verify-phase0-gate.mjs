@@ -110,6 +110,10 @@ function checkPublicBudgetAndMedia() {
     for (const entry of entries) {
       const fullPath = path.join(dir, entry.name);
       const relPath = path.relative(PUBLIC_DIR, fullPath);
+      if (entry.isSymbolicLink()) {
+        forbiddenLinks.push(relPath);
+        continue;
+      }
       if (entry.isDirectory()) {
         if (entry.name.toLowerCase() === 'assets') {
           forbiddenDirs.push(relPath);
@@ -126,8 +130,12 @@ function checkPublicBudgetAndMedia() {
     }
   }
 
+  const forbiddenLinks = [];
   walk(PUBLIC_DIR);
 
+  if (forbiddenLinks.length > 0) {
+    fail('public-budget', `forbidden symlink(s) inside v2-next/public/: ${forbiddenLinks.join(', ')}`);
+  }
   if (forbiddenDirs.length > 0) {
     fail('public-budget', `forbidden assets/ directory inside v2-next/public/: ${forbiddenDirs.join(', ')}`);
   }
@@ -138,7 +146,7 @@ function checkPublicBudgetAndMedia() {
     fail('public-budget', `v2-next/public/ size ${totalBytes} bytes >= limit ${PUBLIC_BUDGET_BYTES} bytes`);
   }
   console.log(
-    `[phase0-gate] PASS (public-budget): ${totalBytes} / ${PUBLIC_BUDGET_BYTES} bytes, 0 assets/ dirs, 0 media archives`
+    `[phase0-gate] PASS (public-budget): ${totalBytes} / ${PUBLIC_BUDGET_BYTES} bytes, 0 symlinks, 0 assets/ dirs, 0 media archives`
   );
 }
 

@@ -33,7 +33,19 @@ interface GoldenSnapshotsV1 {
     muscleSufficiency: unknown;
     fatigueAnalysis: unknown;
     progressionAnalysis: unknown;
-    weeklyScores: unknown;
+    weeklyScores: {
+      fitness: {
+        totalScore: number;
+        totalVolumeKgDone: number;
+      };
+      cardio: {
+        totalScore: number;
+        stepsScore: number;
+        weeklyStepsTotal: number;
+        dailyStepsList: Array<{ restingHR: number | null; steps: number }>;
+        cardioSessionsList: Array<{ avgHr: number | null; maxHr: number | null; multiplier: number }>;
+      };
+    };
   }>;
   biomechanicsCases: Array<{
     id: string;
@@ -138,6 +150,27 @@ describe('v1 golden reference snapshots', () => {
       expect(bioIds.has(required)).toBe(true);
     }
     expect(data.supersetLegalityCases.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('exercises non-zero volume, steps, restingHR, and HR-zone multiplier paths in analyticsCases', () => {
+    const data = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as GoldenSnapshotsV1;
+    const rich = data.analyticsCases.find(
+      (ac) => ac.weeklyScores.fitness.totalVolumeKgDone > 0
+    );
+    expect(rich).toBeDefined();
+    expect(rich!.weeklyScores.cardio.stepsScore).toBeGreaterThan(0);
+    expect(rich!.weeklyScores.cardio.weeklyStepsTotal).toBeGreaterThan(0);
+    expect(
+      rich!.weeklyScores.cardio.dailyStepsList.some((d) => d.restingHR !== null && d.restingHR > 0)
+    ).toBe(true);
+    const multipliers = rich!.weeklyScores.cardio.cardioSessionsList.map((s) => s.multiplier);
+    expect(multipliers.some((m) => m === 1.5)).toBe(true);
+    expect(multipliers.some((m) => m === 2)).toBe(true);
+    expect(
+      rich!.weeklyScores.cardio.cardioSessionsList.every(
+        (s) => s.avgHr !== null && s.avgHr > 0 && s.maxHr !== null && s.maxHr > 0
+      )
+    ).toBe(true);
   });
 
   it('captures deterministic generator outputs whose exercise IDs exist in catalogSummary', () => {

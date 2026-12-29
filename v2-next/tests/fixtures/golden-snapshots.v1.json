@@ -4610,6 +4610,1190 @@
         },
         "weekOffset": 0
       }
+    },
+    {
+      "fatigueAnalysis": {
+        "avgRetention": 95,
+        "dropSetCount": 0,
+        "earlyDropCount": 0,
+        "items": [
+          {
+            "badgeText": "Doğal Kas Yorgunluğu (-2 tekrar)",
+            "category": "normal_fatigue",
+            "firstReps": 12,
+            "firstWeight": 28,
+            "isBodyweight": false,
+            "isTimeBased": false,
+            "key": "db_goblet_squat",
+            "lastReps": 10,
+            "lastWeight": 28,
+            "maxWeight": 28,
+            "name": "Goblet Squat",
+            "repDelta": -2,
+            "retentionPct": 94,
+            "setsCount": 3,
+            "unitLabel": "tekrar",
+            "weightDelta": 0
+          },
+          {
+            "badgeText": "Doğal Kas Yorgunluğu (-2 tekrar)",
+            "category": "normal_fatigue",
+            "firstReps": 10,
+            "firstWeight": 70,
+            "isBodyweight": false,
+            "isTimeBased": false,
+            "key": "bb_rdl",
+            "lastReps": 8,
+            "lastWeight": 70,
+            "maxWeight": 70,
+            "name": "Barbell RDL",
+            "repDelta": -2,
+            "retentionPct": 93,
+            "setsCount": 3,
+            "unitLabel": "tekrar",
+            "weightDelta": 0
+          },
+          {
+            "badgeText": "Doğal Kas Yorgunluğu (-1 tekrar)",
+            "category": "normal_fatigue",
+            "firstReps": 10,
+            "firstWeight": 60,
+            "isBodyweight": false,
+            "isTimeBased": false,
+            "key": "bb_bench_press",
+            "lastReps": 9,
+            "lastWeight": 60,
+            "maxWeight": 60,
+            "name": "Barbell Bench Press",
+            "repDelta": -1,
+            "retentionPct": 97,
+            "setsCount": 3,
+            "unitLabel": "tekrar",
+            "weightDelta": 0
+          },
+          {
+            "badgeText": "Doğal Kas Yorgunluğu (-1 tekrar)",
+            "category": "normal_fatigue",
+            "firstReps": 10,
+            "firstWeight": 55,
+            "isBodyweight": false,
+            "isTimeBased": false,
+            "key": "bb_bent_over_row",
+            "lastReps": 9,
+            "lastWeight": 55,
+            "maxWeight": 55,
+            "name": "Barbell Bent-Over Row",
+            "repDelta": -1,
+            "retentionPct": 97,
+            "setsCount": 3,
+            "unitLabel": "tekrar",
+            "weightDelta": 0
+          }
+        ],
+        "normalFatigueCount": 4,
+        "pyramidCount": 0,
+        "rockSolidCount": 0
+      },
+      "id": "analytics_full_telemetry_volume_steps_hr",
+      "majorMuscleCount": 10,
+      "muscleSufficiency": {
+        "muscles": [
+          {
+            "compartments": {
+              "lower": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "mid": {
+                "directSets": 3,
+                "earnedSets": 3
+              },
+              "upper": {
+                "directSets": 0,
+                "earnedSets": 0
+              }
+            },
+            "coveredSubCount": 1,
+            "doneDirectSets": 3,
+            "doneSecondarySets": 0,
+            "effectiveDone": 3,
+            "id": "chest",
+            "missingSubCols": [
+              {
+                "key": "upper",
+                "keywords": [
+                  "üst göğüs",
+                  "incline",
+                  "decline pushup",
+                  "decline şınav",
+                  "landmine"
+                ],
+                "label": "ÜST GÖĞÜS",
+                "recId": "db_incline_press",
+                "recName": "Eğimli Göğüs Presi (Incline)",
+                "subKeys": [
+                  "chest_upper"
+                ]
+              },
+              {
+                "key": "lower",
+                "keywords": [
+                  "alt göğüs",
+                  "dips",
+                  "crossover alt",
+                  "pullover"
+                ],
+                "label": "ALT GÖĞÜS",
+                "recId": "bw_dips",
+                "recName": "Dips",
+                "subKeys": [
+                  "chest_lower"
+                ]
+              }
+            ],
+            "name": "Göğüs",
+            "optimalMax": 18,
+            "optimalMin": 8,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "lats": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "lower": {
+                "directSets": 0,
+                "earnedSets": 0.9
+              },
+              "mid": {
+                "directSets": 3,
+                "earnedSets": 3
+              },
+              "traps": {
+                "directSets": 0,
+                "earnedSets": 0.9
+              }
+            },
+            "coveredSubCount": 1,
+            "doneDirectSets": 3,
+            "doneSecondarySets": 0.9,
+            "effectiveDone": 3.9,
+            "id": "back",
+            "missingSubCols": [
+              {
+                "key": "lats",
+                "keywords": [
+                  "kanat",
+                  "lats",
+                  "latissimus",
+                  "pulldown",
+                  "pullup",
+                  "pull-up",
+                  "barfiks",
+                  "chinup",
+                  "chin-up",
+                  "saw row",
+                  "pullover",
+                  "straight arm",
+                  "düz kol"
+                ],
+                "label": "KANATLAR (SIRT GENİŞLİĞİ)",
+                "recId": "mach_lat_pulldown",
+                "recName": "Sırt Çekiş (Lat Pulldown)",
+                "subKeys": [
+                  "back_lats"
+                ]
+              },
+              {
+                "key": "traps",
+                "keywords": [
+                  "trapez",
+                  "üst sırt",
+                  "shrug",
+                  "clean",
+                  "farmers",
+                  "high pull"
+                ],
+                "label": "ÜST SIRT & BOYUN ÇEVRESİ",
+                "recId": "db_farmers_walk",
+                "recName": "Çiftçi Yürüyüşü",
+                "subKeys": [
+                  "traps"
+                ]
+              },
+              {
+                "key": "lower",
+                "keywords": [
+                  "alt sırt",
+                  "bel kas",
+                  "hiperekstansiyon",
+                  "hyperextension",
+                  "back extension",
+                  "good morning",
+                  "rdl",
+                  "deadlift",
+                  "swing",
+                  "gorilla"
+                ],
+                "label": "ALT SIRT & BEL (OMURGA DESTEK)",
+                "recId": "db_rdl",
+                "recName": "Dambıl RDL",
+                "subKeys": [
+                  "back_lower",
+                  "core_lower"
+                ]
+              }
+            ],
+            "name": "Sırt & Kanat",
+            "optimalMax": 20,
+            "optimalMin": 8,
+            "requiredSubCount": 3,
+            "status": "insufficient",
+            "totalSubCount": 4
+          },
+          {
+            "compartments": {
+              "front": {
+                "directSets": 0,
+                "earnedSets": 1.9
+              },
+              "rear": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "side": {
+                "directSets": 0,
+                "earnedSets": 0
+              }
+            },
+            "coveredSubCount": 0,
+            "doneDirectSets": 0,
+            "doneSecondarySets": 1.9,
+            "effectiveDone": 1.9,
+            "id": "shoulders",
+            "missingSubCols": [
+              {
+                "key": "front",
+                "keywords": [
+                  "ön omuz",
+                  "front delt",
+                  "overhead press",
+                  "omuz pres",
+                  "arnold",
+                  "push press",
+                  "front raise",
+                  "snatch",
+                  "clean"
+                ],
+                "label": "ÖN OMUZ",
+                "recId": "db_overhead_press",
+                "recName": "Dambıl Omuz Presi",
+                "subKeys": [
+                  "shoulders_front"
+                ]
+              },
+              {
+                "key": "side",
+                "keywords": [
+                  "yan omuz",
+                  "side delt",
+                  "lateral raise",
+                  "high pull",
+                  "upright"
+                ],
+                "label": "YAN OMUZ",
+                "recId": "db_lateral_raise",
+                "recName": "Yan Omuz Açış (Lateral Raise)",
+                "subKeys": [
+                  "shoulders_side"
+                ]
+              },
+              {
+                "key": "rear",
+                "keywords": [
+                  "arka omuz",
+                  "rear delt",
+                  "face pull",
+                  "halo",
+                  "cuban"
+                ],
+                "label": "ARKA OMUZ",
+                "recId": "mach_face_pull",
+                "recName": "Arka Omuz Çekiş (Face Pull)",
+                "subKeys": [
+                  "shoulders_rear"
+                ]
+              }
+            ],
+            "name": "Omuz",
+            "optimalMax": 18,
+            "optimalMin": 8,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "rectus_fem": {
+                "directSets": 0,
+                "earnedSets": 0.95
+              },
+              "vastus_lat": {
+                "directSets": 2.7,
+                "earnedSets": 2.7
+              },
+              "vastus_med": {
+                "directSets": 2.7,
+                "earnedSets": 2.7
+              }
+            },
+            "coveredSubCount": 2,
+            "doneDirectSets": 2.7,
+            "doneSecondarySets": 0,
+            "effectiveDone": 2.7,
+            "id": "quads",
+            "missingSubCols": [
+              {
+                "key": "rectus_fem",
+                "keywords": [
+                  "orta ön bacak",
+                  "leg extension",
+                  "sissy",
+                  "quad izole",
+                  "jump",
+                  "high knees"
+                ],
+                "label": "ORTA ÖN BACAK",
+                "recId": "mach_leg_extension",
+                "recName": "Ön Bacak Uzatma (Leg Extension)",
+                "subKeys": [
+                  "legs_quad_mid"
+                ]
+              }
+            ],
+            "name": "Ön Bacak",
+            "optimalMax": 18,
+            "optimalMin": 8,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "biceps_fem": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "hinge_chain": {
+                "directSets": 3,
+                "earnedSets": 3
+              },
+              "semitend": {
+                "directSets": 3,
+                "earnedSets": 3
+              }
+            },
+            "coveredSubCount": 2,
+            "doneDirectSets": 3,
+            "doneSecondarySets": 0,
+            "effectiveDone": 3,
+            "id": "hamstrings",
+            "missingSubCols": [
+              {
+                "key": "biceps_fem",
+                "keywords": [
+                  "leg curl",
+                  "diz bükme",
+                  "diz büken"
+                ],
+                "label": "ARKA BACAK (DİZ BÜKME)",
+                "recId": "mach_leg_curl",
+                "recName": "Arka Bacak Bükme (Leg Curl)",
+                "subKeys": [
+                  "legs_ham_curl"
+                ]
+              }
+            ],
+            "name": "Arka Bacak",
+            "optimalMax": 16,
+            "optimalMin": 6,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "maximus": {
+                "directSets": 3,
+                "earnedSets": 4.2
+              },
+              "medius": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "minimus": {
+                "directSets": 0,
+                "earnedSets": 0
+              }
+            },
+            "coveredSubCount": 1,
+            "doneDirectSets": 3,
+            "doneSecondarySets": 1.2,
+            "effectiveDone": 4.2,
+            "id": "glutes",
+            "missingSubCols": [
+              {
+                "key": "medius",
+                "keywords": [
+                  "yan kalça",
+                  "bulgar",
+                  "bulgarian",
+                  "lunge",
+                  "skater",
+                  "lateral shuffle",
+                  "step up",
+                  "step-up"
+                ],
+                "label": "YAN KALÇA (TEK AYAK DENGE)",
+                "recId": "db_bulgarian_squat",
+                "recName": "Tek Ayak Çömelme (Bulgar Squat)",
+                "subKeys": [
+                  "legs_glutes_med"
+                ]
+              },
+              {
+                "key": "minimus",
+                "keywords": [
+                  "derin kalça",
+                  "single leg rdl",
+                  "tek bacak rdl",
+                  "windmill",
+                  "get-up"
+                ],
+                "label": "DERİN KALÇA & BEL DENGESİ",
+                "recId": "db_single_leg_rdl",
+                "recName": "Tek Bacak RDL",
+                "subKeys": [
+                  "legs_glutes_min"
+                ]
+              }
+            ],
+            "name": "Kalça",
+            "optimalMax": 16,
+            "optimalMin": 6,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "brachialis": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "long_head": {
+                "directSets": 0,
+                "earnedSets": 1.2
+              },
+              "short_head": {
+                "directSets": 0,
+                "earnedSets": 0
+              }
+            },
+            "coveredSubCount": 0,
+            "doneDirectSets": 0,
+            "doneSecondarySets": 1.2,
+            "effectiveDone": 1.2,
+            "id": "biceps",
+            "missingSubCols": [
+              {
+                "key": "long_head",
+                "keywords": [
+                  "incline curl",
+                  "biceps dış",
+                  "pazı dış",
+                  "tepe",
+                  "uzun baş"
+                ],
+                "label": "PAZI DIŞ KISMI (TEPE)",
+                "recId": "db_incline_curl",
+                "recName": "Eğimli Sehpada Dambıl Curl",
+                "subKeys": [
+                  "biceps_long"
+                ]
+              },
+              {
+                "key": "short_head",
+                "keywords": [
+                  "biceps iç",
+                  "pazı iç",
+                  "dolgunluk",
+                  "biceps curl",
+                  "barbell curl",
+                  "cable curl",
+                  "concentration",
+                  "preacher"
+                ],
+                "label": "PAZI İÇ KISMI (DOLGUNLUK)",
+                "recId": "bb_biceps_curl",
+                "recName": "Bar / Dambıl Pazı Bükme (Curl)",
+                "subKeys": [
+                  "biceps_short"
+                ]
+              },
+              {
+                "key": "brachialis",
+                "keywords": [
+                  "hammer",
+                  "chinup",
+                  "chin-up",
+                  "ön kol",
+                  "kavrama",
+                  "biceps altı dış",
+                  "brachialis",
+                  "farmers",
+                  "suitcase",
+                  "carry"
+                ],
+                "label": "ÖN KOL & BİLEK (TUTUŞ GÜCÜ)",
+                "recId": "db_hammer_curl",
+                "recName": "Çekiç Tutuş Curl (Hammer Curl)",
+                "subKeys": [
+                  "brachialis",
+                  "forearms"
+                ]
+              }
+            ],
+            "name": "Ön Kol (Pazı)",
+            "optimalMax": 16,
+            "optimalMin": 6,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "lateral": {
+                "directSets": 0,
+                "earnedSets": 1
+              },
+              "long": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "medial": {
+                "directSets": 0,
+                "earnedSets": 1
+              }
+            },
+            "coveredSubCount": 0,
+            "doneDirectSets": 0,
+            "doneSecondarySets": 1,
+            "effectiveDone": 1,
+            "id": "triceps",
+            "missingSubCols": [
+              {
+                "key": "long",
+                "keywords": [
+                  "başüstü",
+                  "overhead triceps",
+                  "triceps overhead",
+                  "skullcrusher",
+                  "french",
+                  "uzun kısım",
+                  "uzun baş",
+                  "pullover"
+                ],
+                "label": "ARKA KOL İÇ / UZUN KISIM",
+                "recId": "db_triceps_overhead",
+                "recName": "Başüstü Arka Kol Uzatma",
+                "subKeys": [
+                  "triceps_long"
+                ]
+              },
+              {
+                "key": "lateral",
+                "keywords": [
+                  "pushdown",
+                  "dış kısım",
+                  "close grip",
+                  "dar tutuş",
+                  "cable triceps",
+                  "kickback"
+                ],
+                "label": "ARKA KOL DIŞ KISIM",
+                "recId": "mach_triceps_pushdown",
+                "recName": "Kablo ile Aşağı İtiş (Pushdown)",
+                "subKeys": [
+                  "triceps_lateral"
+                ]
+              },
+              {
+                "key": "medial",
+                "keywords": [
+                  "alt kısım",
+                  "dips",
+                  "diamond",
+                  "elmas",
+                  "bench press",
+                  "şınav",
+                  "push-up",
+                  "omuz pres",
+                  "thruster"
+                ],
+                "label": "ARKA KOL ALT KISIM (İTİŞ GÜCÜ)",
+                "recId": "bw_diamond_pushup",
+                "recName": "Elmas Şınav / Dips",
+                "subKeys": [
+                  "triceps_medial"
+                ]
+              }
+            ],
+            "name": "Arka Kol",
+            "optimalMax": 16,
+            "optimalMin": 6,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "obliques": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "rectus": {
+                "directSets": 0,
+                "earnedSets": 1
+              },
+              "transverse": {
+                "directSets": 0,
+                "earnedSets": 0.6
+              }
+            },
+            "coveredSubCount": 0,
+            "doneDirectSets": 0,
+            "doneSecondarySets": 1.7,
+            "effectiveDone": 1.7,
+            "id": "core",
+            "missingSubCols": [
+              {
+                "key": "rectus",
+                "keywords": [
+                  "ön karın",
+                  "üst karın",
+                  "alt karın",
+                  "hanging",
+                  "knee raise",
+                  "leg raise",
+                  "hollow",
+                  "crunch",
+                  "mountain"
+                ],
+                "label": "ÖN KARIN (ÜST & ALT KARIN)",
+                "recId": "bw_hanging_knee_raise",
+                "recName": "Barda Dize Çekme",
+                "subKeys": [
+                  "core_front"
+                ]
+              },
+              {
+                "key": "obliques",
+                "keywords": [
+                  "yan karın",
+                  "twist",
+                  "woodchopper",
+                  "oduncu",
+                  "suitcase",
+                  "oblik",
+                  "renegade",
+                  "chop",
+                  "windmill"
+                ],
+                "label": "YAN KARIN (BEL YANLARI & DÖNÜŞ)",
+                "recId": "db_russian_twist",
+                "recName": "Sağa-Sola Dönüş (Russian Twist)",
+                "subKeys": [
+                  "core_obliques"
+                ]
+              },
+              {
+                "key": "transverse",
+                "keywords": [
+                  "derin iç karın",
+                  "derin karın",
+                  "plank",
+                  "farmers",
+                  "carry",
+                  "bear crawl",
+                  "stabilite",
+                  "zırh",
+                  "get-up"
+                ],
+                "label": "DERİN KARIN (GÖVDE & BEL KORUMA)",
+                "recId": "db_farmers_walk",
+                "recName": "Ağırlıkla Yürüyüş (Farmers Walk)",
+                "subKeys": [
+                  "core_deep"
+                ]
+              }
+            ],
+            "name": "Karın & Bel",
+            "optimalMax": 16,
+            "optimalMin": 6,
+            "requiredSubCount": 2,
+            "status": "insufficient",
+            "totalSubCount": 3
+          },
+          {
+            "compartments": {
+              "gastrocnemius": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "soleus": {
+                "directSets": 0,
+                "earnedSets": 0
+              },
+              "tibialis": {
+                "directSets": 0,
+                "earnedSets": 0
+              }
+            },
+            "coveredSubCount": 0,
+            "doneDirectSets": 0,
+            "doneSecondarySets": 0,
+            "effectiveDone": 0,
+            "id": "calves",
+            "missingSubCols": [
+              {
+                "key": "gastrocnemius",
+                "keywords": [
+                  "üst baldır",
+                  "standing calf",
+                  "calf raise",
+                  "ayakta kalf",
+                  "zıplama",
+                  "jump"
+                ],
+                "label": "ÜST BALDIR (AYAKTA PARMAK UCU)",
+                "recId": "db_standing_calf_raise",
+                "recName": "Dambıl Ayakta Kalf Yükseltme",
+                "subKeys": [
+                  "calves_gastroc"
+                ]
+              },
+              {
+                "key": "soleus",
+                "keywords": [
+                  "alt baldır",
+                  "seated calf",
+                  "oturarak baldır"
+                ],
+                "label": "ALT BALDIR (OTURARAK)",
+                "recId": "db_standing_calf_raise",
+                "recName": "Dambıl Baldır Kaldırma",
+                "subKeys": [
+                  "calves_soleus"
+                ]
+              },
+              {
+                "key": "tibialis",
+                "keywords": [
+                  "ön kaval",
+                  "ayak bileği",
+                  "ankling",
+                  "kaval",
+                  "ip atlama",
+                  "jump rope"
+                ],
+                "label": "ÖN KAVAL KEMİĞİ & BİLEK",
+                "recId": "bw_jump_rope",
+                "recName": "İp Atlama (Jump Rope)",
+                "subKeys": [
+                  "calves_tibialis"
+                ]
+              }
+            ],
+            "name": "Baldır & Alt Bacak",
+            "optimalMax": 12,
+            "optimalMin": 3,
+            "requiredSubCount": 2,
+            "status": "unworked",
+            "totalSubCount": 3
+          }
+        ],
+        "summary": {
+          "highCount": 0,
+          "insufficientCount": 9,
+          "optimalCount": 0,
+          "totalMuscles": 10,
+          "unworkedCount": 1,
+          "workedCount": 9
+        },
+        "totalDoneSessions": 2,
+        "totalPlannedSessions": 0
+      },
+      "progressionAnalysis": {
+        "baselineCount": 4,
+        "items": [
+          {
+            "badgeStyle": "background:#2C2550; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.45);",
+            "badgeText": "İlk Kayıt Alındı",
+            "changeHeadline": "Başlangıç seviyen kaydedildi",
+            "coachNote": "Bir sonraki antrenmanda <strong>60 kg ile 11 tekrar</strong> hedefleyerek ilk gelişim adımını at!",
+            "firstDate": "9 Kas",
+            "firstPerfText": "60 kg × 10 tekrar",
+            "firstReps": 10,
+            "firstWeight": 60,
+            "hasHigherPeak": false,
+            "id": "bb_bench_press",
+            "key": "bb_bench_press",
+            "latestDate": "9 Kas",
+            "latestPerfText": "60 kg × 10 tekrar",
+            "latestReps": 10,
+            "latestWeight": 60,
+            "name": "Barbell Bench Press",
+            "peakDate": "9 Kas",
+            "peakPerfText": "60 kg × 10 tekrar",
+            "peakReps": 10,
+            "peakWeight": 60,
+            "sessionsCount": 1,
+            "sortOrder": 3,
+            "status": "baseline",
+            "twoSessionFatigue": false
+          },
+          {
+            "badgeStyle": "background:#2C2550; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.45);",
+            "badgeText": "İlk Kayıt Alındı",
+            "changeHeadline": "Başlangıç seviyen kaydedildi",
+            "coachNote": "Bir sonraki antrenmanda <strong>55 kg ile 11 tekrar</strong> hedefleyerek ilk gelişim adımını at!",
+            "firstDate": "9 Kas",
+            "firstPerfText": "55 kg × 10 tekrar",
+            "firstReps": 10,
+            "firstWeight": 55,
+            "hasHigherPeak": false,
+            "id": "bb_bent_over_row",
+            "key": "bb_bent_over_row",
+            "latestDate": "9 Kas",
+            "latestPerfText": "55 kg × 10 tekrar",
+            "latestReps": 10,
+            "latestWeight": 55,
+            "name": "Barbell Bent-Over Row",
+            "peakDate": "9 Kas",
+            "peakPerfText": "55 kg × 10 tekrar",
+            "peakReps": 10,
+            "peakWeight": 55,
+            "sessionsCount": 1,
+            "sortOrder": 3,
+            "status": "baseline",
+            "twoSessionFatigue": false
+          },
+          {
+            "badgeStyle": "background:#2C2550; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.45);",
+            "badgeText": "İlk Kayıt Alındı",
+            "changeHeadline": "Başlangıç seviyen kaydedildi",
+            "coachNote": "Bir sonraki antrenmanda <strong>28 kg ile 13 tekrar</strong> hedefleyerek ilk gelişim adımını at!",
+            "firstDate": "11 Kas",
+            "firstPerfText": "28 kg × 12 tekrar",
+            "firstReps": 12,
+            "firstWeight": 28,
+            "hasHigherPeak": false,
+            "id": "db_goblet_squat",
+            "key": "db_goblet_squat",
+            "latestDate": "11 Kas",
+            "latestPerfText": "28 kg × 12 tekrar",
+            "latestReps": 12,
+            "latestWeight": 28,
+            "name": "Goblet Squat",
+            "peakDate": "11 Kas",
+            "peakPerfText": "28 kg × 12 tekrar",
+            "peakReps": 12,
+            "peakWeight": 28,
+            "sessionsCount": 1,
+            "sortOrder": 3,
+            "status": "baseline",
+            "twoSessionFatigue": false
+          },
+          {
+            "badgeStyle": "background:#2C2550; color:#F3E8FF; border:1px solid rgba(167, 139, 250, 0.45);",
+            "badgeText": "İlk Kayıt Alındı",
+            "changeHeadline": "Başlangıç seviyen kaydedildi",
+            "coachNote": "Bir sonraki antrenmanda <strong>70 kg ile 11 tekrar</strong> hedefleyerek ilk gelişim adımını at!",
+            "firstDate": "11 Kas",
+            "firstPerfText": "70 kg × 10 tekrar",
+            "firstReps": 10,
+            "firstWeight": 70,
+            "hasHigherPeak": false,
+            "id": "bb_rdl",
+            "key": "bb_rdl",
+            "latestDate": "11 Kas",
+            "latestPerfText": "70 kg × 10 tekrar",
+            "latestReps": 10,
+            "latestWeight": 70,
+            "name": "Barbell RDL",
+            "peakDate": "11 Kas",
+            "peakPerfText": "70 kg × 10 tekrar",
+            "peakReps": 10,
+            "peakWeight": 70,
+            "sessionsCount": 1,
+            "sortOrder": 3,
+            "status": "baseline",
+            "twoSessionFatigue": false
+          }
+        ],
+        "plateauCount": 0,
+        "progressedCount": 0,
+        "twoSessionFatigueCount": 0
+      },
+      "subMuscleCount": 31,
+      "weeklyScores": {
+        "bounds": {
+          "isCurrentWeek": true,
+          "label": "9 Kas - 15 Kas 2026",
+          "monday": "2026-11-09T00:00:00.000Z",
+          "sunday": "2026-11-15T23:59:59.999Z"
+        },
+        "cardio": {
+          "activeCardioDaysCount": 3,
+          "cardioEffortScore": 25.5,
+          "cardioFreqScore": 15,
+          "cardioSessionsList": [
+            {
+              "ascentMeters": null,
+              "avgHr": 134,
+              "cadenceSpm": 165,
+              "date": "11 Kas",
+              "distanceMeters": 5200,
+              "eqMin": 45,
+              "hasRealHr": true,
+              "isoDate": "2026-11-11",
+              "maxHr": 151,
+              "multiplier": 1.5,
+              "name": "Koşu",
+              "paceSecPerKm": null,
+              "powerWatts": null,
+              "rawMin": 30,
+              "speedKmh": null,
+              "steps": 4950,
+              "zoneLabel": "Zone 3 (1.5x)"
+            },
+            {
+              "ascentMeters": null,
+              "avgHr": 152,
+              "cadenceSpm": 28,
+              "date": "9 Kas",
+              "distanceMeters": 4800,
+              "eqMin": 40,
+              "hasRealHr": true,
+              "isoDate": "2026-11-09",
+              "maxHr": 174,
+              "multiplier": 2,
+              "name": "Kürek Ergometresi",
+              "paceSecPerKm": null,
+              "powerWatts": 215,
+              "rawMin": 20,
+              "speedKmh": null,
+              "steps": 1450,
+              "zoneLabel": "Zone 4+ (2.0x)"
+            }
+          ],
+          "dailyAvgSteps": 3443,
+          "dailyStepsList": [
+            {
+              "dayLabel": "Pzt (9/11)",
+              "floors": 10,
+              "isFuture": false,
+              "isLocked0001": true,
+              "isoDate": "2026-11-09",
+              "restingHR": 54,
+              "steps": 9400
+            },
+            {
+              "dayLabel": "Sal (10/11)",
+              "floors": 7,
+              "isFuture": false,
+              "isLocked0001": true,
+              "isoDate": "2026-11-10",
+              "restingHR": 53,
+              "steps": 8200
+            },
+            {
+              "dayLabel": "Çar (11/11)",
+              "floors": 5,
+              "isFuture": false,
+              "isLocked0001": false,
+              "isoDate": "2026-11-11",
+              "restingHR": 55,
+              "steps": 6500
+            },
+            {
+              "dayLabel": "Per (12/11)",
+              "floors": 0,
+              "isFuture": true,
+              "isLocked0001": false,
+              "isoDate": "2026-11-12",
+              "restingHR": null,
+              "steps": 0
+            },
+            {
+              "dayLabel": "Cum (13/11)",
+              "floors": 0,
+              "isFuture": true,
+              "isLocked0001": false,
+              "isoDate": "2026-11-13",
+              "restingHR": null,
+              "steps": 0
+            },
+            {
+              "dayLabel": "Cmt (14/11)",
+              "floors": 0,
+              "isFuture": true,
+              "isLocked0001": false,
+              "isoDate": "2026-11-14",
+              "restingHR": null,
+              "steps": 0
+            },
+            {
+              "dayLabel": "Paz (15/11)",
+              "floors": 0,
+              "isFuture": true,
+              "isLocked0001": false,
+              "isoDate": "2026-11-15",
+              "restingHR": null,
+              "steps": 0
+            }
+          ],
+          "stepsScore": 17.2,
+          "stepsTargetWeekly": 56000,
+          "targetEqCardioMin": 150,
+          "totalEqCardioMin": 85,
+          "totalRawCardioMin": 50,
+          "totalScore": 58,
+          "weeklyStepsTotal": 24100
+        },
+        "fitness": {
+          "compoundPct": 100,
+          "compoundScoreDone": 20,
+          "compoundSetsDone": 12,
+          "muscleBreakdown": [
+            {
+              "doneSets": 3,
+              "id": "chest",
+              "name": "Göğüs",
+              "projectedSets": 3,
+              "ptsDone": 1.7,
+              "ptsProj": 1.7,
+              "targetSets": 8
+            },
+            {
+              "doneSets": 3.9,
+              "id": "back",
+              "name": "Sırt & Kanat",
+              "projectedSets": 3.9,
+              "ptsDone": 2.2,
+              "ptsProj": 2.2,
+              "targetSets": 8
+            },
+            {
+              "doneSets": 1.9,
+              "id": "shoulders",
+              "name": "Omuz",
+              "projectedSets": 1.9,
+              "ptsDone": 1.1,
+              "ptsProj": 1.1,
+              "targetSets": 8
+            },
+            {
+              "doneSets": 2.7,
+              "id": "quads",
+              "name": "Ön Bacak",
+              "projectedSets": 2.7,
+              "ptsDone": 1.5,
+              "ptsProj": 1.5,
+              "targetSets": 8
+            },
+            {
+              "doneSets": 3,
+              "id": "hamstrings",
+              "name": "Arka Bacak",
+              "projectedSets": 3,
+              "ptsDone": 2.3,
+              "ptsProj": 2.3,
+              "targetSets": 6
+            },
+            {
+              "doneSets": 4.2,
+              "id": "glutes",
+              "name": "Kalça",
+              "projectedSets": 4.2,
+              "ptsDone": 1.7,
+              "ptsProj": 1.7,
+              "targetSets": 6
+            },
+            {
+              "doneSets": 1.2,
+              "id": "biceps",
+              "name": "Ön Kol (Pazı)",
+              "projectedSets": 1.2,
+              "ptsDone": 0.9,
+              "ptsProj": 0.9,
+              "targetSets": 6
+            },
+            {
+              "doneSets": 1,
+              "id": "triceps",
+              "name": "Arka Kol",
+              "projectedSets": 1,
+              "ptsDone": 0.8,
+              "ptsProj": 0.8,
+              "targetSets": 6
+            },
+            {
+              "doneSets": 1.7,
+              "id": "core",
+              "name": "Karın & Bel",
+              "projectedSets": 1.7,
+              "ptsDone": 1.3,
+              "ptsProj": 1.3,
+              "targetSets": 6
+            },
+            {
+              "doneSets": 0,
+              "id": "calves",
+              "name": "Baldır & Alt Bacak",
+              "projectedSets": 0,
+              "ptsDone": 0,
+              "ptsProj": 0,
+              "targetSets": 3
+            }
+          ],
+          "muscleScoreDone": 13.3,
+          "muscleScoreProjected": 13.3,
+          "setVolumeScoreDone": 10.5,
+          "strengthSessionsList": [
+            {
+              "date": "11 Kas",
+              "sets": 6,
+              "title": "Kuvvet Seansı",
+              "volumeKg": 3200
+            },
+            {
+              "date": "9 Kas",
+              "sets": 6,
+              "title": "Kuvvet Seansı",
+              "volumeKg": 4850
+            }
+          ],
+          "totalScore": 44,
+          "totalStrengthSetsDone": 12,
+          "totalVolumeKgDone": 8050
+        },
+        "weekOffset": 0
+      }
     }
   ],
   "biomechanicsCases": [

@@ -361,6 +361,7 @@ function createV1Sandbox() {
     measurements = [],
     lastWeights = {},
     excludedIds = [],
+    wellnessSteps = null,
     bodyweight = 85,
     style = 'superset',
     goal = 'hypertrophy',
@@ -397,6 +398,16 @@ function createV1Sandbox() {
     getEl('paramStyle').value = style;
     getEl('paramGoal').value = goal;
     getEl('paramDuration').value = duration;
+
+    if (wellnessSteps && typeof wellnessSteps === 'object') {
+      const clonedSteps = JSON.parse(JSON.stringify(wellnessSteps));
+      sandbox.window.GarminTredictChief = {
+        getStoredWellnessStepsMap: () => clonedSteps,
+        getStoredActivities: () => [],
+      };
+    } else {
+      delete sandbox.window.GarminTredictChief;
+    }
 
     vm.runInContext(
       `
@@ -826,6 +837,123 @@ function captureAnalyticsCases(env) {
         },
       ],
     },
+    {
+      id: 'analytics_full_telemetry_volume_steps_hr',
+      bodyweight: 84,
+      scale: [
+        { date: '2026-11-09', weight: 84.2 },
+        { date: '2026-11-11', weight: 83.9 },
+      ],
+      wellnessSteps: {
+        '2026-11-09': { steps: 9400, floorsClimbed: 10, restingHR: 54 },
+        '2026-11-10': { steps: 8200, floorsClimbed: 7, restingHR: 53 },
+        '2026-11-11': { steps: 6500, floorsClimbed: 5, restingHR: 55 },
+      },
+      history: [
+        {
+          id: 'log_tel_mon',
+          date: '2026-11-09',
+          dateFormatted: '9 Kas',
+          timestamp: Date.parse('2026-11-09T12:00:00.000Z'),
+          durationMin: 50,
+          totalVolumeKg: 4850,
+          healthSummary: {
+            heartrateAvg: 136,
+            heartrateMax: 162,
+            durationSec: 3000,
+            steps: 1450,
+          },
+          exercises: [
+            {
+              id: 'bb_bench_press',
+              name: 'Barbell Bench Press',
+              category: 'push',
+              sets: [
+                { weight: 60, reps: 10, completed: true },
+                { weight: 60, reps: 10, completed: true },
+                { weight: 60, reps: 9, completed: true },
+              ],
+            },
+            {
+              id: 'bb_bent_over_row',
+              name: 'Barbell Bent-Over Row',
+              category: 'pull',
+              sets: [
+                { weight: 55, reps: 10, completed: true },
+                { weight: 55, reps: 10, completed: true },
+                { weight: 55, reps: 9, completed: true },
+              ],
+            },
+            {
+              id: 'cond_indoor_row',
+              name: 'Kürek Ergometresi',
+              category: 'conditioning',
+              healthTelemetry: {
+                avgHeartrate: 152,
+                maxHeartrate: 174,
+                totalTimeUnderTensionSec: 1200,
+                distanceMeters: 4800,
+                cadenceSpm: 28,
+                powerWatts: 215,
+              },
+              sets: [{ durationMin: 20, weight: 0, reps: 20, completed: true }],
+            },
+          ],
+        },
+        {
+          id: 'log_tel_wed',
+          date: '2026-11-11',
+          dateFormatted: '11 Kas',
+          timestamp: Date.parse('2026-11-11T12:00:00.000Z'),
+          durationMin: 45,
+          totalVolumeKg: 3200,
+          healthSummary: {
+            heartrateAvg: 134,
+            heartrateMax: 151,
+            durationSec: 2700,
+            distanceMeters: 5200,
+            steps: 4950,
+            cadence: 165,
+          },
+          exercises: [
+            {
+              id: 'db_goblet_squat',
+              name: 'Goblet Squat',
+              category: 'legs_quad',
+              sets: [
+                { weight: 28, reps: 12, completed: true },
+                { weight: 28, reps: 12, completed: true },
+                { weight: 28, reps: 10, completed: true },
+              ],
+            },
+            {
+              id: 'bb_rdl',
+              name: 'Barbell RDL',
+              category: 'legs_hinge',
+              sets: [
+                { weight: 70, reps: 10, completed: true },
+                { weight: 70, reps: 10, completed: true },
+                { weight: 70, reps: 8, completed: true },
+              ],
+            },
+            {
+              id: 'cond_running',
+              name: 'Koşu',
+              category: 'conditioning',
+              healthTelemetry: {
+                avgHeartrate: 134,
+                maxHeartrate: 151,
+                totalTimeUnderTensionSec: 1800,
+                distanceMeters: 5200,
+                steps: 4950,
+                cadenceSpm: 165,
+              },
+              sets: [{ durationMin: 30, weight: 0, reps: 30, completed: true }],
+            },
+          ],
+        },
+      ],
+    },
   ];
 
   return fixtureBundles.map((bundle, idx) => {
@@ -833,6 +961,7 @@ function captureAnalyticsCases(env) {
       seed: 3000 + idx,
       history: bundle.history,
       scale: bundle.scale,
+      wellnessSteps: bundle.wellnessSteps || null,
       bodyweight: bundle.bodyweight,
     });
     const res = vm.runInContext(
