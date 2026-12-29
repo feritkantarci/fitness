@@ -79,7 +79,7 @@ export function validateBackupManifest(manifest) {
       continue;
     }
     const docCount = /** @type {Record<string, unknown>} */ (entry).docCount;
-    if (typeof docCount !== 'number' || !Number.isFinite(docCount) || docCount < 0) {
+    if (typeof docCount !== 'number' || !Number.isInteger(docCount) || docCount < 0) {
       missingCollections.push(name);
     }
   }
@@ -91,15 +91,68 @@ export function validateBackupManifest(manifest) {
 }
 
 /**
+ * Create a backup directory restricted to owner access (0o700) regardless of umask.
+ *
+ * @param {string} dirPath
+ * @returns {string}
+ */
+export function ensureSecureBackupDir(dirPath) {
+  fs.mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dirPath, 0o700);
+  return dirPath;
+}
+
+/**
+ * Write a backup JSON file restricted to owner read/write (0o600) regardless of umask.
+ *
+ * @param {string} filePath
+ * @param {string} content
+ * @returns {string}
+ */
+export function writeSecureBackupFile(filePath, content) {
+  fs.writeFileSync(filePath, content, { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(filePath, 0o600);
+  return filePath;
+}
+
+/**
+ * Parse a service account JSON file without ever leaking file contents or key fragments in errors.
+ *
+ * @param {string} credPath
+ * @returns {Record<string, unknown>}
+ */
+export function loadServiceAccountJson(credPath) {
+  /** @type {string} */
+  let raw;
+  try {
+    raw = fs.readFileSync(credPath, 'utf8');
+  } catch {
+    throw new Error('Service account JSON could not be read');
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('invalid');
+    }
+    return /** @type {Record<string, unknown>} */ (parsed);
+  } catch {
+    throw new Error('Service account JSON could not be parsed');
+  }
+}
+
+/**
  * Parse CLI flags from argv.
  *
  * @param {string[]} argv
  */
-function parseArgs(argv) {
+export function parseArgs(argv) {
   let dryRun = false;
   let verifyFlag = false;
   let verifyPath = '';
+  let outFlag = false;
   let outDir = '';
+  let error = '';
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -107,15 +160,26 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === '--verify') {
       verifyFlag = true;
-      verifyPath = argv[i + 1] ?? '';
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        error = '--verify requires a manifest file path (missing value or flag given instead)';
+        break;
+      }
+      verifyPath = next;
       i += 1;
     } else if (arg === '--out') {
-      outDir = argv[i + 1] ?? '';
+      outFlag = true;
+      const next = argv[i + 1];
+      if (!next || next.startsWith('-')) {
+        error = '--out requires a directory path (missing value or flag given instead)';
+        break;
+      }
+      outDir = next;
       i += 1;
     }
   }
 
-  return { dryRun, verifyFlag, verifyPath, outDir };
+  return { dryRun, verifyFlag, verifyPath, outFlag, outDir, error };
 }
 
 function printDryRunPlan() {
@@ -188,6 +252,16 @@ async function runLiveReadOnlyBackup(outDirArg) {
     return 1;
   }
 
+  /** @type {Record<string, unknown>} */
+  let serviceAccount;
+  try {
+    serviceAccount = loadServiceAccountJson(credPath);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Service account JSON could not be parsed';
+    console.error(`[backup-firestore] ERROR: ${message}`);
+    return 1;
+  }
+
   /** @type {any} */
   let adminAppMod;
   /** @type {any} */
@@ -202,7 +276,6 @@ async function runLiveReadOnlyBackup(outDirArg) {
     return 1;
   }
 
-  const serviceAccount = JSON.parse(fs.readFileSync(credPath, 'utf8'));
   const app =
     adminAppMod.getApps().length > 0
       ? adminAppMod.getApps()[0]
@@ -215,8 +288,8 @@ async function runLiveReadOnlyBackup(outDirArg) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const targetDir = outDirArg
     ? path.resolve(process.cwd(), outDirArg)
-    : path.join(os.tmpdir(), 'celik-kodu-firestore-backups', `firestore-${stamp}`);
-  fs.mkdirSync(targetDir, { recursive: true });
+    : path.join(ensureSecureBackupDir(path.join(os.tmpdir(), 'celik-kodu-firestore-backups')), `firestore-${stamp}`);
+  ensureSecureBackupDir(targetDir);
 
   /** @type {Record<string, { docCount: number; subcollections?: Record<string, number> }>} */
   const collectionsSummary = {};
@@ -243,7 +316,7 @@ async function runLiveReadOnlyBackup(outDirArg) {
       docs.push(entry);
     }
 
-    fs.writeFileSync(path.join(targetDir, `${colName}.json`), JSON.stringify(docs, null, 2), 'utf8');
+    writeSecureBackupFile(path.join(targetDir, `${colName}.json`), JSON.stringify(docs, null, 2));
     collectionsSummary[colName] =
       colName === 'workout_logs'
         ? { docCount: snap.size, subcollections: { items: subDocCount } }
@@ -260,7 +333,7 @@ async function runLiveReadOnlyBackup(outDirArg) {
   };
 
   const manifestPath = path.join(targetDir, 'manifest.json');
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+  writeSecureBackupFile(manifestPath, JSON.stringify(manifest, null, 2));
 
   const check = validateBackupManifest(manifest);
   if (!check.valid) {
@@ -273,7 +346,12 @@ async function runLiveReadOnlyBackup(outDirArg) {
 }
 
 async function main() {
-  const { dryRun, verifyFlag, verifyPath, outDir } = parseArgs(process.argv.slice(2));
+  const { dryRun, verifyFlag, verifyPath, outDir, error } = parseArgs(process.argv.slice(2));
+
+  if (error) {
+    console.error(`[backup-firestore] ERROR: ${error}`);
+    process.exit(1);
+  }
 
   if (dryRun) {
     printDryRunPlan();

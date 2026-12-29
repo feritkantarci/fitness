@@ -1,15 +1,20 @@
 export interface LegacyClientHandoff {
   geminiApiKey: string | null;
+  watchVault: Record<string, unknown> | null;
   tredictToken: string | null;
   intervalsToken: string | null;
+  syncSeal: string | null;
   activeWorkoutDraft: Record<string, unknown> | null;
   excludedExerciseIds: string[];
   lastGeneratedWorkout: Record<string, unknown> | null;
 }
 
 const V1_GEMINI_KEY_PREFIX = 'celik_kodu_gemini_api_key_';
-const V1_TREDICT_TOKEN_KEY = 'celik_garmin_tredict_token';
-const V1_INTERVALS_TOKEN_KEY = 'celik_garmin_intervals_token';
+const V1_WATCH_VAULT_PREFIX = 'celik_garmin_watch_vault_v1_';
+const V1_TREDICT_TOKEN_PREFIX = 'celik_garmin_tredict_token_';
+const V1_INTERVALS_TOKEN_PREFIX = 'celik_garmin_intervals_token_';
+const V1_CLOUD_SEAL_USER_STATE_PREFIX = 'celik_kodu_cloud_seal_user_state_';
+const V1_CLOUD_SEAL_PREFIX = 'celik_kodu_cloud_seal_';
 const V1_ACTIVE_STATE_PREFIX = 'celik_kodu_active_state_';
 const V1_EXCLUDED_EXERCISES_KEY = 'celik_excluded_exercises';
 const V1_LAST_WORKOUT_KEY = 'celik_kodu_last_generated_workout';
@@ -156,17 +161,44 @@ function readFirstAvailableRaw(
   return null;
 }
 
+function readFirstAvailableNonEmptyString(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+  keys: readonly string[]
+): string | null {
+  for (const key of keys) {
+    const normalized = normalizeNonEmptyString(safeGetItem(storage, key));
+    if (normalized !== null) {
+      return normalized;
+    }
+  }
+  return null;
+}
+
 function readLegacyInternal(
   uid: string,
   storage: Pick<Storage, 'getItem'>
 ): { handoff: LegacyClientHandoff; hasValidV1Excluded: boolean } {
   const cleanUid = normalizeUid(uid);
 
+  // Strictly UID-scoped reads prevent cross-account credential leakage on shared browsers.
   const geminiApiKey = cleanUid
     ? normalizeNonEmptyString(safeGetItem(storage, `${V1_GEMINI_KEY_PREFIX}${cleanUid}`))
     : null;
-  const tredictToken = normalizeNonEmptyString(safeGetItem(storage, V1_TREDICT_TOKEN_KEY));
-  const intervalsToken = normalizeNonEmptyString(safeGetItem(storage, V1_INTERVALS_TOKEN_KEY));
+  const watchVault = cleanUid
+    ? safeParseRecord(safeGetItem(storage, `${V1_WATCH_VAULT_PREFIX}${cleanUid}`))
+    : null;
+  const tredictToken = cleanUid
+    ? normalizeNonEmptyString(safeGetItem(storage, `${V1_TREDICT_TOKEN_PREFIX}${cleanUid}`))
+    : null;
+  const intervalsToken = cleanUid
+    ? normalizeNonEmptyString(safeGetItem(storage, `${V1_INTERVALS_TOKEN_PREFIX}${cleanUid}`))
+    : null;
+  const syncSeal = cleanUid
+    ? readFirstAvailableNonEmptyString(storage, [
+        `${V1_CLOUD_SEAL_USER_STATE_PREFIX}${cleanUid}`,
+        `${V1_CLOUD_SEAL_PREFIX}${cleanUid}`,
+      ])
+    : null;
 
   const activeWorkoutDraft = cleanUid
     ? safeParseRecord(safeGetItem(storage, `${V1_ACTIVE_STATE_PREFIX}${cleanUid}`))
@@ -191,8 +223,10 @@ function readLegacyInternal(
   return {
     handoff: {
       geminiApiKey,
+      watchVault,
       tredictToken,
       intervalsToken,
+      syncSeal,
       activeWorkoutDraft,
       excludedExerciseIds: parsedExcluded.items,
       lastGeneratedWorkout,
@@ -273,8 +307,10 @@ export function migrateLegacyKeysNonDestructively(
 
   return {
     geminiApiKey: syncStringKey(`v2:gemini_api_key:${cleanUid}`, legacy.geminiApiKey),
+    watchVault: syncRecordKey(`v2:legacy_watch_vault:${cleanUid}`, legacy.watchVault),
     tredictToken: syncStringKey(`v2:tredict_token:${cleanUid}`, legacy.tredictToken),
     intervalsToken: syncStringKey(`v2:intervals_token:${cleanUid}`, legacy.intervalsToken),
+    syncSeal: syncStringKey(`v2:sync_seal:${cleanUid}`, legacy.syncSeal),
     activeWorkoutDraft: syncRecordKey(`v2:active_state:${cleanUid}`, legacy.activeWorkoutDraft),
     excludedExerciseIds: syncExcludedKey(`v2:excluded_exercises:${cleanUid}`),
     lastGeneratedWorkout: syncRecordKey(

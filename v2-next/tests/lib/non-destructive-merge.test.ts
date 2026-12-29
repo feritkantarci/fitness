@@ -191,4 +191,102 @@ describe('non-destructive Firestore merge & secret isolation (Review Focus #2)',
     expect(vaultOnlyNoExisting.patch).not.toHaveProperty('garminManifests');
     expect(vaultOnlyNoExisting.strippedKeys).toContain('garminManifests.__watchVault');
   });
+
+  it('strips v1 sealed secret fields and middle-word token keys while leaving legacy __watchVault untouched', () => {
+    const input = {
+      theme: 'dark',
+      sealedTredict: 'v1:t',
+      sealedIntervals: 'v1:i',
+      sealedGateway: 'v1:g',
+      sealedAiKey: 'v1:ai',
+      tredictApiToken: 'ta',
+      intervals_api_token: 'ia',
+      gcalAccessToken: 'ga',
+      bearerToken: 'bt',
+      auth_bearer_token: 'abt',
+      idToken: 'it',
+      firebase_id_token: 'fit',
+    };
+    const { sanitized, strippedKeys } = stripForbiddenCloudSecrets(input);
+    expect(sanitized).toEqual({ theme: 'dark' });
+    expect(strippedKeys).toEqual(
+      expect.arrayContaining([
+        'sealedTredict',
+        'sealedIntervals',
+        'sealedGateway',
+        'sealedAiKey',
+        'tredictApiToken',
+        'intervals_api_token',
+        'gcalAccessToken',
+        'bearerToken',
+        'auth_bearer_token',
+        'idToken',
+        'firebase_id_token',
+      ])
+    );
+
+    const existingDoc = {
+      garminManifests: {
+        __watchVault: {
+          sealedTredict: 'v1:legacy_t',
+          sealedIntervals: 'v1:legacy_i',
+          sealedGateway: 'v1:legacy_g',
+          sealRef: 'ref1234567',
+        },
+        oldPlan: { id: 'p0' },
+      },
+    };
+    const { patch, strippedKeys: patchStripped } = buildSafeUserStatePatch(existingDoc, {
+      sealedTredict: 'incoming_should_strip',
+      tredictApiToken: 'incoming_token_should_strip',
+      garminManifests: {
+        newPlan: { id: 'p1' },
+        sealedTredict: 'nested_incoming_should_strip',
+      },
+    });
+    expect(patch).not.toHaveProperty('sealedTredict');
+    expect(patch).not.toHaveProperty('tredictApiToken');
+    const manifests = patch.garminManifests as Record<string, unknown>;
+    expect(manifests).not.toHaveProperty('sealedTredict');
+    expect(manifests.newPlan).toEqual({ id: 'p1' });
+    expect(manifests.__watchVault).toEqual(existingDoc.garminManifests.__watchVault);
+    expect(patchStripped).toEqual(
+      expect.arrayContaining([
+        'sealedTredict',
+        'tredictApiToken',
+        'garminManifests.sealedTredict',
+      ])
+    );
+  });
+
+  it('preserves allowlisted non-secret user_profiles password metadata while still stripping real password/hash/salt fields', () => {
+    const profileUpdate = {
+      passwordStrengthLevel: 'strong',
+      passwordUpdatedAt: '2026-12-29T10:00:00.000Z',
+      mustChangePassword: false,
+      password: 'plaintext_password',
+      passwordHash: 'sha256_hash',
+      passwd: 'p',
+      pwd: 'q',
+      salt: 'random_salt',
+      user_salt: 'user_salt_val',
+    };
+    const { sanitized, strippedKeys } = stripForbiddenCloudSecrets(profileUpdate);
+    expect(sanitized).toEqual({
+      passwordStrengthLevel: 'strong',
+      passwordUpdatedAt: '2026-12-29T10:00:00.000Z',
+      mustChangePassword: false,
+    });
+    expect(strippedKeys).toEqual(
+      expect.arrayContaining(['password', 'passwordHash', 'passwd', 'pwd', 'salt', 'user_salt'])
+    );
+
+    // Value-level secret detection still blocks secret-shaped values placed inside metadata keys.
+    const spoofed = stripForbiddenCloudSecrets({
+      passwordStrengthLevel: 'AIzaSyD1234567890abcdef123',
+      passwordUpdatedAt: '2026-12-29T10:00:00.000Z',
+    });
+    expect(spoofed.sanitized).toEqual({ passwordUpdatedAt: '2026-12-29T10:00:00.000Z' });
+    expect(spoofed.strippedKeys).toEqual(['passwordStrengthLevel']);
+  });
 });

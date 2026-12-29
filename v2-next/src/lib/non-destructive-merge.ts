@@ -11,11 +11,22 @@ const SECRET_KEYS_LOWER = new Set([
   'intervalstoken',
   'gcaltoken',
   'privatekey',
+  'sealedtredict',
+  'sealedintervals',
+  'sealedgateway',
+  'sealedaikey',
 ]);
 
-// Matches v1's exact secret key pattern from bridge-customs.js & profile-chief.js.
+// Non-secret user_profiles metadata fields allowed by config/firestore.rules:268.
+const NON_SECRET_METADATA_KEYS_LOWER = new Set([
+  'passwordstrengthlevel',
+  'passwordupdatedat',
+  'mustchangepassword',
+]);
+
+// Matches v1's secret key patterns from bridge-customs.js & profile-chief.js plus sealed/middle-word token forms.
 const SECRET_KEY_PATTERN =
-  /(password|passwd|pwd|(^|[_-])salt($|[_-])|api[_-]?key|gemini.*key|openai.*key|client[_-]?secret|private[_-]?key|access[_-]?token|refresh[_-]?token|tredict[_-]?token|intervals[_-]?token|gcal[_-]?token)/i;
+  /(password|passwd|pwd|(^|[_-])salt($|[_-])|api[_-]?key|gemini.*key|openai.*key|client[_-]?secret|private[_-]?key|access[_-]?token|refresh[_-]?token|tredict.*token|intervals.*token|gcal.*token|bearer.*token|id[_-]?token|sealed[_-]?(tredict|intervals|gateway|ai[_-]?key))/i;
 
 const SECRET_VALUE_PATTERN = /^(AIza[0-9A-Za-z_-]{16,}|sk-[0-9A-Za-z_-]{16,})$/;
 
@@ -45,7 +56,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isSensitiveKey(key: string): boolean {
-  return SECRET_KEYS_LOWER.has(key.toLowerCase()) || SECRET_KEY_PATTERN.test(key);
+  const lower = key.toLowerCase();
+  if (NON_SECRET_METADATA_KEYS_LOWER.has(lower)) {
+    return false;
+  }
+  return SECRET_KEYS_LOWER.has(lower) || SECRET_KEY_PATTERN.test(key);
 }
 
 function isSensitiveValue(value: unknown): boolean {

@@ -4,7 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { REQUIRED_BACKUP_COLLECTIONS, validateBackupManifest } from '../../scripts/backup-firestore.mjs';
+import {
+  REQUIRED_BACKUP_COLLECTIONS,
+  validateBackupManifest,
+  parseArgs,
+  ensureSecureBackupDir,
+  writeSecureBackupFile,
+  loadServiceAccountJson,
+} from '../../scripts/backup-firestore.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -174,5 +181,95 @@ describe('Firestore backup manifest verifier', () => {
     });
     expect(res.status).not.toBe(0);
     expect(`${res.stdout}\n${res.stderr}`).toContain('GOOGLE_APPLICATION_CREDENTIALS');
+  });
+
+  it('rejects fractional numeric docCount values in validateBackupManifest', () => {
+    const baseCollections = Object.fromEntries(
+      REQUIRED_BACKUP_COLLECTIONS.map((c: string) => [c, { docCount: 2 }])
+    );
+    const fractionalManifest = {
+      projectId: 'fitness-4f427',
+      exportedAt: '2026-12-29T00:00:00.000Z',
+      collections: {
+        ...baseCollections,
+        workout_logs: { docCount: 1.5 },
+        scale_logs: { docCount: Number.NaN },
+        measurement_logs: { docCount: Number.POSITIVE_INFINITY },
+      },
+    };
+    const res = validateBackupManifest(fractionalManifest);
+    expect(res.valid).toBe(false);
+    expect(res.missingCollections).toEqual([
+      'workout_logs',
+      'scale_logs',
+      'measurement_logs',
+    ]);
+  });
+
+  it('rejects --verify or --out when value is missing or followed by another flag', () => {
+    expect(parseArgs(['--verify', '--dry-run']).error).toBeTruthy();
+    expect(parseArgs(['--out', '--dry-run']).error).toBeTruthy();
+    expect(parseArgs(['--verify']).error).toBeTruthy();
+    expect(parseArgs(['--out']).error).toBeTruthy();
+
+    for (const args of [
+      ['--verify', '--dry-run'],
+      ['--out', '--dry-run'],
+      ['--verify'],
+      ['--out'],
+    ]) {
+      const res = spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+        encoding: 'utf8',
+      });
+      expect(res.status).toBe(1);
+      expect(res.stderr).toContain('[backup-firestore] ERROR:');
+    }
+  });
+
+  it('reports a safe error on malformed service-account JSON without leaking secret fragments', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-sa-test-'));
+    try {
+      const saPath = path.join(tmpDir, 'bad-sa.json');
+      const secretFragment = 'BEGIN_FAKE_PRIVATE_KEY_LEAK_CANARY_98765';
+      fs.writeFileSync(saPath, `{ "private_key": "${secretFragment}`, 'utf8');
+
+      expect(() => loadServiceAccountJson(saPath)).toThrow('Service account JSON could not be parsed');
+      try {
+        loadServiceAccountJson(saPath);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        expect(msg).not.toContain(secretFragment);
+        expect(msg).not.toContain('private_key');
+      }
+
+      const cliRes = spawnSync(process.execPath, [SCRIPT_PATH], {
+        encoding: 'utf8',
+        env: { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: saPath },
+      });
+      expect(cliRes.status).toBe(1);
+      expect(cliRes.stderr).toContain('Service account JSON could not be parsed');
+      expect(`${cliRes.stdout}\n${cliRes.stderr}`).not.toContain(secretFragment);
+      expect(`${cliRes.stdout}\n${cliRes.stderr}`).not.toContain('private_key');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces 0o700 backup directories and 0o600 backup files even with permissive umask', () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-perm-test-'));
+    const prevUmask = process.umask(0o000);
+    try {
+      const backupDir = path.join(tmpRoot, 'secure-dir');
+      const backupFile = path.join(backupDir, 'manifest.json');
+
+      ensureSecureBackupDir(backupDir);
+      writeSecureBackupFile(backupFile, JSON.stringify({ ok: true }));
+
+      expect(fs.statSync(backupDir).mode & 0o777).toBe(0o700);
+      expect(fs.statSync(backupFile).mode & 0o777).toBe(0o600);
+    } finally {
+      process.umask(prevUmask);
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });
