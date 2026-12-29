@@ -86,7 +86,7 @@ test.describe('Phase 0 Yalın Koyu visual shell', () => {
     const nav = page.getByRole('navigation', { name: 'Ana sekmeler' });
     await expect(nav).toBeVisible();
     for (const label of ['Üretici', 'Stüdyo', 'Kütüphane', 'Geçmiş', 'Analiz', 'Profil']) {
-      await expect(nav.getByRole('button', { name: label })).toBeVisible();
+      await expect(nav.getByRole('link', { name: label })).toBeVisible();
     }
     const navOverflow = await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(navOverflow).toBe(true);

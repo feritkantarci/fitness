@@ -8,6 +8,7 @@ import {
 
 const ORIGINAL_CLOUD_ALLOWLIST = process.env.CLOUD_WRITE_ALLOWLIST;
 const ORIGINAL_PUBLIC_ALLOWLIST = process.env.NEXT_PUBLIC_CLOUD_WRITE_ALLOWLIST;
+const ORIGINAL_SERVER_MODE = process.env.WRITE_GUARD_MODE;
 const ORIGINAL_MODE = process.env.NEXT_PUBLIC_WRITE_GUARD_MODE;
 
 function restoreEnv(): void {
@@ -20,6 +21,11 @@ function restoreEnv(): void {
     delete process.env.NEXT_PUBLIC_CLOUD_WRITE_ALLOWLIST;
   } else {
     process.env.NEXT_PUBLIC_CLOUD_WRITE_ALLOWLIST = ORIGINAL_PUBLIC_ALLOWLIST;
+  }
+  if (ORIGINAL_SERVER_MODE === undefined) {
+    delete process.env.WRITE_GUARD_MODE;
+  } else {
+    process.env.WRITE_GUARD_MODE = ORIGINAL_SERVER_MODE;
   }
   if (ORIGINAL_MODE === undefined) {
     delete process.env.NEXT_PUBLIC_WRITE_GUARD_MODE;
@@ -83,5 +89,30 @@ describe('per-UID cloud write allowlist (Review Focus #1)', () => {
     expect(() => assertCloudWriteAllowed('usr_pilot_1', 'sync-history')).toThrow(
       /Salt-Okunur Doğrulama Modu/
     );
+  });
+
+  it('gives server-only WRITE_GUARD_MODE strict precedence over NEXT_PUBLIC_WRITE_GUARD_MODE (Review Focus #5)', () => {
+    process.env.NEXT_PUBLIC_WRITE_GUARD_MODE = 'open';
+    process.env.NEXT_PUBLIC_CLOUD_WRITE_ALLOWLIST = 'usr_pilot_1';
+    delete process.env.CLOUD_WRITE_ALLOWLIST;
+
+    // Without server mode override, public 'open' allows arbitrary UIDs.
+    delete process.env.WRITE_GUARD_MODE;
+    expect(canUidWriteToCloud('usr_other')).toBe(true);
+
+    // Server mode 'allowlist' MUST override public 'open'.
+    process.env.WRITE_GUARD_MODE = 'allowlist';
+    expect(canUidWriteToCloud('usr_other')).toBe(false);
+    expect(canUidWriteToCloud('usr_pilot_1')).toBe(true);
+
+    // Explicit empty server mode also fails closed to allowlist.
+    process.env.WRITE_GUARD_MODE = '';
+    expect(canUidWriteToCloud('usr_other')).toBe(false);
+    expect(canUidWriteToCloud('usr_pilot_1')).toBe(true);
+
+    // Server mode 'open' overrides public 'allowlist'.
+    process.env.NEXT_PUBLIC_WRITE_GUARD_MODE = 'allowlist';
+    process.env.WRITE_GUARD_MODE = 'open';
+    expect(canUidWriteToCloud('usr_other')).toBe(true);
   });
 });

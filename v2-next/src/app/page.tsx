@@ -1,9 +1,10 @@
+'use client';
+
+import Link from 'next/link';
 import React from 'react';
 import { AppShell } from '@/components/shell/AppShell';
 import { InfoModal } from '@/components/shell/InfoModal';
-import { isReadOnlyShadowForUid } from '@/lib/write-guard';
-
-export const dynamic = 'force-dynamic';
+import { useAuth } from '@/features/auth/AuthContext';
 
 interface StatusRow {
   label: string;
@@ -12,17 +13,29 @@ interface StatusRow {
 }
 
 export default function HomePage(): React.ReactElement {
-  const isShadowMode = isReadOnlyShadowForUid(null);
+  const { status, user, isAdmin, isShadowMode } = useAuth();
+
+  const sessionLabel =
+    status === 'authenticated' && user
+      ? isAdmin
+        ? 'Açık • Yönetici'
+        : 'Açık'
+      : status === 'pending_approval'
+        ? 'Onay Bekliyor'
+        : status === 'needs_password_upgrade'
+          ? 'Şifre Yenileme'
+          : 'Kapalı';
 
   const rows: StatusRow[] = [
     { label: 'Görsel Kabuk', value: 'Hazır', accent: true },
+    { label: 'Oturum', value: sessionLabel, accent: status === 'authenticated' },
     { label: 'Güvenlik Başlıkları', value: 'Aktif' },
     { label: 'Bulut Yazma', value: isShadowMode ? 'Salt-Okunur' : 'Açık' },
     { label: 'Çevrimdışı Açılış', value: 'Ağ Öncelikli' },
   ];
 
   return (
-    <AppShell activeTab="generator" isShadowMode={isShadowMode}>
+    <AppShell activeTab="generator">
       <section className="rounded-xl border border-[rgba(167,139,250,0.18)] bg-[#181530] px-4 py-3.5">
         <div className="flex items-center justify-between gap-2 pb-2.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -57,6 +70,17 @@ export default function HomePage(): React.ReactElement {
             </div>
           ))}
         </div>
+
+        {status === 'signed_out' ? (
+          <div className="mt-3 border-t border-[rgba(255,255,255,0.06)] pt-3">
+            <Link
+              href="/login"
+              className="inline-flex h-[40px] w-full items-center justify-center rounded-lg bg-[#6D28D9] px-4 text-[13px] font-semibold text-[#FFFFFF] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
+            >
+              Hesap ile Giriş Yap
+            </Link>
+          </div>
+        ) : null}
       </section>
     </AppShell>
   );

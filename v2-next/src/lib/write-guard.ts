@@ -8,8 +8,15 @@ export type WriteGuardMode = 'allowlist' | 'open';
 const SAFE_UID_RE = /^[a-zA-Z0-9._+:@-]+$/;
 
 function resolveMode(config?: WriteGuardConfig): WriteGuardMode {
-  const rawMode =
-    config?.mode !== undefined ? config.mode : process.env.NEXT_PUBLIC_WRITE_GUARD_MODE;
+  let rawMode: string | undefined;
+  if (config?.mode !== undefined) {
+    rawMode = config.mode;
+  } else if (process.env.WRITE_GUARD_MODE !== undefined) {
+    // Explicit server-only mode (even empty string) takes fail-closed precedence over public env.
+    rawMode = process.env.WRITE_GUARD_MODE;
+  } else {
+    rawMode = process.env.NEXT_PUBLIC_WRITE_GUARD_MODE;
+  }
   return rawMode === 'open' ? 'open' : 'allowlist';
 }
 
