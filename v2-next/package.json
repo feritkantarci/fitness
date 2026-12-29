@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "capture:golden": "node scripts/capture-golden-snapshots.mjs",
-    "verify:phase0": "node scripts/verify-phase0-gate.mjs"
+    "verify:phase0": "node scripts/verify-phase0-gate.mjs",
+    "verify:phase1": "node scripts/verify-phase1-gate.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
