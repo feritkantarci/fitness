@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "capture:golden": "node scripts/capture-golden-snapshots.mjs",
+    "sync:catalog": "node scripts/extract-v1-catalog.mjs",
     "verify:phase0": "node scripts/verify-phase0-gate.mjs",
     "verify:phase1": "node scripts/verify-phase1-gate.mjs"
   },
