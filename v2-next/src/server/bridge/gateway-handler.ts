@@ -225,6 +225,10 @@ async function fetchCentralMasterCatalogFromFirestore(
       typeof parsed.exercisesJson === 'string' && parsed.exercisesJson
         ? JSON.parse(parsed.exercisesJson)
         : [],
+    exerciseOverrides:
+      typeof parsed.exerciseOverridesJson === 'string' && parsed.exerciseOverridesJson
+        ? JSON.parse(parsed.exerciseOverridesJson)
+        : {},
     opengymCatalog:
       typeof parsed.opengymCatalogJson === 'string' && parsed.opengymCatalogJson
         ? JSON.parse(parsed.opengymCatalogJson)
@@ -897,7 +901,7 @@ export function createGatewayHandler(deps: GatewayDeps = {}) {
               status: 400,
               body: { ok: false, error: 'Geçersiz antrenman planı veya eksik Tredict anahtarı.' },
             };
-          });
+          }, { ttlMs: 120_000 });
         } catch (lockErr) {
           if (lockErr instanceof BridgeHttpError) {
             throw lockErr;

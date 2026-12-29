@@ -133,6 +133,9 @@ export function getCanonicalSportCategory(
   const sp = String(sportType || '').toLowerCase();
   const sub = String(subSportType || '').toLowerCase();
   const text = `${title} ${notes}`.toLowerCase();
+  if (sub === 'strength_training') {
+    return 'strength';
+  }
   if (sub === 'walking' || sp === 'walking' || /yürüyüş|yuruyus|walk/i.test(text)) {
     return 'walking';
   }
@@ -140,7 +143,7 @@ export function getCanonicalSportCategory(
     sub === 'indoor_rowing' ||
     sub === 'rowing' ||
     sp === 'rowing' ||
-    /kürek|kurek|row/i.test(text)
+    /\b(indoor[_\s-]*rowing?|kürek|kurek|cond_indoor_row)\b/i.test(text)
   ) {
     return 'indoor_rowing';
   }
@@ -366,7 +369,7 @@ export function parsePlannedWorkoutListResponse(pwList: unknown): PlannedWorkout
 
     const textBlob = `${title} ${notes}`;
     let subSportType = 'strength_training';
-    if (/kürek|kurek|row|cond_indoor_row/i.test(textBlob)) {
+    if (/\b(indoor[_\s-]*rowing?|kürek|kurek|cond_indoor_row)\b/i.test(textBlob)) {
       subSportType = 'indoor_rowing';
     } else if (/yürüyüş|yuruyus|walk|cond_walking/i.test(textBlob)) {
       subSportType = 'walking';

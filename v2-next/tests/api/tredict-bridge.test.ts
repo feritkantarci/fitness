@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createGatewayHandler, type GatewayDeps } from '@/server/bridge/gateway-handler';
+import { getCanonicalSportCategory } from '@/server/bridge/tredict-client';
 import {
   createDistributedPushLock,
   createInMemoryLockStore,
@@ -128,6 +129,7 @@ describe('GET master-catalog & GET ai-status', () => {
           opengymCount: { integerValue: '0' },
           guideCount: { integerValue: '1' },
           exercisesJson: { stringValue: JSON.stringify([{ id: 'db_bench_press', name: 'Dambıl Bench Press' }]) },
+          exerciseOverridesJson: { stringValue: JSON.stringify({ db_bench_press: { equipment: 'dumbbell' } }) },
           opengymCatalogJson: { stringValue: JSON.stringify({}) },
           exerciseGuideMapJson: { stringValue: JSON.stringify({ db_bench_press: { setup: 'Sırt üstü uzan' } }) },
         },
@@ -150,6 +152,7 @@ describe('GET master-catalog & GET ai-status', () => {
       version: 42,
       exerciseCount: 1,
       exercises: [{ id: 'db_bench_press', name: 'Dambıl Bench Press' }],
+      exerciseOverrides: { db_bench_press: { equipment: 'dumbbell' } },
     });
   });
 
@@ -1013,5 +1016,41 @@ describe('POST delete-dates, POST activity-update & 1 MiB body cap', () => {
       if (prevKey === undefined) delete process.env.FIREBASE_ADMIN_PRIVATE_KEY;
       else process.env.FIREBASE_ADMIN_PRIVATE_KEY = prevKey;
     }
+  });
+
+  it('passes ttlMs: 120_000 to distributedPushLock on push-workout', async () => {
+    const withLockSpy = vi.fn(
+      async (_key: string, fn: () => Promise<unknown>, _options?: unknown) => fn()
+    );
+    const gw = createTestGateway({
+      pushLock: {
+        withLock: withLockSpy as NonNullable<GatewayDeps['pushLock']>['withLock'],
+      },
+    });
+
+    const res = await gw(
+      new Request('https://v2.fitness.kantarci.io/api/tredict/push-workout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer approved-token',
+          'X-Tredict-Token': 'tr_tok',
+        },
+        body: JSON.stringify({ planPayload: {} }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect(withLockSpy).toHaveBeenCalledTimes(1);
+    expect(withLockSpy.mock.calls[0]?.[2]).toEqual({ ttlMs: 120_000 });
+  });
+
+  it('keeps strength workouts like "Dambıl Row" and "Renegade Row" as strength instead of indoor_rowing', () => {
+    expect(getCanonicalSportCategory('misc', 'strength_training', 'Dambıl Row')).toBe('strength');
+    expect(getCanonicalSportCategory('misc', '', 'Dambıl Row')).toBe('strength');
+    expect(getCanonicalSportCategory('misc', '', 'Renegade Row & Core')).toBe('strength');
+    expect(getCanonicalSportCategory('misc', 'strength_training', 'Kapalı Alan Kürek Isınma')).toBe('strength');
+    expect(getCanonicalSportCategory('misc', '', 'Kapalı Alan Kürek')).toBe('indoor_rowing');
+    expect(getCanonicalSportCategory('misc', 'indoor_rowing', 'Indoor Rowing')).toBe('indoor_rowing');
   });
 });
