@@ -705,7 +705,8 @@
             }
             const [deferredEx] = activeWorkoutSession.exercises.splice(idx, 1);
             activeWorkoutSession.exercises.push(deferredEx);
-            activeWorkoutSession.exercises = assignAcademicBlockStructure(activeWorkoutSession.exercises, activeWorkoutSession.style || 'superset', activeWorkoutSession.scheme);
+            activeWorkoutSession.manualOrderLocked = true;
+            activeWorkoutSession.exercises = assignAcademicBlockStructure(activeWorkoutSession.exercises, activeWorkoutSession.style || 'superset', activeWorkoutSession.scheme, { preserveOrder: true });
             if (activeFocusExIndex >= activeWorkoutSession.exercises.length) {
                 activeFocusExIndex = activeWorkoutSession.exercises.length - 1;
             }
@@ -726,7 +727,8 @@
             const temp = activeWorkoutSession.exercises[idx];
             activeWorkoutSession.exercises[idx] = activeWorkoutSession.exercises[targetIdx];
             activeWorkoutSession.exercises[targetIdx] = temp;
-            activeWorkoutSession.exercises = assignAcademicBlockStructure(activeWorkoutSession.exercises, activeWorkoutSession.style || 'superset', activeWorkoutSession.scheme);
+            activeWorkoutSession.manualOrderLocked = true;
+            activeWorkoutSession.exercises = assignAcademicBlockStructure(activeWorkoutSession.exercises, activeWorkoutSession.style || 'superset', activeWorkoutSession.scheme, { preserveOrder: true });
 
             if (activeWorkoutViewMode === 'focus') {
                 activeFocusExIndex = targetIdx;
@@ -4937,7 +4939,10 @@ Antrenman tüm setler, kilolar ve çalışan kas gruplarıyla günlüğe kaydedi
 
             const buildOfficial = (off) => {
                 const rawList = off.exerciseIds.map(id => EXERCISES_DB.find(e => e.id === id)).filter(Boolean);
-                const exercises = rawList.map(ex => normalizeExerciseItem(ex, off.scheme));
+                const normalized = rawList.map(ex => normalizeExerciseItem(ex, off.scheme));
+                const exercises = (typeof assignAcademicBlockStructure === 'function')
+                    ? assignAcademicBlockStructure(normalized, off.style || 'superset', off.scheme)
+                    : normalized;
                 return {
                     id: off.id,
                     title: off.title,
@@ -6255,10 +6260,14 @@ KURALLAR:
             const title = (document.getElementById('customWorkoutTitleInput')?.value || '').trim() || `${DAY_NAMES_TR[dayIdx]} Özel Programım`;
             const rest = parseInt(document.getElementById('customWorkoutRestSelect')?.value) || 60;
 
-            const exercisesList = customRoutineState.exercises.map(item => {
+            const rawExercisesList = customRoutineState.exercises.map(item => {
                 const ex = EXERCISES_DB.find(e => e.id === item.exId);
                 return ex ? Object.assign({}, ex, { targetSets: item.sets, targetReps: item.reps }) : null;
             }).filter(Boolean);
+            const editScheme = { sets: 3, reps: '8-12', rest: rest };
+            const exercisesList = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(rawExercisesList, 'straight', editScheme)
+                : rawExercisesList;
 
             const progId = (customRoutineState.editingProgramId && customRoutineState.editingProgramId.startsWith('custom_')) 
                 ? customRoutineState.editingProgramId 
@@ -6272,7 +6281,7 @@ KURALLAR:
                 style: 'classic',
                 goal: 'hypertrophy',
                 duration: Math.round(exercisesList.length * 7),
-                scheme: { sets: 3, reps: '8-12', rest: rest },
+                scheme: editScheme,
                 warmups: [
                     { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ve dairesel ısıt." },
                     { name: "Dinamik Esneme", dur: "60 sn", cue: "Kalça menteşesi ve omurga rotasyonu." }
@@ -6424,10 +6433,14 @@ KURALLAR:
 
             const title = (document.getElementById('customWorkoutTitleInput')?.value || '').trim() || "Özel Çelik Programım";
             const rest = parseInt(document.getElementById('customWorkoutRestSelect')?.value) || 60;
-            const exercisesList = customRoutineState.exercises.map(item => {
+            const rawExercisesList = customRoutineState.exercises.map(item => {
                 const ex = EXERCISES_DB.find(e => e.id === item.exId);
                 return ex ? Object.assign({}, ex, { targetSets: item.sets, targetReps: item.reps }) : null;
             }).filter(Boolean);
+            const assignScheme = { sets: 3, reps: '8-12', rest: rest };
+            const exercisesList = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(rawExercisesList, 'straight', assignScheme)
+                : rawExercisesList;
 
             const progId = customRoutineState.editingProgramId || ('custom_' + Date.now());
             const workoutObj = {
@@ -6438,7 +6451,7 @@ KURALLAR:
                 style: 'classic',
                 goal: 'hypertrophy',
                 duration: Math.round(exercisesList.length * 7),
-                scheme: { sets: 3, reps: '8-12', rest: rest },
+                scheme: assignScheme,
                 warmups: [
                     { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ve dairesel ısıt." }
                 ],
@@ -10290,7 +10303,7 @@ KURALLAR:
             const title = (document.getElementById('customWorkoutTitleInput')?.value || '').trim() || "Özel Çelik Programım";
             const rest = parseInt(document.getElementById('customWorkoutRestSelect')?.value) || 60;
 
-            const exercisesList = customRoutineState.exercises.map(item => {
+            const rawExercisesList = customRoutineState.exercises.map(item => {
                 const ex = EXERCISES_DB.find(e => e.id === item.exId);
                 if (!ex) return null;
                 const normT = (typeof normalizeExerciseTargetByMetricMode === 'function')
@@ -10298,6 +10311,10 @@ KURALLAR:
                     : { sets: item.sets || 3, reps: item.reps || '8-12' };
                 return Object.assign({}, ex, { targetSets: normT.sets, targetReps: normT.reps });
             }).filter(Boolean);
+            const saveScheme = { sets: 3, reps: '8-12', rest: rest };
+            const exercisesList = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(rawExercisesList, 'straight', saveScheme)
+                : rawExercisesList;
 
             const user = getActiveUser();
             const progId = customRoutineState.editingProgramId || ('custom_' + Date.now());
@@ -10310,7 +10327,7 @@ KURALLAR:
                 style: 'classic',
                 goal: 'hypertrophy',
                 duration: Math.round(exercisesList.length * 7),
-                scheme: { sets: 3, reps: '8-12', rest: rest },
+                scheme: saveScheme,
                 warmups: [
                     { name: "Eklemsel CARs (Omuz & Kalça Dairesi)", dur: "90 sn", cue: "Tüm eklemleri kontrollü ısıt." }
                 ],
@@ -10385,7 +10402,7 @@ KURALLAR:
             const title = (document.getElementById('customWorkoutTitleInput')?.value || '').trim() || "Özel Çelik Programım";
             const rest = parseInt(document.getElementById('customWorkoutRestSelect')?.value) || 60;
 
-            const exercisesList = customRoutineState.exercises.map(item => {
+            const rawExercisesList = customRoutineState.exercises.map(item => {
                 const ex = EXERCISES_DB.find(e => e.id === item.exId);
                 if (!ex) return null;
                 const normT = (typeof normalizeExerciseTargetByMetricMode === 'function')
@@ -10393,6 +10410,10 @@ KURALLAR:
                     : { sets: item.sets || 3, reps: item.reps || '8-12' };
                 return Object.assign({}, ex, { targetSets: normT.sets, targetReps: normT.reps });
             }).filter(Boolean);
+            const startScheme = { sets: 3, reps: '8-12', rest: rest };
+            const exercisesList = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(rawExercisesList, 'straight', startScheme)
+                : rawExercisesList;
 
             const sessionObj = {
                 id: 'custom_' + Date.now(),
@@ -10403,7 +10424,7 @@ KURALLAR:
                 style: 'classic',
                 goal: 'hypertrophy',
                 duration: Math.round(exercisesList.length * 7),
-                scheme: { sets: 3, reps: '8-12', rest: rest },
+                scheme: startScheme,
                 warmups: [
                     { name: "Eklemsel CARs", dur: "90 sn", cue: "Tüm eklemleri kontrollü ısıt." }
                 ],

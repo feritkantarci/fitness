@@ -1791,10 +1791,12 @@
             const excludedIds = (wishParsed && wishParsed.excludedIds) ? wishParsed.excludedIds : new Set();
             const excludedKws = (wishParsed && Array.isArray(wishParsed.excludedKeywords)) ? wishParsed.excludedKeywords : [];
             const bannedPrevIds = (opts && opts.bannedExerciseIds instanceof Set) ? opts.bannedExerciseIds : new Set();
+            const blockedSubKeys31 = (opts && opts.blockedSubKeys31 instanceof Set) ? opts.blockedSubKeys31 : new Set();
+            const explicitTokensForCat = (wishParsed && Array.isArray(wishParsed.explicitFocusMuscles)) ? wishParsed.explicitFocusMuscles : [];
             const allowExplicitCardio = Boolean(wishParsed && wishParsed.wantsExplicitCardio);
             const functionalOnly = Boolean(typeof window !== 'undefined' && window.generatorFunctionalOnly === true);
             const loadRecovery = (typeof getRecentLoadRecoveryProfile === 'function') ? getRecentLoadRecoveryProfile() : { isFreshStart: true, softenMuscleGroups: new Set() };
-            const eligible = EXERCISES_DB.filter(ex => {
+            const baseFilter = (ex) => {
                 if (!ex || !ex.id) return false;
                 if (!allowExplicitCardio && typeof DURATION_EXCLUDED_CARDIO_IDS !== 'undefined' && DURATION_EXCLUDED_CARDIO_IDS.has(ex.id)) return false;
                 if (bannedPrevIds.has(ex.id)) return false;
@@ -1812,7 +1814,19 @@
                     })) return false;
                 }
                 return true;
-            });
+            };
+            let eligible = EXERCISES_DB.filter(baseFilter);
+            if (blockedSubKeys31.size > 0) {
+                const unblocked = eligible.filter(ex => {
+                    if (explicitTokensForCat.length > 0 && explicitTokensForCat.some(t => doesExerciseMatchFocusToken(ex, t))) return true;
+                    const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(ex) : null;
+                    const p31 = (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0)
+                        ? anat.primarySubKeys
+                        : ((typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : []);
+                    return !p31.some(pk => blockedSubKeys31.has(pk));
+                });
+                if (unblocked.length >= 4) eligible = unblocked;
+            }
             if (eligible.length <= maxItems) return eligible;
             // Kategori dengeli kırpma
             const buckets = {};
@@ -1882,17 +1896,27 @@
             if (rawList.length === 0) return null;
 
             const isRevision = Boolean(context.isRevision);
-            const lastCompleted = (!isRevision && typeof getLatestCompletedStrengthSessionContext === 'function')
+            const wishParsed = context.wishParsed || { excludedIds: new Set(), excludedKeywords: [], appliedFilters: [], explicitFocusMuscles: [] };
+            const allowRepeatPrev = Boolean(wishParsed && wishParsed.wantsRepeatPrevWorkout);
+            const lastCompleted = (!isRevision && !allowRepeatPrev && typeof getLatestCompletedStrengthSessionContext === 'function')
                 ? getLatestCompletedStrengthSessionContext()
                 : null;
-            const bannedPrevIds = (!isRevision && lastCompleted && lastCompleted.exerciseIds instanceof Set)
+            const bannedPrevIds = (!isRevision && !allowRepeatPrev && lastCompleted && lastCompleted.exerciseIds instanceof Set)
                 ? lastCompleted.exerciseIds
                 : new Set();
+            const recentHistCtx = (!isRevision && !allowRepeatPrev)
+                ? ((context.activeWeeklyCtx && context.activeWeeklyCtx.adjacentPrevDaySubKeys31 instanceof Set)
+                    ? context.activeWeeklyCtx
+                    : ((typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {}))
+                : (context.activeWeeklyCtx || {});
+            const recentBlocked31 = (!isRevision && !allowRepeatPrev && recentHistCtx && recentHistCtx.adjacentPrevDaySubKeys31 instanceof Set)
+                ? new Set(recentHistCtx.adjacentPrevDaySubKeys31)
+                : new Set();
+            let autoAvoidedFatiguedCount = 0;
 
             const style = normalizeLegacyWorkoutStyle(context.style || 'superset');
             const goal = context.goal || 'hypertrophy';
             const scheme = context.scheme || getRepAndRestScheme(goal, style);
-            const wishParsed = context.wishParsed || { excludedIds: new Set(), excludedKeywords: [], appliedFilters: [], explicitFocusMuscles: [] };
             const usedIds = new Set();
             const chosenExercises = [];
 
@@ -1981,6 +2005,71 @@
 
                 const explicitTokens = Array.isArray(wishParsed.explicitFocusMuscles) ? wishParsed.explicitFocusMuscles : [];
                 const matchesAnyExplicit = (ex) => explicitTokens.some(t => doesExerciseMatchFocusToken(ex, t));
+                const hitsRecentBlocked31 = (ex) => {
+                    if (recentBlocked31.size === 0 || !ex) return false;
+                    const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(ex) : null;
+                    const p31 = (anat && Array.isArray(anat.primarySubKeys) && anat.primarySubKeys.length > 0)
+                        ? anat.primarySubKeys
+                        : ((typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : []);
+                    return p31.some(pk => recentBlocked31.has(pk));
+                };
+
+                // VARSAYILAN YAKIN ZAMAN KAS KORUMASI: Kullanıcı "eksik kasları çalıştır" demese bile
+                // bugün/dün birincil olarak çalışmış alt kasları otomatik dışla ve taze alternatiflerle değiştir.
+                if (recentBlocked31.size > 0) {
+                    const freshCovered31 = new Set();
+                    chosenExercises.forEach(ex => {
+                        if (!hitsRecentBlocked31(ex)) {
+                            const anat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(ex) : null;
+                            (anat && Array.isArray(anat.primarySubKeys) ? anat.primarySubKeys : []).forEach(k => freshCovered31.add(k));
+                        }
+                    });
+                    const pickFreshNonBlockedCandidate = () => {
+                        let pool = db.filter(c => isEligibleReplacement(c) && !hitsRecentBlocked31(c));
+                        if (preferNonFunc) {
+                            const nonFunc = pool.filter(c => !(typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(c)) && !c.isComplex);
+                            if (nonFunc.length > 0) pool = nonFunc;
+                        }
+                        if (pool.length === 0) return null;
+                        pool.sort((a, b) => {
+                            const aAnat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(a) : null;
+                            const bAnat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(b) : null;
+                            const aP = (aAnat && Array.isArray(aAnat.primarySubKeys)) ? aAnat.primarySubKeys : [];
+                            const bP = (bAnat && Array.isArray(bAnat.primarySubKeys)) ? bAnat.primarySubKeys : [];
+                            const aNov = aP.filter(k => !freshCovered31.has(k)).length;
+                            const bNov = bP.filter(k => !freshCovered31.has(k)).length;
+                            if (bNov !== aNov) return bNov - aNov;
+                            const aComp = a.mechanic === 'compound' ? 0 : 1;
+                            const bComp = b.mechanic === 'compound' ? 0 : 1;
+                            return aComp - bComp;
+                        });
+                        const picked = pool[0];
+                        usedIds.add(picked.id);
+                        const pAnat = (typeof getExerciseAnatomy === 'function') ? getExerciseAnatomy(picked) : null;
+                        (pAnat && Array.isArray(pAnat.primarySubKeys) ? pAnat.primarySubKeys : []).forEach(k => freshCovered31.add(k));
+                        return stampClone(picked);
+                    };
+
+                    const nextChosen = [];
+                    for (let i = 0; i < chosenExercises.length; i++) {
+                        const ex = chosenExercises[i];
+                        if (!matchesAnyExplicit(ex) && hitsRecentBlocked31(ex)) {
+                            const rep = pickFreshNonBlockedCandidate();
+                            usedIds.delete(ex.id);
+                            autoAvoidedFatiguedCount++;
+                            if (rep) nextChosen.push(rep);
+                        } else {
+                            nextChosen.push(ex);
+                        }
+                    }
+                    chosenExercises.length = 0;
+                    nextChosen.forEach(x => chosenExercises.push(x));
+                    while (chosenExercises.length < minCount) {
+                        const extraFresh = pickFreshNonBlockedCandidate();
+                        if (!extraFresh) break;
+                        chosenExercises.push(extraFresh);
+                    }
+                }
 
                 if (wishParsed && wishParsed.wantsMissingMuscles && lastCompleted && Array.isArray(lastCompleted.unworkedBroadSubKeys) && lastCompleted.unworkedBroadSubKeys.length > 0) {
                     const unworkedSet = new Set(lastCompleted.unworkedBroadSubKeys);
@@ -1995,7 +2084,8 @@
                     });
 
                     const pickBestUnworkedCandidate = () => {
-                        let pool = db.filter(c => isEligibleReplacement(c) && hitsUnworkedPrimary(c));
+                        let pool = db.filter(c => isEligibleReplacement(c) && !hitsRecentBlocked31(c) && hitsUnworkedPrimary(c));
+                        if (pool.length === 0) pool = db.filter(c => isEligibleReplacement(c) && hitsUnworkedPrimary(c));
                         if (preferNonFunc) {
                             const nonFunc = pool.filter(c => {
                                 const isFunc = typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(c);
@@ -2142,17 +2232,17 @@
             const activeSplits = Array.isArray(context.splits) && context.splits.length > 0 ? [...context.splits] : ['full_body'];
             const aiTitle = String(aiResult.title || '').trim().slice(0, 60);
             const nowIdTs = (typeof window !== 'undefined' && typeof window.__celikNowMs === 'function') ? window.__celikNowMs() : Date.now();
-            const ctxHist = context.activeWeeklyCtx || {};
+            const ctxHist = recentHistCtx || context.activeWeeklyCtx || {};
 
             return {
                 id: 'gen_' + nowIdTs,
                 title: aiTitle || context.defaultTitle || 'Kişisel Yapay Zekâ Antrenmanı',
                 equipmentWarning: '',
-                fatigueWarning: '',
+                fatigueWarning: autoAvoidedFatiguedCount > 0 ? 'Yakın zamanda çalışan kaslar otomatik korundu' : '',
                 durationCalibrationNote: '',
                 isHighIntensityOverload: false,
                 highIntensityWarning: '',
-                userConfirmedFatiguedSplit: true,
+                userConfirmedFatiguedSplit: false,
                 split: activeSplits.length === 1 ? activeSplits[0] : 'custom',
                 splits: activeSplits,
                 splitName: aiTitle || context.defaultTitle || 'Kişisel Antrenman',
@@ -2181,8 +2271,8 @@
                     fatiguedMuscles48h: Array.isArray(ctxHist.fatiguedMuscles48h) ? ctxHist.fatiguedMuscles48h : [],
                     hadSpinalHinge48h: Boolean(ctxHist.hadSpinalHinge48h),
                     prevDayMuscles: [],
-                    adjacentBlockedSubKeys31: [],
-                    isConsecutiveDay: false,
+                    adjacentBlockedSubKeys31: Array.from(recentBlocked31),
+                    isConsecutiveDay: recentBlocked31.size > 0,
                     neglectedMuscles7d: Array.isArray(ctxHist.neglectedMuscles7d) ? ctxHist.neglectedMuscles7d : [],
                     neglectedMuscles30d: Array.isArray(ctxHist.neglectedMuscles30d) ? ctxHist.neglectedMuscles30d : [],
                     saturatedMuscles7d: Array.isArray(ctxHist.saturatedMuscles7d) ? ctxHist.saturatedMuscles7d : []
@@ -2209,9 +2299,14 @@
             if (typeof beginExcludedExercisesCacheScope === 'function') beginExcludedExercisesCacheScope();
             try {
                 const wishParsed = parseUserWishConstraints(cleanWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
-                const lastCompleted = (typeof getLatestCompletedStrengthSessionContext === 'function') ? getLatestCompletedStrengthSessionContext() : null;
+                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
+                const lastCompleted = (!wishParsed.wantsRepeatPrevWorkout && typeof getLatestCompletedStrengthSessionContext === 'function') ? getLatestCompletedStrengthSessionContext() : null;
+                const blockedSubKeys31 = (!wishParsed.wantsRepeatPrevWorkout && activeWeeklyCtx && activeWeeklyCtx.adjacentPrevDaySubKeys31 instanceof Set)
+                    ? activeWeeklyCtx.adjacentPrevDaySubKeys31
+                    : new Set();
                 const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180, {
-                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null
+                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null,
+                    blockedSubKeys31
                 });
                 if (catalog.length < 2) return { ok: false, reason: 'empty_catalog' };
 
@@ -2226,7 +2321,6 @@
                 const scheme = getRepAndRestScheme(goal, style);
                 const activeDocKey = currentSelectedDoctrine || 'bb_hybrid';
                 const activeDoc = AI_DOCTRINES[activeDocKey] || AI_DOCTRINES.bb_hybrid;
-                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
                 const splitsList = (typeof selectedSplits !== 'undefined' && Array.isArray(selectedSplits) && selectedSplits.length > 0)
                     ? [...selectedSplits]
                     : [selectedSplit || 'full_body'];
@@ -2263,7 +2357,7 @@ ${catalogLines}
 KURALLAR:
 1. YALNIZCA yukarıdaki katalogda yer alan gerçek "id" değerlerini seç. Katalog dışı hareket uydurma.
 2. Kullanıcının notunda belirttiği sayı, oran, kas odağı, ekipman, sakatlık veya hareket türü (fonksiyonel / izole / bileşik) kısıtlarına birebir uy.
-3. Önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE tekrar seçme. Eksik kaslar istendiyse programın ana gövdesini ÇALIŞMAYAN / EKSİK KALAN KASLAR listesinden kur ve açıkça istenen bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
+3. Kullanıcı aksini veya tekrarı açıkça istemediği sürece yakın zamanda (bugün/dün) çalışan kasları ve önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE seçme; programın ana gövdesini dinlenmiş kaslardan kur. Açıkça istenen bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
 4. Toplam hareket sayısı hedef süreye uygun olsun (genelde 4–9 hareket; kullanıcı net sayı verdiyse örn. "2 fonksiyonel 1 izole" ise o sayı/oranı koru).
 4. Sadece aşağıdaki JSON biçiminde yanıt ver:
 \`\`\`json
@@ -2816,7 +2910,7 @@ ${catalogLines}
 1. "generate" durumunda YALNIZCA katalogdaki gerçek "id" değerlerini seç; kesinlikle hareket uydurma.
 2. Kullanıcının ilk notundan son mesajına kadar belirttiği tüm kısıt, oran (ör. "2 fonksiyonel 1 izole") ve hassasiyetlere uy.
 3. Sadece aşağıdaki iki JSON biçiminden BİRİNİ döndür:
-4. Önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE tekrar seçme. Kullanıcı önceki antrenmana göre eksik kasları istediğinde programın ana gövdesini "Önceki Antrenmanda Çalışmayan / Eksik Kalan Kaslar" listesinden kur ve açıkça istediği ek bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
+4. Kullanıcı aksini veya tekrarı açıkça istemediği sürece yakın zamanda (bugün/dün) çalışan kasları ve önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE seçme; programın ana gövdesini dinlenmiş kaslardan kur. Açıkça istenen bölgeye (ör. karın/core) mutlaka en az 2 hareket ayır.
 
 SORU İÇİN:
 \`\`\`json
@@ -2965,11 +3059,16 @@ PROGRAM ÜRETİMİ İÇİN:
                     .map(m => m.text)
                     .join(' | ');
                 const wishParsed = parseUserWishConstraints(combinedUserWish, (typeof EXERCISES_DB !== 'undefined' ? EXERCISES_DB : null), null);
+                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
                 const lastCompleted = (!wasGeneratedRevision && !wishParsed.wantsRepeatPrevWorkout && typeof getLatestCompletedStrengthSessionContext === 'function')
                     ? getLatestCompletedStrengthSessionContext()
                     : null;
+                const blockedSubKeys31 = (!wasGeneratedRevision && !wishParsed.wantsRepeatPrevWorkout && activeWeeklyCtx && activeWeeklyCtx.adjacentPrevDaySubKeys31 instanceof Set)
+                    ? activeWeeklyCtx.adjacentPrevDaySubKeys31
+                    : new Set();
                 const catalog = buildCompactCatalogForAiPrompt(wishParsed, 180, {
-                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null
+                    bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null,
+                    blockedSubKeys31
                 });
                 if (catalog.length < 2) throw new Error('empty_catalog');
 
@@ -2984,7 +3083,6 @@ PROGRAM ÜRETİMİ İÇİN:
                 const scheme = getRepAndRestScheme(goal, style);
                 const activeDocKey = currentSelectedDoctrine || 'bb_hybrid';
                 const activeDoc = AI_DOCTRINES[activeDocKey] || AI_DOCTRINES.bb_hybrid;
-                const activeWeeklyCtx = (typeof getRecentAndScheduledMuscleContext === 'function') ? getRecentAndScheduledMuscleContext() : {};
                 const splitsList = (typeof selectedSplits !== 'undefined' && Array.isArray(selectedSplits) && selectedSplits.length > 0)
                     ? [...selectedSplits]
                     : [selectedSplit || 'full_body'];
@@ -5017,13 +5115,25 @@ Türkçe, sade, motive edici ve net yaz.`;
                 </div>
             `;
 
-            if (activeW && !activeW._aiAutoAudited && typeof getGeminiApiKey === 'function' && getGeminiApiKey()) {
-                activeW._aiAutoAudited = true;
-                setTimeout(() => {
-                    if (typeof validateWorkoutWithAcademicAI === 'function') {
-                        validateWorkoutWithAcademicAI('weekly_preview', { silentAuto: true });
-                    }
-                }, 80);
+            if (activeW && !activeW._aiAutoAudited && !activeW.manualOrderLocked) {
+                const hasPersonalKey = typeof getGeminiApiKey === 'function' && Boolean(getGeminiApiKey());
+                const bridgeKnownReady = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true);
+                const bridgeUnknown = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === null && typeof checkCentralAiBridgeStatus === 'function');
+                if (hasPersonalKey || bridgeKnownReady) {
+                    activeW._aiAutoAudited = true;
+                    setTimeout(() => {
+                        if (typeof validateWorkoutWithAcademicAI === 'function') {
+                            validateWorkoutWithAcademicAI('weekly_preview', { silentAuto: true });
+                        }
+                    }, 80);
+                } else if (bridgeUnknown) {
+                    activeW._aiAutoAudited = true;
+                    checkCentralAiBridgeStatus(false).then(ok => {
+                        if (ok && typeof validateWorkoutWithAcademicAI === 'function') {
+                            validateWorkoutWithAcademicAI('weekly_preview', { silentAuto: true });
+                        }
+                    }).catch(() => {});
+                }
             }
 
             if (options && options.scrollToTop) {
@@ -5498,7 +5608,7 @@ Aşağıdaki JSON şemasında çıktı ver:
             db_pullover: 'lat_pullover',
             mach_straight_arm_pulldown: 'lat_pullover',
             // 11. Yatay Orta Sırt Çekiş (Horizontal Row)
-            db_chest_supported_row: 'barbell_hinge_row',
+            db_chest_supported_row: 'supported_midback_row',
             mach_cable_row: 'supported_midback_row',
             bw_inverted_row: 'inverted_body_row',
             bb_bent_over_row: 'barbell_hinge_row',
@@ -5627,7 +5737,6 @@ Aşağıdaki JSON şemasında çıktı ver:
         // aynı sırt kaslarını aynı eğik yatay açıyla vuran Barbell Row + Rotasyonel Gorilla Row gibi ikizler engellenir.
         const EXERCISE_ANGLE_VECTOR_MAP = {
             // Desteksiz Eğik Yatay Sırt/Kanat Çekişleri (Aynı seansta en fazla 1 adet!)
-            db_chest_supported_row: 'pull_hinge_unsupported_back',
             bb_bent_over_row: 'pull_hinge_unsupported_back',
             bb_pendlay_row: 'pull_hinge_unsupported_back',
             kb_gorilla_row: 'pull_hinge_unsupported_back',
@@ -5635,6 +5744,7 @@ Aşağıdaki JSON şemasında çıktı ver:
             db_gorilla_row_to_clean: 'pull_hinge_unsupported_back',
             db_renegade_row: 'pull_hinge_unsupported_back',
             // Göğüs veya Diz Destekli Yatay Sırt/Kanat Çekişleri
+            db_chest_supported_row: 'pull_horiz_supported_back',
             mach_cable_row: 'pull_horiz_supported_back',
             bw_inverted_row: 'pull_horiz_supported_back',
             db_saw_row: 'pull_horiz_supported_back',
@@ -5805,15 +5915,171 @@ Aşağıdaki JSON şemasında çıktı ver:
         window.calculateExerciseMuscleOverlap = calculateExerciseMuscleOverlap;
         window.hasBiomechAngleAndMuscleConflict = hasBiomechAngleAndMuscleConflict;
 
-        // ==================== KATMAN 4: BİYOMEKANİK SÜPERSET EŞLEŞTİRME VE AKADEMİK BLOK MOTORU ====================
+        // ==================== KATMAN 4: EVRENSEL BİYOMEKANİK PROFİL, SÜPERSET EŞLEŞTİRME & AKADEMİK BLOK MOTORU ====================
+        function getExerciseBiomechOrderProfile(ex) {
+            if (!ex) {
+                return {
+                    tier: 3, subPriority: 40, majorGroup: 'other', axialLoad: 0, gripLoad: 0,
+                    posture: 'standing', stationGroup: 'free_db_kb', metricMode: 'reps',
+                    isCardioLike: false, isBurnout: false, isUnilateral: false, isPower: false
+                };
+            }
+            const idLow = String(ex.id || ex.exId || '').toLowerCase();
+            const nameLow = String(ex.name || '').toLowerCase();
+            const eq = String(ex.equipment || 'bodyweight').toLowerCase();
+            const fam = (typeof getExerciseMovementFamily === 'function') ? getExerciseMovementFamily(ex) : '';
+            const effCat = (typeof getEffectiveExerciseCategory === 'function') ? getEffectiveExerciseCategory(ex) : (ex.category || '');
+            const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
+            const metricMode = (typeof getExerciseMetricMode === 'function')
+                ? getExerciseMetricMode(ex)
+                : (ex.isCardioMinutes ? 'cardio_min' : (ex.isTimeBased ? 'time_sec' : 'reps'));
+
+            const isBurnout = Boolean(ex.isBurnout || /burnout|t[üu]keni[şs]|shrug_burnout/i.test(`${idLow} ${nameLow}`));
+            const isStrengthMovementName = /lunge|squat|press|row|deadlift|rdl|curl|raise|fly|bridge|thrust|extension|pullup|chinup|pulldown|dips|pushup/.test(idLow);
+            const isCardioLike = (
+                effCat === 'conditioning' || effCat === 'cardio' ||
+                ex.category === 'conditioning' || ex.category === 'cardio' ||
+                /^cond_|jumping_jack|high_knees|mountain_climber|skater_hops|skater_jumps|lateral_shuffle|squat_thrust|burpee|jump_rope|plank_jacks/.test(idLow) ||
+                (!isStrengthMovementName && /\b(walking|running)\b/.test(idLow.replace(/_/g, ' ')))
+            );
+            const isCore = !isCardioLike && (
+                effCat === 'core' || ex.category === 'core' || fam === 'loaded_carry' ||
+                /plank|hollow_body|dead_bug|crunch|leg_overs|knee_tucks|heel_touches|russian_twist|woodchopper|plate_chop|plate_twist|toe_touch|toe_reach|twist_situp|bear_plank|windmill|turkish_getup|hanging_knee|hanging_leg/.test(idLow) ||
+                (pk.length > 0 && pk.every(k => k.startsWith('core_')))
+            );
+            const isUnilateral = /single_arm|single_leg|one_arm|unilateral|bulgarian|lunge|split_squat|saw_row|suitcase|step_up|windmill|turkish|seesaw/.test(idLow);
+            const isPower = /hang_power_clean|power_clean|clean_and_press|split_clean_push_press|hang_clean_to_squat|snatch|push_press|bb_thruster|kb_thruster|db_thruster/.test(idLow);
+            const isChestBridgePress = idLow === 'db_glute_bridge_chest_press';
+            const isPulloverIso = idLow === 'db_pullover';
+            const isFacePull = idLow === 'mach_face_pull' || idLow === 'rb_face_pull';
+
+            let majorGroup = 'other';
+            if (isCardioLike) majorGroup = 'cardio';
+            else if (isChestBridgePress) majorGroup = 'chest';
+            else if (isCore && fam !== 'loaded_carry') majorGroup = 'core';
+            else if (fam === 'loaded_carry') majorGroup = 'carry';
+            else if (pk.some(k => k.startsWith('chest_'))) majorGroup = 'chest';
+            else if (pk.some(k => k === 'back_lats' || k === 'back_mid')) majorGroup = 'back';
+            else if (pk.some(k => k.startsWith('legs_quad'))) majorGroup = 'legs_quad';
+            else if (pk.some(k => k.startsWith('legs_ham'))) majorGroup = 'legs_hinge';
+            else if (pk.some(k => k.startsWith('legs_glute'))) majorGroup = 'legs_glute';
+            else if (pk.some(k => k.startsWith('calves') || k.startsWith('legs_calv'))) majorGroup = 'calves';
+            else if (pk.some(k => k.startsWith('shoulders_'))) majorGroup = 'shoulders';
+            else if (pk.some(k => k === 'biceps' || k.startsWith('biceps') || k === 'brachialis')) majorGroup = 'biceps';
+            else if (pk.some(k => k.startsWith('triceps_'))) majorGroup = 'triceps';
+            else if (pk.some(k => k === 'traps')) majorGroup = 'traps';
+            else if (effCat === 'push') majorGroup = 'chest';
+            else if (effCat === 'pull') majorGroup = 'back';
+            else if (effCat === 'legs_quad') majorGroup = 'legs_quad';
+            else if (effCat === 'legs_hinge') majorGroup = 'legs_hinge';
+            else if (effCat === 'core') majorGroup = 'core';
+
+            let axialLoad = 0;
+            if (idLow === 'db_chest_supported_row' || idLow === 'mach_cable_row' || idLow === 'rb_seated_row' || idLow === 'bw_hip_bridge' || idLow === 'bw_glute_bridge' || idLow === 'bb_hip_thrust' || isChestBridgePress || isPulloverIso) {
+                axialLoad = 0;
+            } else if (/deadlift|rdl|bent_over_row|pendlay_row|gorilla_row|zercher_squat|back_squat|good_morning|bb_overhead_press|bb_push_press|bb_thruster|kb_turkish_getup|kb_windmill|swing|snatch|hang_power_clean/.test(idLow) || fam === 'barbell_hinge_row' || fam === 'hip_hinge_rdl_deadlift' || fam === 'ballistic_hip_hinge') {
+                axialLoad = (idLow === 'db_single_leg_rdl') ? 1 : 2;
+            } else if (/front_squat|goblet_squat|bulgarian_squat|db_overhead_press|db_standing_overhead_press|db_push_press|db_thruster|kb_thruster|db_clean_and_press|db_split_clean_push_press|db_hang_clean_to_squat|db_arnold_press|kb_press|bb_landmine_squat_press|mb_banded_squat|db_plate_squat_halo|kb_clean/.test(idLow) || fam === 'loaded_carry') {
+                axialLoad = 1;
+            }
+
+            let gripLoad = 0;
+            if (eq === 'bodyweight' && !/pullup|chinup|hanging|inverted_row/.test(idLow)) {
+                gripLoad = 0;
+            } else if (eq === 'machine' && /leg_press|leg_extension|leg_curl|pec_deck|calf|abductor|adductor|decline_chest_press/.test(idLow)) {
+                gripLoad = 0;
+            } else if (/farmers_walk|suitcase_carry|waiters_carry|cross_body_carry|deadlift|rdl|pullup|chinup|hanging_knee|hanging_leg|bent_over_row|pendlay_row|gorilla_row|saw_row|shrug|clean|snatch|swing|manmaker|renegade/.test(idLow)) {
+                gripLoad = 2;
+            } else if (/row|lat_pulldown|pulldown|lunge|bulgarian|split_squat|curl|carry|face_pull/.test(idLow) && eq !== 'bodyweight') {
+                gripLoad = 1;
+            }
+
+            let posture = 'standing';
+            if (/bench_press|incline_bench|incline_press|close_grip_bench|skullcrusher|pec_deck|pullover|floor_press|glute_bridge|hip_bridge|hip_thrust|dead_bug|hollow_body|crunch|leg_raise|toe_touch|russian_twist|heel_touches|leg_overs|knee_tucks|twist_situp|toe_reach|incline_curl/.test(idLow) || isChestBridgePress) {
+                posture = 'floor_supine';
+            } else if (/pushup|plank|mountain_climber|renegade|bear_plank|bear_crawl|inchworm|burpee|hyperextension|superman|quadruped|bird_dog|prone_y/.test(idLow)) {
+                posture = 'floor_prone';
+            } else if (/half_kneeling|kneeling|clamshell/.test(idLow)) {
+                posture = 'kneeling';
+            } else if (/chest_supported|cable_row|seated_row|lat_pulldown|leg_extension|leg_curl|leg_press|bench_dips/.test(idLow)) {
+                posture = 'seated_or_supported';
+            }
+
+            let stationGroup = 'free_db_kb';
+            if (eq === 'machine') stationGroup = 'machine';
+            else if (eq === 'barbell') stationGroup = 'barbell';
+            else if (/pullup|chinup|hanging_knee|hanging_leg|bw_dips/.test(idLow)) stationGroup = 'rack_bar';
+            else if (eq === 'resistance_band' || eq === 'mini_band') stationGroup = 'band';
+            else if (eq === 'bodyweight') stationGroup = 'floor_bw';
+
+            let tier = 3;
+            if (isBurnout) {
+                tier = 5;
+            } else if (isCardioLike || isCore || fam === 'loaded_carry') {
+                tier = 4;
+            } else if (isPower) {
+                tier = 1;
+            } else if (isChestBridgePress) {
+                tier = 2;
+            } else if (isFacePull || isPulloverIso || idLow === 'bw_prone_y_raise' || idLow === 'bw_superman_pull') {
+                tier = 3;
+            } else if (ex.isComplex) {
+                tier = 2;
+            } else if (ex.mechanic === 'isolation' || /curl|extension|skullcrusher|kickback|pushdown|crossover|pec_deck|lateral_raise|front_raise|rear_delt_fly|external_rotation|shrug|clamshell|monster_walk|calf|tibialis|sissy_squat|halo|heel_touches/.test(idLow)) {
+                tier = 3;
+            } else if (ex.mechanic === 'compound' && !isUnilateral && (
+                eq === 'barbell' ||
+                axialLoad >= 2 ||
+                /bench_press|incline_bench|overhead_press|back_squat|front_squat|deadlift|rdl|hip_thrust|pullup|chinup|lat_pulldown|bent_over_row|pendlay_row|t_bar_row|leg_press/.test(idLow)
+            )) {
+                tier = 1;
+            } else if (ex.mechanic === 'compound' && isUnilateral && /rdl|deadlift/.test(idLow) && axialLoad >= 1) {
+                tier = 2;
+            } else if (ex.mechanic === 'compound') {
+                tier = 2;
+            } else {
+                tier = 3;
+            }
+
+            let subPriority = 50;
+            if (tier === 1) {
+                if (isPower) subPriority = 190;
+                else if (/back_squat|front_squat|zercher_squat|deadlift/.test(idLow)) subPriority = 175;
+                else if (/bb_bench_press|bb_incline_bench|bb_overhead_press|bw_pullup|bw_chinup/.test(idLow)) subPriority = 160;
+                else if (/rdl|bent_over_row|pendlay_row|swing/.test(idLow)) subPriority = 150;
+                else if (eq === 'barbell') subPriority = 145;
+                else subPriority = 135;
+            } else if (tier === 2) {
+                if (/goblet_squat|banded_squat|bench_press|incline_press|close_grip_bench|decline_chest_press|glute_bridge_chest_press|saw_row|chest_supported_row|cable_row|seated_row|dips|classic_pushup/.test(idLow) && !isUnilateral) subPriority = 115;
+                else if (ex.isComplex) subPriority = 105;
+                else if (isUnilateral) subPriority = 95;
+                else subPriority = 100;
+            } else if (tier === 3) {
+                if (majorGroup === 'traps') subPriority = 10;
+                else if (majorGroup === 'calves') subPriority = 20;
+                else if (idLow === 'mb_external_rotation' || idLow === 'kb_halo' || idLow === 'bw_prone_y_raise') subPriority = 32;
+                else if (isFacePull || idLow === 'db_rear_delt_fly') subPriority = 38;
+                else if (majorGroup === 'biceps' || majorGroup === 'triceps') subPriority = 48;
+                else if (idLow === 'db_lateral_raise' || idLow === 'kneeling_plate_front_raise' || idLow === 'mach_cable_lateral') subPriority = 55;
+                else subPriority = 65;
+            } else if (tier === 4) {
+                if (idLow === 'kb_turkish_getup' || idLow === 'kb_windmill') subPriority = 35;
+                else if (fam === 'loaded_carry') subPriority = 30;
+                else if (isCore && !isCardioLike && metricMode !== 'time_sec') subPriority = 22;
+                else if (isCore && !isCardioLike && metricMode === 'time_sec') subPriority = 16;
+                else subPriority = 8;
+            } else {
+                subPriority = 1;
+            }
+
+            return {
+                tier, subPriority, majorGroup, axialLoad, gripLoad, posture,
+                stationGroup, metricMode, isCardioLike, isBurnout, isUnilateral, isPower
+            };
+        }
+
         function isSpinalAxialLoadedExercise(ex) {
-            if (!ex) return false;
-            const id = ex.id || '';
-            const fam = getExerciseMovementFamily(ex);
-            const vec = getExerciseAngleVector(ex);
-            if (vec === 'pull_hinge_unsupported_back' || fam === 'barbell_hinge_row' || fam === 'hip_hinge_rdl_deadlift' || fam === 'ballistic_hip_hinge') return true;
-            if (/deadlift|rdl|bent_over_row|pendlay_row|gorilla_row|zercher_squat|back_squat|good_morning/.test(id)) return true;
-            return false;
+            return getExerciseBiomechOrderProfile(ex).axialLoad >= 2;
         }
 
         function isBurnoutOrFinisherExercise(ex) {
@@ -5838,39 +6104,19 @@ Aşağıdaki JSON şemasında çıktı ver:
 
         function getExerciseOrderTier(ex, rawStyle = 'superset') {
             const style = normalizeLegacyWorkoutStyle(rawStyle);
+            const prof = getExerciseBiomechOrderProfile(ex);
             if (!ex) return 3;
-            if (isBurnoutOrFinisherExercise(ex)) return 5;
-            const effCat = (typeof getEffectiveExerciseCategory === 'function') ? getEffectiveExerciseCategory(ex) : ex.category;
-            const pk = (typeof getExercisePrimaryMuscleKeys === 'function') ? getExercisePrimaryMuscleKeys(ex) : [];
-            const fam = (typeof getExerciseMovementFamily === 'function') ? getExerciseMovementFamily(ex) : '';
-            const idLow = String(ex.id || '').toLowerCase();
-            const isFlowOrCondMode = style === 'paced_conditioning' || style === 'complex' || style === 'flow';
-            const isCond = effCat === 'conditioning' || effCat === 'cardio' || ex.category === 'conditioning' || ex.category === 'cardio'
-                || /jumping_jack|high_knees|mountain_climber|skater_hops|lateral_shuffle|squat_thrust|burpee|jump_rope|running|walking/.test(idLow);
-            if (isCond && !isFlowOrCondMode) return 4;
-            if (effCat === 'core' || ex.category === 'core' || fam === 'loaded_carry' || (pk.length > 0 && pk.every(k => k.startsWith('core_')))) {
-                return 4;
-            }
-            const isOlympicPowerLift = (ex.equipment === 'barbell' || ex.equipment === 'kettlebell')
-                && /hang_power_clean|power_clean|clean_and_press|snatch|push_press/.test(idLow);
-            if (isOlympicPowerLift) return 1;
-            if (ex.isComplex) return 2;
-            const isIsoPattern = /curl|extension|skullcrusher|kickback|pushdown|fly|pec_deck|crossover|raise|face_pull|external_rotation|shrug|clamshell|monster_walk|calf|tibialis|sissy_squat|glute_bridge|pullover|halo/.test(idLow);
-            if (ex.mechanic === 'isolation' || isIsoPattern) return 3;
-            const isTier1Compound = (ex.mechanic === 'compound') && (
-                isSpinalAxialLoadedExercise(ex)
-                || ex.equipment === 'barbell'
-                || /bench_press|incline_bench|overhead_press|back_squat|front_squat|deadlift|rdl|hip_thrust|pullup|chinup|lat_pulldown|bent_over_row|pendlay_row|t_bar_row|leg_press/.test(idLow)
-            );
-            if (isTier1Compound) return 1;
-            if (ex.mechanic === 'compound') return 2;
-            return 3;
+            if (prof.isBurnout) return 5;
+            const isFlowOrCondMode = style === 'complex' || style === 'flow';
+            if (isFlowOrCondMode && prof.isCardioLike) return 2;
+            return prof.tier;
         }
 
         function hasSynergistPreExhaustionViolation(earlierEx, laterEx, style = 'superset') {
             if (!earlierEx || !laterEx) return false;
-            const t1 = getExerciseOrderTier(earlierEx, style);
-            const t2 = getExerciseOrderTier(laterEx, style);
+            const normStyle = normalizeLegacyWorkoutStyle(style);
+            const t1 = getExerciseOrderTier(earlierEx, normStyle);
+            const t2 = getExerciseOrderTier(laterEx, normStyle);
             if (t1 >= 3 && t2 <= 2) return true;
             if (isBurnoutOrFinisherExercise(earlierEx) && t2 <= 4) return true;
             if (t1 > t2 && t1 >= 4) return true;
@@ -5884,9 +6130,14 @@ Aşağıdaki JSON şemasında çıktı ver:
             const pk1 = getPk(earlierEx);
             const pk2 = getPk(laterEx);
             const fam1 = getExerciseMovementFamily(earlierEx);
+            const prof1 = getExerciseBiomechOrderProfile(earlierEx);
+            const prof2 = getExerciseBiomechOrderProfile(laterEx);
 
-            if (t1 >= 3 && pk1.some(k => k === 'traps')) {
-                if (t2 <= 3) return true;
+            if (t1 >= 3 && pk1.some(k => k === 'traps') && t2 <= 3 && !pk2.includes('traps')) {
+                return true;
+            }
+            if (prof1.majorGroup === 'calves' && t2 <= 3 && prof2.majorGroup !== 'calves' && prof2.majorGroup !== 'traps') {
+                return true;
             }
             if (t1 >= 3 && pk1.some(k => k.startsWith('triceps_'))) {
                 if (t2 <= 2 && pk2.some(k => k.startsWith('chest_') || k === 'shoulders_front')) return true;
@@ -5904,7 +6155,7 @@ Aşağıdaki JSON şemasında çıktı ver:
                 if (t2 <= 2 && pk2.some(k => k === 'back_lats' || k === 'back_mid' || k.startsWith('legs_ham'))) return true;
             }
             if (pk1.some(k => k.startsWith('core_') || k === 'back_lower')) {
-                if (isSpinalAxialLoadedExercise(laterEx) || ((t1 >= 3 || pk1.some(k => k.startsWith('core_'))) && t2 <= 2 && pk2.some(k => k === 'shoulders_front'))) return true;
+                if ((prof2.tier <= 2 && prof2.axialLoad >= 2) || ((t1 >= 3 || pk1.some(k => k.startsWith('core_'))) && t2 <= 2 && pk2.some(k => k === 'shoulders_front'))) return true;
             }
             if (t1 >= 3 && pk1.some(k => k.startsWith('legs_quad') || k.startsWith('legs_glute') || k.startsWith('legs_ham') || k.startsWith('calves'))) {
                 if (t2 <= 2 && pk2.some(k => k.startsWith('legs_'))) return true;
@@ -5913,22 +6164,73 @@ Aşağıdaki JSON şemasında çıktı ver:
         }
 
         function getCompoundBiomechanicalPriority(ex) {
-            if (!ex) return 0;
-            const idLow = String(ex.id || '').toLowerCase();
-            let p = 0;
-            if (/hang_power_clean|power_clean|clean_and_press|snatch|push_press/.test(idLow)) p += 140;
-            else if (/back_squat|front_squat|zercher_squat/.test(idLow)) p += 110;
-            else if (/bench_press|incline_bench|overhead_press|pullup|chinup/.test(idLow)) p += 95;
-            else if (isSpinalAxialLoadedExercise(ex)) p += 80;
-            if (ex.mechanic === 'compound') p += 30;
-            if (ex.equipment === 'barbell') p += 20;
-            return p;
+            return getExerciseBiomechOrderProfile(ex).subPriority;
+        }
+
+        function _isFloorPosture(posture) {
+            return posture === 'floor_supine' || posture === 'floor_prone';
+        }
+
+        function _sequencePhaseWithSpacing(phaseItems) {
+            if (!Array.isArray(phaseItems) || phaseItems.length <= 1) return Array.isArray(phaseItems) ? [...phaseItems] : [];
+            const sorted = [...phaseItems].sort((a, b) => {
+                const pa = getExerciseBiomechOrderProfile(a);
+                const pb = getExerciseBiomechOrderProfile(b);
+                if (pa.tier !== pb.tier) return pa.tier - pb.tier;
+                if (pa.tier === 2 && pa.isUnilateral !== pb.isUnilateral) return pa.isUnilateral ? 1 : -1;
+                return pb.subPriority - pa.subPriority;
+            });
+            // Within same tier, stagger axialLoad>=2, gripLoad>=2, and reduce floor/stand switches.
+            const remaining = sorted;
+            const out = [];
+            while (remaining.length > 0) {
+                if (out.length === 0) {
+                    out.push(remaining.shift());
+                    continue;
+                }
+                const prev = out[out.length - 1];
+                const prevProf = getExerciseBiomechOrderProfile(prev);
+                const curTier = getExerciseBiomechOrderProfile(remaining[0]).tier;
+                const sameTierLimit = remaining.findIndex(x => {
+                    const xp = getExerciseBiomechOrderProfile(x);
+                    if (xp.tier !== curTier) return true;
+                    if (curTier === 2 && xp.isUnilateral !== getExerciseBiomechOrderProfile(remaining[0]).isUnilateral) return true;
+                    return false;
+                });
+                const candidateEnd = sameTierLimit === -1 ? remaining.length : sameTierLimit;
+                if (candidateEnd <= 1) {
+                    out.push(remaining.shift());
+                    continue;
+                }
+                let bestIdx = 0;
+                let bestPen = Infinity;
+                for (let i = 0; i < candidateEnd; i++) {
+                    const cand = remaining[i];
+                    const cp = getExerciseBiomechOrderProfile(cand);
+                    let pen = i * 3;
+                    if (prevProf.axialLoad >= 2 && cp.axialLoad >= 2) pen += 60;
+                    if (prevProf.gripLoad >= 2 && cp.gripLoad >= 2) pen += 45;
+                    if (_isFloorPosture(prevProf.posture) !== _isFloorPosture(cp.posture)) pen += 12;
+                    if (prevProf.majorGroup === cp.majorGroup && prevProf.majorGroup !== 'core') pen += 20;
+                    if (curTier === 3 && (cp.majorGroup === 'calves' || cp.majorGroup === 'traps') && i > 0) pen += 80;
+                    // Never allow putting a synergist pre-exhaustion violation ahead
+                    if (remaining.slice(0, candidateEnd).some((o, oi) => oi !== i && hasSynergistPreExhaustionViolation(cand, o))) {
+                        pen += 500;
+                    }
+                    if (pen < bestPen) {
+                        bestPen = pen;
+                        bestIdx = i;
+                    }
+                }
+                out.push(remaining.splice(bestIdx, 1)[0]);
+            }
+            return out;
         }
 
         function enforceUniversalBiomechanicalOrder(exercises, rawStyle = 'superset') {
             const style = normalizeLegacyWorkoutStyle(rawStyle);
-            if (!Array.isArray(exercises) || exercises.length <= 1) return exercises;
-            if (style === 'complex' || style === 'flow' || style === 'paced_conditioning') {
+            if (!Array.isArray(exercises) || exercises.length <= 1) return Array.isArray(exercises) ? [...exercises] : [];
+            if (style === 'complex' || style === 'flow') {
                 const nonBurnout = exercises.filter(e => !isBurnoutOrFinisherExercise(e));
                 const burnouts = exercises.filter(e => isBurnoutOrFinisherExercise(e));
                 return [...nonBurnout, ...burnouts];
@@ -5938,28 +6240,26 @@ Aşağıdaki JSON şemasında çıktı ver:
             const phase3 = [];
             const phase4 = [];
             exercises.forEach(ex => {
+                if (!ex) return;
                 const tier = getExerciseOrderTier(ex, style);
                 if (tier <= 2) phase1.push(ex);
                 else if (tier === 3) phase2.push(ex);
                 else if (tier === 4) phase3.push(ex);
                 else phase4.push(ex);
             });
-            if (style !== 'superset' && style !== 'superset_intense' && style !== 'superset_light') {
-                phase1.sort((a, b) => {
-                    const ta = getExerciseOrderTier(a, style);
-                    const tb = getExerciseOrderTier(b, style);
-                    if (ta !== tb) return ta - tb;
-                    return getCompoundBiomechanicalPriority(b) - getCompoundBiomechanicalPriority(a);
-                });
-            }
-            for (let pass = 0; pass < phase1.length; pass++) {
+
+            const orderedP1 = _sequencePhaseWithSpacing(phase1);
+            const orderedP2 = [...phase2].sort((a, b) => getExerciseBiomechOrderProfile(b).subPriority - getExerciseBiomechOrderProfile(a).subPriority);
+            const orderedP3 = [...phase3].sort((a, b) => getExerciseBiomechOrderProfile(b).subPriority - getExerciseBiomechOrderProfile(a).subPriority);
+
+            for (let pass = 0; pass < orderedP1.length; pass++) {
                 let changed = false;
-                for (let i = 0; i < phase1.length; i++) {
-                    for (let j = i + 1; j < phase1.length; j++) {
-                        if (hasSynergistPreExhaustionViolation(phase1[i], phase1[j], style)
-                            && !hasSynergistPreExhaustionViolation(phase1[j], phase1[i], style)) {
-                            const [moved] = phase1.splice(j, 1);
-                            phase1.splice(i, 0, moved);
+                for (let i = 0; i < orderedP1.length; i++) {
+                    for (let j = i + 1; j < orderedP1.length; j++) {
+                        if (hasSynergistPreExhaustionViolation(orderedP1[i], orderedP1[j], style)
+                            && !hasSynergistPreExhaustionViolation(orderedP1[j], orderedP1[i], style)) {
+                            const [moved] = orderedP1.splice(j, 1);
+                            orderedP1.splice(i, 0, moved);
                             changed = true;
                             break;
                         }
@@ -5968,73 +6268,82 @@ Aşağıdaki JSON şemasında çıktı ver:
                 }
                 if (!changed) break;
             }
-            // Faz 2 içinde traps izolasyonunu en sona it (dikey omuz/diğer izolasyonlardan sonra)
-            phase2.sort((a, b) => {
-                const aTrap = (getExercisePrimaryMuscleKeys(a) || []).includes('traps') ? 1 : 0;
-                const bTrap = (getExercisePrimaryMuscleKeys(b) || []).includes('traps') ? 1 : 0;
-                return aTrap - bTrap;
-            });
-            return [...phase1, ...phase2, ...phase3, ...phase4];
+            return [...orderedP1, ...orderedP2, ...orderedP3, ...phase4];
         }
 
-        // Biyomekanik Uyumluluk Testi: İki hareket arka arkaya SÜPERSET olarak güvenle ve verimle yapılabilir mi?
+        // Katı 12 Kurallı Biyomekanik Süperset Geçerlilik Kapısı (Kullanıcı Kararı A1)
         function isSupersetPairValid(exA, exB) {
             if (!exA || !exB) return false;
-            if (exA.id === exB.id) return false;
+            if (exA.id && exB.id && exA.id === exB.id) return false;
             if (isBurnoutOrFinisherExercise(exA) || isBurnoutOrFinisherExercise(exB)) return false;
 
             const famA = getExerciseMovementFamily(exA);
             const famB = getExerciseMovementFamily(exB);
-
-            // KURAL 1: Aynı hareket ailesi (twin family) asla süperset olamaz (Örn: Barbell Row + Pendlay Row)
+            // 1. Aynı hareket ailesi yasak
             if (famA && famB && famA === famB) return false;
 
-            // KURAL 2: Çift Eksenel/Omurga Yükü Yasağı (Double Spinal Hinge Collapse)
-            if (isSpinalAxialLoadedExercise(exA) && isSpinalAxialLoadedExercise(exB)) {
+            const pA = getExerciseBiomechOrderProfile(exA);
+            const pB = getExerciseBiomechOrderProfile(exB);
+
+            // 2. Çift yüksek omurga/aksiyel yük yasak
+            if (pA.axialLoad >= 2 && pB.axialLoad >= 2) return false;
+
+            // 3. Çift ağır kavrama yasak
+            if (pA.gripLoad >= 2 && pB.gripLoad >= 2) return false;
+
+            // 4. Çift barbell istasyon çatışması yasak
+            if (pA.stationGroup === 'barbell' && pB.stationGroup === 'barbell') return false;
+
+            // 5. Makine + serbest ağırlık/barbell/kettlebell/bant çatışması yasak (makine+makine ve makine+vücut serbest)
+            const conflictsMachine = (m, other) => (m === 'machine' && (other === 'barbell' || other === 'free_db_kb' || other === 'band'));
+            if (conflictsMachine(pA.stationGroup, pB.stationGroup) || conflictsMachine(pB.stationGroup, pA.stationGroup)) return false;
+
+            // 6. Süre / tekrar / dakika modu uyuşmazlığı yasak
+            if (pA.metricMode !== pB.metricMode) return false;
+
+            // 7. Kardiyo benzeri + kuvvet karışımı yasak
+            if (pA.isCardioLike !== pB.isCardioLike) return false;
+
+            const anatA = getExerciseAnatomy(exA);
+            const anatB = getExerciseAnatomy(exB);
+            const subA31 = (anatA && Array.isArray(anatA.primarySubKeys) && anatA.primarySubKeys.length > 0)
+                ? anatA.primarySubKeys
+                : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(exA) : []);
+            const subB31 = (anatB && Array.isArray(anatB.primarySubKeys) && anatB.primarySubKeys.length > 0)
+                ? anatB.primarySubKeys
+                : (typeof getExercisePrimaryMuscleKeys === 'function' ? getExercisePrimaryMuscleKeys(exB) : []);
+
+            // 8. Aynı birincil alt kas kesişimi yasak (örn. iki göğüs açışı, iki arka bacak/kalça hareketi)
+            if (subA31.length > 0 && subB31.length > 0 && subA31.some(k => subB31.includes(k))) return false;
+
+            // 9. Aynı ana kas grubu yasak (istisna: çakışmayan karın alt bölgeleri zaten kural 8'i geçer)
+            if (pA.majorGroup === pB.majorGroup && pA.majorGroup !== 'core' && pA.majorGroup !== 'other' && pA.majorGroup !== 'cardio') {
                 return false;
             }
+
+            // 10. Çift ağır bileşik bacak, çift ağır bileşik itiş veya çift ağır bileşik çekiş yasak
+            const isLegGroup = (g) => g === 'legs_quad' || g === 'legs_hinge' || g === 'legs_glute';
+            if (isLegGroup(pA.majorGroup) && isLegGroup(pB.majorGroup) && pA.tier <= 2 && pB.tier <= 2) return false;
 
             const catA = getEffectiveExerciseCategory(exA);
             const catB = getEffectiveExerciseCategory(exB);
-            const anatA = getExerciseAnatomy(exA);
-            const anatB = getExerciseAnatomy(exB);
-            const subA = anatA ? anatA.subKey : '';
-            const subB = anatB ? anatB.subKey : '';
+            const isHeavyCompoundPull = (e, c) => (c === 'pull' || /back|lat|row|pull/.test(e.category || '')) && e.mechanic === 'compound' && getExerciseBiomechOrderProfile(e).tier <= 2;
+            const isHeavyCompoundPush = (e, c) => (c === 'push' || /push|press|chest/.test(e.category || '')) && e.mechanic === 'compound' && getExerciseBiomechOrderProfile(e).tier <= 2;
+            if (isHeavyCompoundPull(exA, catA) && isHeavyCompoundPull(exB, catB)) return false;
+            if (isHeavyCompoundPush(exA, catA) && isHeavyCompoundPush(exB, catB)) return false;
 
-            // KURAL 3: İki Ağır Bileşik Çekiş (Double Heavy Compound Pull) Asla Süperset Olamaz!
-            const isHeavyCompoundPull = (e) => {
-                const c = getEffectiveExerciseCategory(e);
-                return (c === 'pull' || /back|lat|row|pull/.test(e.category || '')) && e.mechanic === 'compound';
-            };
-            if (isHeavyCompoundPull(exA) && isHeavyCompoundPull(exB)) {
+            // 11. Sinerjist ön-yorgunluk ve Core + Ağır Bileşik (T1/T2) yasak
+            if ((pA.majorGroup === 'core' || pA.majorGroup === 'carry') && pB.tier <= 2) return false;
+            if ((pB.majorGroup === 'core' || pB.majorGroup === 'carry') && pA.tier <= 2) return false;
+            if (Math.abs(pA.tier - pB.tier) >= 2 && (pA.tier <= 2 || pB.tier <= 2)) return false;
+            if ((pA.tier <= 2 && pB.tier >= 3 && hasSynergistPreExhaustionViolation(exB, exA))
+                || (pB.tier <= 2 && pA.tier >= 3 && hasSynergistPreExhaustionViolation(exA, exB))) {
                 return false;
             }
 
-            // KURAL 4: İki Ağır Bileşik İtiş (Double Heavy Compound Push) Asla Süperset Olamaz!
-            const isHeavyCompoundPush = (e) => {
-                const c = getEffectiveExerciseCategory(e);
-                return (c === 'push' || /push|press|chest/.test(e.category || '')) && e.mechanic === 'compound';
-            };
-            if (isHeavyCompoundPush(exA) && isHeavyCompoundPush(exB)) {
-                return false;
-            }
-
-            // KURAL 5: İki Ağır Çift Bacak Çömelme (Double Bilateral Compound Squat) Asla Süperset Olamaz!
-            if (famA === 'bilateral_squat' && famB === 'bilateral_squat') {
-                return false;
-            }
-
-            // KURAL 6: Aynı İzole Kol Kası (Double Same Arm Isolation) Peş Peşe Olamaz!
-            if (subA && subB) {
-                if (subA === 'biceps' && subB === 'biceps') return false;
-                if ((subA === 'triceps_long' || subA === 'triceps_lateral') && (subB === 'triceps_long' || subB === 'triceps_lateral')) return false;
-            }
-
-            // KURAL 7 (Sinerjist Ön-Yorgunluk Kilidi): Bileşik + kendi sinerjist izolasyonu süperset olamaz (Bench+Skullcrusher, Row+Curl)
-            const tA = getExerciseOrderTier(exA);
-            const tB = getExerciseOrderTier(exB);
-            if ((tA <= 2 && tB >= 3 && hasSynergistPreExhaustionViolation(exB, exA))
-                || (tB <= 2 && tA >= 3 && hasSynergistPreExhaustionViolation(exA, exB))) {
+            // 12. Yatarak/sehpa ile ayakta yüklenen ağır hareket çifti yasak
+            if ((pA.posture === 'floor_supine' && pB.posture === 'standing' && pB.axialLoad >= 1)
+                || (pB.posture === 'floor_supine' && pA.posture === 'standing' && pA.axialLoad >= 1)) {
                 return false;
             }
 
@@ -6048,165 +6357,508 @@ Aşağıdaki JSON şemasında çıktı ver:
             let score = 10;
             const catA = getEffectiveExerciseCategory(exA);
             const catB = getEffectiveExerciseCategory(exB);
+            const pA = getExerciseBiomechOrderProfile(exA);
+            const pB = getExerciseBiomechOrderProfile(exB);
             const anatA = getExerciseAnatomy(exA);
             const anatB = getExerciseAnatomy(exB);
             const subA = anatA ? anatA.subKey : '';
             const subB = anatB ? anatB.subKey : '';
 
-            // 1. ANTAGONİSTİK İTİŞ - ÇEKİŞ (Agonist-Antagonist Upper): Altın Standart (+60)
+            // 1. Antagonistik İtiş - Çekiş (Altın Standart)
             const isPushPull = (catA === 'push' && catB === 'pull') || (catA === 'pull' && catB === 'push');
             if (isPushPull) {
-                score += 60;
-                // Biceps + Triceps Antagonisti (+25)
-                const isArmAntagonist = (subA === 'biceps' && (subB === 'triceps_long' || subB === 'triceps_lateral')) ||
-                                        (subB === 'biceps' && (subA === 'triceps_long' || subA === 'triceps_lateral'));
-                if (isArmAntagonist) score += 25;
+                score += 65;
+                if ((pA.majorGroup === 'biceps' && pB.majorGroup === 'triceps') || (pB.majorGroup === 'biceps' && pA.majorGroup === 'triceps')) {
+                    score += 25;
+                }
             }
 
-            // 2. ALT VÜCUT - ÜST VÜCUT (PHA / Peripheral Heart Action): (+45)
-            const isUpperLower = ((catA.startsWith('legs') && (catB === 'push' || catB === 'pull')) ||
-                                  (catB.startsWith('legs') && (catA === 'push' || catA === 'pull')));
-            if (isUpperLower) {
+            // 2. Alt Vücut - Üst Vücut (PHA)
+            const isLegGroup = (g) => g === 'legs_quad' || g === 'legs_hinge' || g === 'legs_glute';
+            if ((isLegGroup(pA.majorGroup) && (catB === 'push' || catB === 'pull'))
+                || (isLegGroup(pB.majorGroup) && (catA === 'push' || catA === 'pull'))) {
                 score += 45;
             }
 
-            // 3. ALT VÜCUT ANTAGONİST (Quad + Hamstring / Glute): (+40)
-            const isLegAntagonist = (catA === 'legs_quad' && catB === 'legs_hinge') || (catA === 'legs_hinge' && catB === 'legs_quad');
-            if (isLegAntagonist) {
-                score += 40;
+            // 3. Alt Vücut Antagonist İzolasyon (Quad + Hamstring)
+            if ((pA.majorGroup === 'legs_quad' && pB.majorGroup === 'legs_hinge') || (pA.majorGroup === 'legs_hinge' && pB.majorGroup === 'legs_quad')) {
+                if (pA.tier >= 3 && pB.tier >= 3) score += 45;
             }
 
-            // 4. BİLEŞİK / İTİŞ / ÇEKİŞ + CORE / KONDİSYON: (+35)
-            const isWithCore = (catA === 'core' && catB !== 'core') || (catB === 'core' && catA !== 'core');
-            if (isWithCore) {
-                score += 35;
-            }
-
-            // 5. İTİŞ + ARKA OMUZ / MOBİLİTE: (+30)
+            // 4. İtiş + Arka Omuz / Rotator Cuff
             if ((catA === 'push' && subB === 'shoulders_rear') || (catB === 'push' && subA === 'shoulders_rear')) {
                 score += 30;
             }
 
+            // 5. Core + Core zıt bölge uyumu
+            if (pA.majorGroup === 'core' && pB.majorGroup === 'core') {
+                score += 28;
+            }
+
+            // 6. İstasyon ve duruş uyumu (salon akışı)
+            if (pA.stationGroup === pB.stationGroup) score += 12;
+            if (pA.posture === pB.posture) score += 10;
+            if (_isFloorPosture(pA.posture) !== _isFloorPosture(pB.posture)) score -= 18;
+            if (pA.axialLoad >= 1 && pB.axialLoad >= 1) score -= 12;
+            if (pA.tier === pB.tier) score += 8;
+
             return score;
+        }
+
+        function _orientSupersetPair(exA, exB) {
+            const pA = getExerciseBiomechOrderProfile(exA);
+            const pB = getExerciseBiomechOrderProfile(exB);
+            if (pA.tier !== pB.tier) return pA.tier < pB.tier ? [exA, exB] : [exB, exA];
+            if (pA.subPriority !== pB.subPriority) return pA.subPriority >= pB.subPriority ? [exA, exB] : [exB, exA];
+            return [exA, exB];
+        }
+
+        function _findOptimalDisjointPairs(poolArr) {
+            const n = poolArr.length;
+            if (n < 2) return { pairs: [], singles: [...poolArr], totalScore: 0 };
+            const scoreMat = Array.from({ length: n }, () => new Array(n).fill(-1));
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    if (isSupersetPairValid(poolArr[i], poolArr[j])) {
+                        scoreMat[i][j] = scoreMat[j][i] = getSupersetCompatibilityScore(poolArr[i], poolArr[j]);
+                    }
+                }
+            }
+            const memo = new Map();
+            const solve = (mask) => {
+                if (memo.has(mask)) return memo.get(mask);
+                let first = -1;
+                for (let i = 0; i < n; i++) {
+                    if ((mask & (1 << i)) === 0) { first = i; break; }
+                }
+                if (first === -1) return { count: 0, score: 0, pairs: [] };
+
+                // Option 1: leave `first` unpaired
+                let best = solve(mask | (1 << first));
+                // Option 2: pair `first` with any valid available `j`
+                for (let j = first + 1; j < n; j++) {
+                    if ((mask & (1 << j)) !== 0 || scoreMat[first][j] < 0) continue;
+                    const sub = solve(mask | (1 << first) | (1 << j));
+                    const candCount = sub.count + 1;
+                    const candScore = sub.score + scoreMat[first][j];
+                    if (candCount > best.count || (candCount === best.count && candScore > best.score)) {
+                        best = { count: candCount, score: candScore, pairs: [[first, j], ...sub.pairs] };
+                    }
+                }
+                memo.set(mask, best);
+                return best;
+            };
+            // Fallback greedy when a phase ever exceeds 14 items
+            if (n > 14) {
+                const used = new Set();
+                const pairs = [];
+                let totalScore = 0;
+                while (true) {
+                    let bi = -1, bj = -1, bs = -1;
+                    for (let i = 0; i < n; i++) {
+                        if (used.has(i)) continue;
+                        for (let j = i + 1; j < n; j++) {
+                            if (used.has(j) || scoreMat[i][j] < 0) continue;
+                            if (scoreMat[i][j] > bs) { bs = scoreMat[i][j]; bi = i; bj = j; }
+                        }
+                    }
+                    if (bi === -1) break;
+                    used.add(bi); used.add(bj);
+                    pairs.push(_orientSupersetPair(poolArr[bi], poolArr[bj]));
+                    totalScore += bs;
+                }
+                const singles = poolArr.filter((_, i) => !used.has(i));
+                return { pairs, singles, totalScore };
+            }
+            const best = solve(0);
+            const used = new Set();
+            const pairs = best.pairs.map(([i, j]) => {
+                used.add(i); used.add(j);
+                return _orientSupersetPair(poolArr[i], poolArr[j]);
+            });
+            pairs.sort((pa, pb) => {
+                const ta = getExerciseBiomechOrderProfile(pa[0]);
+                const tb = getExerciseBiomechOrderProfile(pb[0]);
+                if (ta.tier !== tb.tier) return ta.tier - tb.tier;
+                return tb.subPriority - ta.subPriority;
+            });
+            const singles = poolArr.filter((_, i) => !used.has(i));
+            return { pairs, singles, totalScore: best.score };
+        }
+
+        function _spaceAndOrientUnits(units, prevTailEx = null) {
+            if (!Array.isArray(units) || units.length === 0) return [];
+            const remaining = [...units].sort((a, b) => {
+                if (a.subPriority !== b.subPriority) return b.subPriority - a.subPriority;
+                if (a.isPair !== b.isPair) return a.isPair ? -1 : 1;
+                return 0;
+            });
+            const out = [];
+            let lastEx = prevTailEx;
+
+            const orientPairForPrev = (items, prevEx) => {
+                if (!prevEx || items.length !== 2) return items;
+                const pA = getExerciseBiomechOrderProfile(items[0]);
+                const pB = getExerciseBiomechOrderProfile(items[1]);
+                if (pA.tier !== pB.tier) return pA.tier < pB.tier ? items : [items[1], items[0]];
+                const pp = getExerciseBiomechOrderProfile(prevEx);
+                const cost = (first) => {
+                    const pf = getExerciseBiomechOrderProfile(first);
+                    let c = 0;
+                    if (pp.axialLoad >= 2 && pf.axialLoad >= 2) c += 60;
+                    if (pp.gripLoad >= 2 && pf.gripLoad >= 2) c += 45;
+                    if (_isFloorPosture(pp.posture) !== _isFloorPosture(pf.posture)) c += 12;
+                    if (pp.majorGroup === pf.majorGroup && pp.majorGroup !== 'core') c += 18;
+                    return c;
+                };
+                return cost(items[1]) + 1 < cost(items[0]) ? [items[1], items[0]] : items;
+            };
+
+            while (remaining.length > 0) {
+                if (!lastEx) {
+                    const picked = remaining.shift();
+                    out.push(picked);
+                    lastEx = picked.items[picked.items.length - 1];
+                    continue;
+                }
+                const pp = getExerciseBiomechOrderProfile(lastEx);
+                let bestIdx = 0;
+                let bestPen = Infinity;
+                for (let i = 0; i < remaining.length; i++) {
+                    const u = remaining[i];
+                    const oriented = u.isPair ? orientPairForPrev(u.items, lastEx) : u.items;
+                    const fp = getExerciseBiomechOrderProfile(oriented[0]);
+                    let pen = i * 4;
+                    if (pp.axialLoad >= 2 && fp.axialLoad >= 2) pen += 60;
+                    if (pp.gripLoad >= 2 && fp.gripLoad >= 2) pen += 45;
+                    if (_isFloorPosture(pp.posture) !== _isFloorPosture(fp.posture)) pen += 14;
+                    if (pp.majorGroup === fp.majorGroup && pp.majorGroup !== 'core') pen += 20;
+                    if (pen < bestPen) {
+                        bestPen = pen;
+                        bestIdx = i;
+                    }
+                }
+                const chosen = remaining.splice(bestIdx, 1)[0];
+                if (chosen.isPair) chosen.items = orientPairForPrev(chosen.items, lastEx);
+                out.push(chosen);
+                lastEx = chosen.items[chosen.items.length - 1];
+            }
+            return out;
+        }
+
+        function _orderPhaseBlocksWithPairs(poolArr, prevTailEx = null) {
+            const match = _findOptimalDisjointPairs(poolArr);
+            const units = [
+                ...match.pairs.map(pair => ({
+                    items: pair,
+                    isPair: true,
+                    tier: Math.min(getExerciseBiomechOrderProfile(pair[0]).tier, getExerciseBiomechOrderProfile(pair[1]).tier),
+                    subPriority: Math.max(getExerciseBiomechOrderProfile(pair[0]).subPriority, getExerciseBiomechOrderProfile(pair[1]).subPriority)
+                })),
+                ...match.singles.map(ex => {
+                    const p = getExerciseBiomechOrderProfile(ex);
+                    return { items: [ex], isPair: false, tier: p.tier, subPriority: p.subPriority };
+                })
+            ];
+            const orderedUnits = _spaceAndOrientUnits(units, prevTailEx);
+            return { units: orderedUnits, totalPairs: match.pairs.length, totalScore: match.totalScore };
+        }
+
+        function _buildSubTierSupersetSequence(subArr, maxPairs, prevTailEx, plannedKeys, allowAnchorFirst = false) {
+            if (!Array.isArray(subArr) || subArr.length === 0) return [];
+            let anchorFirst = null;
+            let workArr = subArr;
+            if (allowAnchorFirst && subArr.length >= 3) {
+                const tailCheck = _findOptimalDisjointPairs(subArr.slice(1));
+                if (tailCheck.pairs.length >= 1) {
+                    anchorFirst = subArr[0];
+                    workArr = subArr.slice(1);
+                }
+            }
+            const match = _findOptimalDisjointPairs(workArr);
+            const chosenPairs = match.pairs.slice(0, Math.max(0, maxPairs));
+            const leftoverSingles = match.pairs.slice(chosenPairs.length).flat().concat(match.singles);
+            const units = [
+                ...chosenPairs.map(pair => ({
+                    items: pair,
+                    isPair: true,
+                    subPriority: Math.max(getExerciseBiomechOrderProfile(pair[0]).subPriority, getExerciseBiomechOrderProfile(pair[1]).subPriority)
+                })),
+                ...leftoverSingles.map(ex => ({
+                    items: [ex],
+                    isPair: false,
+                    subPriority: getExerciseBiomechOrderProfile(ex).subPriority
+                }))
+            ];
+            const head = anchorFirst ? [anchorFirst] : [];
+            const spaced = _spaceAndOrientUnits(units, anchorFirst || prevTailEx);
+            spaced.forEach(u => {
+                if (u.isPair && plannedKeys) {
+                    plannedKeys.add(`${u.items[0].id}__${u.items[1].id}`);
+                }
+            });
+            return [...head, ...spaced.flatMap(u => u.items)];
         }
 
         // Seans içi egzersizleri akademik blok ve süperset kurallarına göre akıllıca sıralar
         function optimizeWorkoutExerciseOrderForSupersets(exercises, style) {
-            if (!Array.isArray(exercises) || exercises.length <= 1) return exercises;
-            if (style !== 'superset' && style !== 'superset_light' && style !== 'superset_intense') {
-                return enforceUniversalBiomechanicalOrder(exercises, style);
+            const normStyle = normalizeLegacyWorkoutStyle(style);
+            if (!Array.isArray(exercises) || exercises.length <= 1) return Array.isArray(exercises) ? [...exercises] : [];
+            if (normStyle !== 'superset' && normStyle !== 'superset_light' && normStyle !== 'superset_intense') {
+                return enforceUniversalBiomechanicalOrder(exercises, normStyle);
             }
 
-            const sortByTierAndPriority = (a, b) => {
-                const ta = getExerciseOrderTier(a, style);
-                const tb = getExerciseOrderTier(b, style);
-                if (ta !== tb) return ta - tb;
-                return getCompoundBiomechanicalPriority(b) - getCompoundBiomechanicalPriority(a);
-            };
-            const extractBestPair = (poolArr) => {
-                let bestPair = null;
-                let bestPairScore = -Infinity;
-                let bestPairIndices = [-1, -1];
-                for (let i = 0; i < poolArr.length; i++) {
-                    for (let j = i + 1; j < poolArr.length; j++) {
-                        if (isSupersetPairValid(poolArr[i], poolArr[j])) {
-                            const sc = getSupersetCompatibilityScore(poolArr[i], poolArr[j]);
-                            if (sc > bestPairScore) {
-                                bestPairScore = sc;
-                                bestPair = [poolArr[i], poolArr[j]];
-                                bestPairIndices = [i, j];
-                            }
-                        }
+            const baseOrdered = enforceUniversalBiomechanicalOrder(exercises, normStyle);
+            const t1 = [];
+            const t2Bi = [];
+            const t2Uni = [];
+            const p2Main = [];
+            const p2Tail = [];
+            const phase3 = [];
+            const phase4 = [];
+            baseOrdered.forEach(ex => {
+                const p = getExerciseBiomechOrderProfile(ex);
+                const t = getExerciseOrderTier(ex, normStyle);
+                if (t === 1) t1.push(ex);
+                else if (t === 2) {
+                    if (p.isUnilateral) t2Uni.push(ex);
+                    else t2Bi.push(ex);
+                } else if (t === 3) {
+                    if (p.majorGroup === 'calves' || p.majorGroup === 'traps') p2Tail.push(ex);
+                    else p2Main.push(ex);
+                } else if (t === 4) {
+                    phase3.push(ex);
+                } else {
+                    phase4.push(ex);
+                }
+            });
+            const phase1All = [...t1, ...t2Bi, ...t2Uni];
+
+            if (normStyle === 'superset_intense') {
+                const plannedKeys = new Set();
+                const seqT1 = _buildSubTierSupersetSequence(t1, 99, null, plannedKeys, false);
+                const seqT2Bi = _buildSubTierSupersetSequence(t2Bi, 99, seqT1[seqT1.length - 1] || null, plannedKeys, false);
+                const seqT2Uni = _buildSubTierSupersetSequence(t2Uni, 99, seqT2Bi[seqT2Bi.length - 1] || seqT1[seqT1.length - 1] || null, plannedKeys, false);
+                const seqP2Main = _buildSubTierSupersetSequence(p2Main, 99, seqT2Uni[seqT2Uni.length - 1] || seqT2Bi[seqT2Bi.length - 1] || seqT1[seqT1.length - 1] || null, plannedKeys, false);
+                const seqP2Tail = _buildSubTierSupersetSequence(p2Tail, 99, seqP2Main[seqP2Main.length - 1] || null, plannedKeys, false);
+                const seqP3 = _buildSubTierSupersetSequence(phase3, 99, seqP2Tail[seqP2Tail.length - 1] || seqP2Main[seqP2Main.length - 1] || null, plannedKeys, false);
+                const res = [...seqT1, ...seqT2Bi, ...seqT2Uni, ...seqP2Main, ...seqP2Tail, ...seqP3, ...phase4];
+                res._plannedPairKeys = plannedKeys;
+                return res;
+            }
+
+            if (normStyle === 'superset') {
+                const plannedKeys = new Set();
+                // Strict tier ordering: T1 finishes before T2 begins; T2 bilateral finishes before unilateral; calves/traps stay at tail of Phase 2
+                const t1Match = _findOptimalDisjointPairs(t1);
+                const t2BiMatch = _findOptimalDisjointPairs(t2Bi);
+                const t2UniMatch = _findOptimalDisjointPairs(t2Uni);
+                const p2Match = _findOptimalDisjointPairs(p2Main);
+                const p3Match = _findOptimalDisjointPairs(phase3);
+                const totalSubPairs = t1Match.pairs.length + t2BiMatch.pairs.length + t2UniMatch.pairs.length + p2Match.pairs.length + p3Match.pairs.length;
+
+                // Keep slot 0 straight only when either >= 1 pair exists without it
+                const seqT1 = _buildSubTierSupersetSequence(t1, t1.length >= 4 ? 2 : 1, null, plannedKeys, totalSubPairs >= 1 && t1.length >= 3);
+                const maxP1PairsLeft = Math.max(0, 2 - plannedKeys.size);
+                const seqT2Bi = _buildSubTierSupersetSequence(t2Bi, maxP1PairsLeft, seqT1[seqT1.length - 1] || null, plannedKeys, false);
+                const maxP1UniLeft = Math.max(0, 2 - plannedKeys.size);
+                const seqT2Uni = _buildSubTierSupersetSequence(t2Uni, maxP1UniLeft, seqT2Bi[seqT2Bi.length - 1] || seqT1[seqT1.length - 1] || null, plannedKeys, false);
+
+                // If strict sub-tiers formed 0 pairs in Phase 1 (e.g. 1 T1 + 1 T2), fall back to checking [t1+t2Bi] or [t2Bi+t2Uni] only when T1 count <= 1
+                let phase1Out = [...seqT1, ...seqT2Bi, ...seqT2Uni];
+                if (plannedKeys.size === 0 && t1.length <= 1 && (t1.length + t2Bi.length) >= 2) {
+                    const merged = [...t1, ...t2Bi];
+                    const mm = _findOptimalDisjointPairs(merged);
+                    if (mm.pairs.length >= 1) {
+                        phase1Out = [
+                            ..._buildSubTierSupersetSequence(merged, 1, null, plannedKeys, false),
+                            ...seqT2Uni
+                        ];
                     }
                 }
-                if (!bestPair) return null;
-                poolArr.splice(bestPairIndices[1], 1);
-                poolArr.splice(bestPairIndices[0], 1);
-                return bestPair;
-            };
-
-            const phase1Compounds = [];
-            const phase2Isolations = [];
-            const phase3CoreCond = [];
-            const phase4Burnout = [];
-            exercises.forEach(ex => {
-                const tier = getExerciseOrderTier(ex, style);
-                if (tier <= 2) phase1Compounds.push(ex);
-                else if (tier === 3) phase2Isolations.push(ex);
-                else if (tier === 4) phase3CoreCond.push(ex);
-                else phase4Burnout.push(ex);
-            });
-
-            phase1Compounds.sort(sortByTierAndPriority);
-            phase2Isolations.sort((a, b) => {
-                const aTrap = (getExercisePrimaryMuscleKeys(a) || []).includes('traps') ? 1 : 0;
-                const bTrap = (getExercisePrimaryMuscleKeys(b) || []).includes('traps') ? 1 : 0;
-                return aTrap - bTrap;
-            });
-
-            if (style === 'superset') {
-                const orderedPhase1 = [];
-                if (phase1Compounds.length > 0) {
-                    orderedPhase1.push(phase1Compounds.shift());
-                }
-                if (phase1Compounds.length >= 2) {
-                    const pairA = extractBestPair(phase1Compounds);
-                    if (pairA) orderedPhase1.push(pairA[0], pairA[1]);
-                }
-                if (phase1Compounds.length > 0) {
-                    phase1Compounds.sort(sortByTierAndPriority);
-                    orderedPhase1.push(phase1Compounds.shift());
-                }
-                while (phase1Compounds.length >= 2) {
-                    const pairNext = extractBestPair(phase1Compounds);
-                    if (pairNext) orderedPhase1.push(pairNext[0], pairNext[1]);
-                    else break;
-                }
-                while (phase1Compounds.length > 0) orderedPhase1.push(phase1Compounds.shift());
-
-                const orderedPhase2 = [];
-                while (phase2Isolations.length >= 2) {
-                    const pairIso = extractBestPair(phase2Isolations);
-                    if (pairIso) orderedPhase2.push(pairIso[0], pairIso[1]);
-                    else orderedPhase2.push(phase2Isolations.shift());
-                }
-                while (phase2Isolations.length > 0) orderedPhase2.push(phase2Isolations.shift());
-
-                return enforceUniversalBiomechanicalOrder(
-                    [...orderedPhase1, ...orderedPhase2, ...phase3CoreCond, ...phase4Burnout],
-                    style
-                );
-            } else if (style === 'superset_intense') {
-                const pairPhase = (arr) => {
-                    const out = [];
-                    while (arr.length >= 2) {
-                        const p = extractBestPair(arr);
-                        if (p) out.push(p[0], p[1]);
-                        else out.push(arr.shift());
+                if (plannedKeys.size === 0 && t2Bi.length <= 1 && t2Uni.length >= 1 && (t2Bi.length + t2Uni.length) >= 2) {
+                    const merged2 = [...t2Bi, ...t2Uni];
+                    const mm2 = _findOptimalDisjointPairs(merged2);
+                    if (mm2.pairs.length >= 1) {
+                        phase1Out = [
+                            ...seqT1,
+                            ..._buildSubTierSupersetSequence(merged2, 1, seqT1[seqT1.length - 1] || null, plannedKeys, false)
+                        ];
                     }
-                    if (arr.length > 0) out.push(arr.shift());
-                    return out;
+                }
+                // Cross-tier last resort: if STILL 0 pairs total (e.g., 1 T1 + 1 T2Uni + no iso/core pairs), allow Phase 1 cross-pair when t1.length <= 1
+                if (plannedKeys.size === 0 && p2Match.pairs.length === 0 && p3Match.pairs.length === 0 && t1.length <= 1 && phase1All.length >= 2) {
+                    const mmAll = _findOptimalDisjointPairs(phase1All);
+                    if (mmAll.pairs.length >= 1) {
+                        phase1Out = _buildSubTierSupersetSequence(phase1All, 1, null, plannedKeys, false);
+                    }
+                }
+
+                const maxP2Pairs = plannedKeys.size < 2 ? 1 : 0;
+                const seqP2Main = _buildSubTierSupersetSequence(p2Main, maxP2Pairs, phase1Out[phase1Out.length - 1] || null, plannedKeys, false);
+                const maxP2Tail = plannedKeys.size < 2 ? 1 : 0;
+                const seqP2Tail = _buildSubTierSupersetSequence(p2Tail, maxP2Tail, seqP2Main[seqP2Main.length - 1] || phase1Out[phase1Out.length - 1] || null, plannedKeys, false);
+                const maxP3Pairs = plannedKeys.size < 2 ? 1 : 0;
+                const seqP3 = _buildSubTierSupersetSequence(phase3, maxP3Pairs, seqP2Tail[seqP2Tail.length - 1] || seqP2Main[seqP2Main.length - 1] || phase1Out[phase1Out.length - 1] || null, plannedKeys, false);
+
+                const res = [...phase1Out, ...seqP2Main, ...seqP2Tail, ...seqP3, ...phase4];
+                res._plannedPairKeys = plannedKeys;
+                return res;
+            }
+
+            if (normStyle === 'superset_light') {
+                // Closing superset: prefer latest sub-phase (Phase 3 -> p2Tail -> p2Main -> t2Uni -> t2Bi -> t1)
+                const pickClosing = (arr) => {
+                    const m = _findOptimalDisjointPairs(arr);
+                    if (m.pairs.length === 0) return null;
+                    const pair = m.pairs[m.pairs.length - 1];
+                    const rest = arr.filter(x => x !== pair[0] && x !== pair[1]);
+                    return { pair, rest };
                 };
-                return enforceUniversalBiomechanicalOrder(
-                    [...pairPhase(phase1Compounds), ...pairPhase(phase2Isolations), ...pairPhase(phase3CoreCond), ...phase4Burnout],
-                    style
-                );
-            } else if (style === 'superset_light') {
-                const tailNonBurnout = [...phase2Isolations, ...phase3CoreCond];
-                let closingPair = null;
-                if (tailNonBurnout.length >= 2) {
-                    closingPair = extractBestPair(tailNonBurnout);
-                } else if (tailNonBurnout.length === 0 && phase1Compounds.length >= 3) {
-                    closingPair = extractBestPair(phase1Compounds);
+                const plannedKeys = new Set();
+                let res = [...phase1All, ...p2Main, ...p2Tail, ...phase3, ...phase4];
+                const tryStages = [
+                    { list: phase3, build: (c) => [...phase1All, ...p2Main, ...p2Tail, ...c.rest, c.pair[0], c.pair[1], ...phase4] },
+                    { list: p2Tail, build: (c) => [...phase1All, ...p2Main, ...c.rest, c.pair[0], c.pair[1], ...phase3, ...phase4] },
+                    { list: p2Main, build: (c) => [...phase1All, ...c.rest, c.pair[0], c.pair[1], ...p2Tail, ...phase3, ...phase4] },
+                    { list: t2Uni, build: (c) => [...t1, ...t2Bi, ...c.rest, c.pair[0], c.pair[1], ...p2Main, ...p2Tail, ...phase3, ...phase4] },
+                    { list: t2Bi, build: (c) => [...t1, ...c.rest, c.pair[0], c.pair[1], ...t2Uni, ...p2Main, ...p2Tail, ...phase3, ...phase4] },
+                    { list: t1.length >= 3 ? t1.slice(1) : t1, build: (c) => [...(t1.length >= 3 ? [t1[0]] : []), ...c.rest, c.pair[0], c.pair[1], ...t2Bi, ...t2Uni, ...p2Main, ...p2Tail, ...phase3, ...phase4] }
+                ];
+                let found = false;
+                for (const st of tryStages) {
+                    const c = pickClosing(st.list);
+                    if (c) {
+                        plannedKeys.add(`${c.pair[0].id}__${c.pair[1].id}`);
+                        res = st.build(c);
+                        found = true;
+                        break;
+                    }
                 }
-                const combined = closingPair
-                    ? [...phase1Compounds, ...tailNonBurnout, closingPair[0], closingPair[1], ...phase4Burnout]
-                    : [...phase1Compounds, ...tailNonBurnout, ...phase4Burnout];
-                return enforceUniversalBiomechanicalOrder(combined, style);
+                if (!found && t1.length <= 1 && (t1.length + t2Bi.length) >= 2) {
+                    const c = pickClosing([...t1, ...t2Bi]);
+                    if (c) {
+                        plannedKeys.add(`${c.pair[0].id}__${c.pair[1].id}`);
+                        res = [...c.rest, c.pair[0], c.pair[1], ...t2Uni, ...p2Main, ...p2Tail, ...phase3, ...phase4];
+                    }
+                }
+                res._plannedPairKeys = plannedKeys;
+                return res;
             }
 
-            return enforceUniversalBiomechanicalOrder(exercises, style);
+            return baseOrdered;
         }
+
+        function evaluateWorkoutOrderMetrics(exercises, rawStyle = 'superset') {
+            const list = Array.isArray(exercises) ? exercises.filter(Boolean) : [];
+            const style = normalizeLegacyWorkoutStyle(rawStyle);
+            const metrics = {
+                tierInversions: 0, b2Violations: 0, coreCardioBeforeLift: 0, calfBeforeOther: 0,
+                invalidPairs: 0, consecutiveAxial: 0, consecutiveHeavyGrip: 0,
+                postureSwitches: 0, pairScoreTotal: 0, totalPairs: 0
+            };
+            const isFlow = style === 'complex' || style === 'flow';
+            let seenCoreCardio = false;
+            for (let i = 0; i < list.length; i++) {
+                const pi = getExerciseBiomechOrderProfile(list[i]);
+                if (!isFlow && (pi.majorGroup === 'core' || pi.isCardioLike)) seenCoreCardio = true;
+                if (!isFlow && seenCoreCardio && pi.majorGroup !== 'core' && !pi.isCardioLike && pi.majorGroup !== 'carry' && !pi.isBurnout) {
+                    metrics.coreCardioBeforeLift++;
+                }
+                if (i < list.length - 1) {
+                    const pj = getExerciseBiomechOrderProfile(list[i + 1]);
+                    if (!isFlow && getExerciseOrderTier(list[i], style) > getExerciseOrderTier(list[i + 1], style)) metrics.tierInversions++;
+                    if (!isFlow && pi.majorGroup === 'calves' && pj.tier <= 3 && pj.majorGroup !== 'calves' && pj.majorGroup !== 'traps') metrics.calfBeforeOther++;
+                    if (pi.axialLoad >= 2 && pj.axialLoad >= 2) metrics.consecutiveAxial++;
+                    if (pi.gripLoad >= 2 && pj.gripLoad >= 2) metrics.consecutiveHeavyGrip++;
+                    if (_isFloorPosture(pi.posture) !== _isFloorPosture(pj.posture)) metrics.postureSwitches++;
+                }
+                if (!isFlow) {
+                    for (let j = i + 1; j < list.length; j++) {
+                        if (hasSynergistPreExhaustionViolation(list[i], list[j], style)) metrics.b2Violations++;
+                    }
+                }
+                if (list[i].blockType === 'superset' && list[i].supersetRole === 1 && list[i + 1]) {
+                    metrics.totalPairs++;
+                    if (!isSupersetPairValid(list[i], list[i + 1])) metrics.invalidPairs++;
+                    else metrics.pairScoreTotal += getSupersetCompatibilityScore(list[i], list[i + 1]);
+                }
+            }
+            return metrics;
+        }
+        window.evaluateWorkoutOrderMetrics = evaluateWorkoutOrderMetrics;
+
+        function validateAiOrderingProposal(baseExercises, rawStyle, proposedOrderIds, proposedPairs = null) {
+            const base = Array.isArray(baseExercises) ? baseExercises.filter(Boolean) : [];
+            const style = normalizeLegacyWorkoutStyle(rawStyle || 'superset');
+            if (base.length < 2) return { ok: false, reason: 'insufficient_exercises' };
+
+            const byId = new Map();
+            base.forEach(ex => { if (ex && ex.id) byId.set(String(ex.id), ex); });
+
+            let candidateList = base;
+            if (Array.isArray(proposedOrderIds) && proposedOrderIds.length > 0) {
+                if (proposedOrderIds.length !== base.length) return { ok: false, reason: 'id_count_mismatch' };
+                const seen = new Set();
+                const built = [];
+                for (const rawId of proposedOrderIds) {
+                    const key = String(rawId || '').trim();
+                    if (!byId.has(key) || seen.has(key)) return { ok: false, reason: 'invalid_or_duplicate_id' };
+                    seen.add(key);
+                    built.push(byId.get(key));
+                }
+                candidateList = built;
+            }
+
+            let explicitPairs = null;
+            if (Array.isArray(proposedPairs)) {
+                explicitPairs = [];
+                const idxById = new Map();
+                candidateList.forEach((ex, i) => idxById.set(String(ex.id), i));
+                const usedInPair = new Set();
+                for (const pair of proposedPairs) {
+                    if (!Array.isArray(pair) || pair.length !== 2) return { ok: false, reason: 'malformed_pair' };
+                    const aId = String(pair[0] || '').trim();
+                    const bId = String(pair[1] || '').trim();
+                    if (!idxById.has(aId) || !idxById.has(bId) || usedInPair.has(aId) || usedInPair.has(bId)) {
+                        return { ok: false, reason: 'invalid_pair_ids' };
+                    }
+                    const ia = idxById.get(aId);
+                    const ib = idxById.get(bId);
+                    if (Math.abs(ia - ib) !== 1) return { ok: false, reason: 'non_adjacent_pair' };
+                    const first = ia < ib ? candidateList[ia] : candidateList[ib];
+                    const second = ia < ib ? candidateList[ib] : candidateList[ia];
+                    if (!isSupersetPairValid(first, second)) return { ok: false, reason: 'biomech_invalid_pair' };
+                    usedInPair.add(aId);
+                    usedInPair.add(bId);
+                    explicitPairs.push([first.id, second.id]);
+                }
+            }
+
+            const baseStructured = assignAcademicBlockStructure(base, style, null, { preserveOrder: true });
+            const candStructured = assignAcademicBlockStructure(candidateList, style, null, {
+                preserveOrder: true,
+                explicitPairs: explicitPairs !== null ? explicitPairs : undefined
+            });
+            const bm = evaluateWorkoutOrderMetrics(baseStructured, style);
+            const cm = evaluateWorkoutOrderMetrics(candStructured, style);
+
+            if (cm.tierInversions > bm.tierInversions) return { ok: false, reason: 'new_tier_inversion' };
+            if (cm.b2Violations > bm.b2Violations) return { ok: false, reason: 'new_b2_violation' };
+            if (cm.coreCardioBeforeLift > bm.coreCardioBeforeLift) return { ok: false, reason: 'new_core_cardio_before_lift' };
+            if (cm.calfBeforeOther > bm.calfBeforeOther) return { ok: false, reason: 'new_calf_before_other' };
+            if (cm.invalidPairs > 0) return { ok: false, reason: 'invalid_pair_remaining' };
+            if (cm.consecutiveAxial > bm.consecutiveAxial) return { ok: false, reason: 'more_consecutive_axial' };
+            if (cm.consecutiveHeavyGrip > bm.consecutiveHeavyGrip) return { ok: false, reason: 'more_consecutive_grip' };
+
+            const baseScore = bm.pairScoreTotal - (bm.postureSwitches * 14) - (bm.consecutiveAxial * 40) - (bm.consecutiveHeavyGrip * 30);
+            const candScore = cm.pairScoreTotal - (cm.postureSwitches * 14) - (cm.consecutiveAxial * 40) - (cm.consecutiveHeavyGrip * 30);
+            if (candScore < baseScore) return { ok: false, reason: 'worse_total_score' };
+
+            return { ok: true, exercises: candidateList, explicitPairs, reason: 'accepted', scoreDelta: candScore - baseScore };
+        }
+        window.validateAiOrderingProposal = validateAiOrderingProposal;
+        window.getExerciseBiomechOrderProfile = getExerciseBiomechOrderProfile;
 
         function normalizeExerciseTargetByMetricMode(ex, fallbackSets = 3, fallbackReps = '8-12') {
             if (typeof normalizeExerciseTargetSpec === 'function') {
@@ -6379,20 +7031,92 @@ Aşağıdaki JSON şemasında çıktı ver:
         }
         window.sanitizeAndAdaptPresetWorkout = sanitizeAndAdaptPresetWorkout;
 
-        function assignAcademicBlockStructure(exercises, rawStyle, baseScheme) {
+        function assignAcademicBlockStructure(exercises, rawStyle, baseScheme, opts = {}) {
             if (!Array.isArray(exercises)) return [];
             const style = normalizeLegacyWorkoutStyle(rawStyle);
+            const preserveOrder = Boolean(opts && opts.preserveOrder);
+            const explicitPairs = (opts && Array.isArray(opts.explicitPairs)) ? opts.explicitPairs : null;
             const straightRest = (baseScheme && baseScheme.straightRest) || 90;
             const supersetRest = (baseScheme && baseScheme.supersetRest) || 45;
             const midRest = 60;
 
-            // ADIM 1: Biyomekanik süperset ve omurga güvenliği kurallarına göre egzersiz sırasını optimize et
-            const optimized = optimizeWorkoutExerciseOrderForSupersets(exercises, style);
+            const optimized = preserveOrder
+                ? exercises.filter(Boolean).map(e => Object.assign({}, e))
+                : optimizeWorkoutExerciseOrderForSupersets(exercises, style);
+            const plannedPairKeys = (!preserveOrder && optimized._plannedPairKeys instanceof Set)
+                ? optimized._plannedPairKeys
+                : new Set();
             const total = optimized.length;
-            let straightSeq = 0;
 
+            // Resolve adjacent pair slots cleanly (no stale metadata!)
+            const pairSlots = [];
+            const pairedIndices = new Set();
+            const tryClaimPair = (i, j) => {
+                if (i < 0 || j !== i + 1 || j >= total) return false;
+                if (pairedIndices.has(i) || pairedIndices.has(j)) return false;
+                if (!isSupersetPairValid(optimized[i], optimized[j])) return false;
+                pairedIndices.add(i);
+                pairedIndices.add(j);
+                pairSlots.push([i, j]);
+                return true;
+            };
+
+            if (explicitPairs !== null) {
+                for (const pair of explicitPairs) {
+                    if (!Array.isArray(pair) || pair.length !== 2) continue;
+                    const aId = String(pair[0] || '');
+                    const bId = String(pair[1] || '');
+                    for (let i = 0; i < total - 1; i++) {
+                        if ((optimized[i].id === aId && optimized[i + 1].id === bId) || (optimized[i].id === bId && optimized[i + 1].id === aId)) {
+                            tryClaimPair(i, i + 1);
+                            break;
+                        }
+                    }
+                }
+            } else if (preserveOrder) {
+                if (style === 'superset' || style === 'superset_light' || style === 'superset_intense') {
+                    for (let i = 0; i < total - 1; i++) {
+                        if (pairedIndices.has(i)) continue;
+                        const cur = optimized[i];
+                        const nxt = optimized[i + 1];
+                        const wasSamePair = cur.blockType === 'superset' && nxt.blockType === 'superset'
+                            && (!cur.supersetGroupId || !nxt.supersetGroupId || cur.supersetGroupId === nxt.supersetGroupId);
+                        if (wasSamePair) tryClaimPair(i, i + 1);
+                    }
+                }
+            } else if (plannedPairKeys.size > 0) {
+                for (let i = 0; i < total - 1; i++) {
+                    if (pairedIndices.has(i)) continue;
+                    const key = `${optimized[i].id}__${optimized[i + 1].id}`;
+                    const rev = `${optimized[i + 1].id}__${optimized[i].id}`;
+                    if (plannedPairKeys.has(key) || plannedPairKeys.has(rev)) {
+                        tryClaimPair(i, i + 1);
+                    }
+                }
+            }
+
+            const pairByFirstIdx = new Map();
+            const pairBySecondIdx = new Map();
+            pairSlots.sort((a, b) => a[0] - b[0]).forEach(([fi, si], pNo) => {
+                const letter = String.fromCharCode(65 + pNo);
+                const roundRest = (pNo === 0 && style === 'superset') ? midRest : supersetRest;
+                const info = { fi, si, letter, roundRest };
+                pairByFirstIdx.set(fi, info);
+                pairBySecondIdx.set(si, info);
+            });
+
+            let straightSeq = 0;
             const structured = optimized.map((rawEx, idx) => {
                 const ex = Object.assign({}, rawEx);
+                // Clear stale superset metadata first so straight items stay spotless
+                delete ex.supersetGroupId;
+                delete ex.supersetRole;
+                delete ex.supersetPartnerIdx;
+                delete ex.supersetPartnerName;
+                delete ex.transitionRest;
+                delete ex.roundRest;
+                delete ex.pacedInfoStyle;
+
                 const normTarget = normalizeExerciseTargetByMetricMode(
                     ex,
                     (baseScheme && baseScheme.sets) || 3,
@@ -6405,143 +7129,23 @@ Aşağıdaki JSON şemasında çıktı ver:
                     ex.isBodyweight = Boolean(normTarget.isBodyweight);
                 }
                 ex.targetSets = normTarget.sets;
-                if (normTarget.metricMode === 'cardio_min') {
-                    ex.sets = 1;
-                }
+                if (normTarget.metricMode === 'cardio_min') ex.sets = 1;
                 ex.targetReps = normTarget.reps;
-                if (style === 'superset') {
-                    // ORTA DENGELİ: 1 Düz Bileşik Set + 1 Süperset (A1+A2) + 1 Düz Bileşik Set + 1 Süperset (B1+B2)
-                    if (idx === 0) {
-                        straightSeq++;
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(straightSeq);
-                        ex.blockHeader = `BLOK ${straightSeq}: ANA BİLEŞİK DÜZ SET (${straightRest} sn Tam Dinlenme)`;
-                        ex.customRest = straightRest;
-                    } else if (idx === 1 && total >= 3) {
-                        const pairOk = (idx + 1 < total) && isSupersetPairValid(optimized[1], optimized[2]);
-                        if (pairOk) {
-                            ex.blockType = 'superset';
-                            ex.blockLabel = 'A1';
-                            ex.blockHeader = `SÜPERSET BLOK A (A1 + A2 Peş Peşe • Tur Sonu ${midRest} sn Dinlenme)`;
-                            ex.customRest = midRest;
-                        } else {
-                            straightSeq++;
-                            ex.blockType = 'straight';
-                            ex.blockLabel = String(straightSeq);
-                            ex.blockHeader = `BLOK ${straightSeq}: BİLEŞİK DÜZ SET (75 sn Dinlenme)`;
-                            ex.customRest = 75;
-                        }
-                    } else if (idx === 2 && total >= 3) {
-                        const pairOk = isSupersetPairValid(optimized[1], optimized[2]);
-                        if (pairOk) {
-                            ex.blockType = 'superset';
-                            ex.blockLabel = 'A2';
-                            ex.blockHeader = null;
-                            ex.customRest = midRest;
-                        } else {
-                            straightSeq++;
-                            ex.blockType = 'straight';
-                            ex.blockLabel = String(straightSeq);
-                            ex.blockHeader = `BLOK ${straightSeq}: TAMAMLAYICI DÜZ SET (75 sn Dinlenme)`;
-                            ex.customRest = 75;
-                        }
-                    } else if (idx === 3) {
-                        straightSeq++;
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(straightSeq);
-                        ex.blockHeader = `BLOK ${straightSeq}: İKİNCİL BİLEŞİK DÜZ SET (75 sn Dinlenme)`;
-                        ex.customRest = 75;
-                    } else if (idx === 4 && total >= 6) {
-                        const pairOk = (idx + 1 < total) && isSupersetPairValid(optimized[4], optimized[5]);
-                        if (pairOk) {
-                            ex.blockType = 'superset';
-                            ex.blockLabel = 'B1';
-                            ex.blockHeader = `SÜPERSET BLOK B (B1 + B2 Peş Peşe • Tur Sonu ${supersetRest} sn Dinlenme)`;
-                            ex.customRest = supersetRest;
-                        } else {
-                            straightSeq++;
-                            ex.blockType = 'straight';
-                            ex.blockLabel = String(straightSeq);
-                            ex.blockHeader = `BLOK ${straightSeq}: TAMAMLAYICI DÜZ SET (${supersetRest} sn Dinlenme)`;
-                            ex.customRest = supersetRest;
-                        }
-                    } else if (idx === 5 && total >= 6) {
-                        const pairOk = isSupersetPairValid(optimized[4], optimized[5]);
-                        if (pairOk) {
-                            ex.blockType = 'superset';
-                            ex.blockLabel = 'B2';
-                            ex.blockHeader = null;
-                            ex.customRest = supersetRest;
-                        } else {
-                            straightSeq++;
-                            ex.blockType = 'straight';
-                            ex.blockLabel = String(straightSeq);
-                            ex.blockHeader = `BLOK ${straightSeq}: TAMAMLAYICI DÜZ SET (${supersetRest} sn Dinlenme)`;
-                            ex.customRest = supersetRest;
-                        }
-                    } else if (idx === 6) {
-                        straightSeq++;
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(straightSeq);
-                        ex.blockHeader = `BLOK ${straightSeq}: TAMAMLAYICI DÜZ SET (${midRest} sn Dinlenme)`;
-                        ex.customRest = midRest;
-                    } else {
-                        straightSeq++;
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(straightSeq);
-                        ex.blockHeader = `BLOK ${straightSeq}: TAMAMLAYICI SET (${supersetRest} sn Dinlenme)`;
-                        ex.customRest = supersetRest;
-                    }
-                } else if (style === 'superset_light') {
-                    // AZ SÜPERSET: İlk N-2 hareket Düz Set, yalnızca son 2 hareket Kapanış Süperseti (A1+A2)
-                    const supersetStartIdx = total >= 3 ? total - 2 : -1;
-                    const pairOk = supersetStartIdx !== -1 && isSupersetPairValid(optimized[supersetStartIdx], optimized[supersetStartIdx + 1]);
-                    if (pairOk && idx === supersetStartIdx) {
-                        ex.blockType = 'superset';
-                        ex.blockLabel = 'A1';
-                        ex.blockHeader = `KAPANIŞ SÜPERSETİ BLOK A (A1 + A2 Peş Peşe • Tur Sonu ${supersetRest} sn Dinlenme)`;
-                        ex.customRest = supersetRest;
-                    } else if (pairOk && idx === supersetStartIdx + 1) {
-                        ex.blockType = 'superset';
-                        ex.blockLabel = 'A2';
-                        ex.blockHeader = null;
-                        ex.customRest = supersetRest;
-                    } else {
-                        const straightNo = idx + 1;
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(straightNo);
-                        ex.blockHeader = straightNo === 1
-                            ? `DÜZ SET BLOKLARI (75-${straightRest} sn Tam Toparlanma)`
-                            : null;
-                        ex.customRest = idx === 0 ? straightRest : 75;
-                    }
-                } else if (style === 'superset_intense') {
-                    // YOĞUN SÜPERSET: Tüm hareketler ikili süperset (A1/A2, B1/B2, C1/C2...)
-                    const pairIdx = Math.floor(idx / 2);
-                    const blockLetter = String.fromCharCode(65 + pairIdx);
-                    const isFirstInPair = idx % 2 === 0;
-                    const hasPartner = (idx + 1) < total;
-                    const partnerIdx = isFirstInPair ? idx + 1 : idx - 1;
-                    const pairOk = hasPartner && isFirstInPair 
-                        ? isSupersetPairValid(optimized[idx], optimized[idx + 1])
-                        : (partnerIdx >= 0 && isSupersetPairValid(optimized[partnerIdx], optimized[idx]));
 
-                    if (isFirstInPair && hasPartner && pairOk) {
-                        ex.blockType = 'superset';
-                        ex.blockLabel = `${blockLetter}1`;
-                        ex.blockHeader = `SÜPERSET BLOK ${blockLetter} (${blockLetter}1 + ${blockLetter}2 Dinlenmeden Peş Peşe • ${supersetRest} sn Dinlenme)`;
-                        ex.customRest = supersetRest;
-                    } else if (!isFirstInPair && pairOk) {
-                        ex.blockType = 'superset';
-                        ex.blockLabel = `${blockLetter}2`;
-                        ex.blockHeader = null;
-                        ex.customRest = supersetRest;
-                    } else {
-                        ex.blockType = 'straight';
-                        ex.blockLabel = String(idx + 1);
-                        ex.blockHeader = `GÜVENLİ DÜZ SET ${idx + 1} (${straightRest} sn Dinlenme)`;
-                        ex.customRest = straightRest;
-                    }
+                if (pairByFirstIdx.has(idx)) {
+                    const info = pairByFirstIdx.get(idx);
+                    ex.blockType = 'superset';
+                    ex.blockLabel = `${info.letter}1`;
+                    ex.blockHeader = style === 'superset_light'
+                        ? `KAPANIŞ SÜPERSETİ BLOK ${info.letter} (${info.letter}1 + ${info.letter}2 Peş Peşe • Tur Sonu ${info.roundRest} sn Dinlenme)`
+                        : `SÜPERSET BLOK ${info.letter} (${info.letter}1 + ${info.letter}2 Dinlenmeden Peş Peşe • Tur Sonu ${info.roundRest} sn Dinlenme)`;
+                    ex.customRest = 0;
+                } else if (pairBySecondIdx.has(idx)) {
+                    const info = pairBySecondIdx.get(idx);
+                    ex.blockType = 'superset';
+                    ex.blockLabel = `${info.letter}2`;
+                    ex.blockHeader = null;
+                    ex.customRest = info.roundRest;
                 } else if (style === 'paced_strength' || style === 'paced_hypertrophy' || style === 'paced_conditioning' || style === 'paced') {
                     ex.blockType = 'paced';
                     ex.blockLabel = `DK ${idx + 1}`;
@@ -6551,8 +7155,7 @@ Aşağıdaki JSON şemasında çıktı ver:
                         paced_conditioning: 'SÜRELİ TUR: KONDİSYON',
                         paced: 'SÜRELİ TUR'
                     };
-                    const pacedTitle = pacedTitleMap[style] || 'SÜRELİ TUR';
-                    ex.blockHeader = idx === 0 ? pacedTitle : null;
+                    ex.blockHeader = idx === 0 ? (pacedTitleMap[style] || 'SÜRELİ TUR') : null;
                     ex.pacedInfoStyle = idx === 0 ? style : null;
                     ex.customRest = (baseScheme && baseScheme.rest) || 30;
                 } else if (style === 'complex' || style === 'flow') {
@@ -6561,34 +7164,51 @@ Aşağıdaki JSON şemasında çıktı ver:
                     ex.blockHeader = idx === 0 ? `ÇELİK AKIŞI • KESİNTİSİZ KOMPLEKS (4 Tur • Tur Sonu ${(baseScheme && baseScheme.rest) || 90} sn Dinlenme)` : null;
                     ex.customRest = (idx === total - 1) ? ((baseScheme && baseScheme.rest) || 90) : 0;
                 } else {
-                    // KLASİK DÜZ SET (straight)
+                    straightSeq++;
                     ex.blockType = 'straight';
-                    ex.blockLabel = String(idx + 1);
-                    ex.blockHeader = idx === 0 ? `KLASİK DÜZ SET BLOKLARI (Set Arası ${baseScheme ? baseScheme.rest : 75} sn Dinlenme)` : null;
-                    ex.customRest = (baseScheme && baseScheme.rest) || 75;
+                    ex.blockLabel = String(straightSeq);
+                    if (style === 'superset') {
+                        const rSec = straightSeq === 1 ? straightRest : (straightSeq <= 2 ? 75 : supersetRest);
+                        ex.blockHeader = straightSeq === 1
+                            ? `BLOK 1: ANA BİLEŞİK DÜZ SET (${rSec} sn Tam Dinlenme)`
+                            : `BLOK ${straightSeq}: TAMAMLAYICI DÜZ SET (${rSec} sn Dinlenme)`;
+                        ex.customRest = rSec;
+                    } else if (style === 'superset_intense') {
+                        ex.blockHeader = `GÜVENLİ DÜZ SET ${straightSeq} (${straightRest} sn Dinlenme)`;
+                        ex.customRest = straightRest;
+                    } else if (style === 'superset_light') {
+                        ex.blockHeader = straightSeq === 1 ? `DÜZ SET BLOKLARI (75-${straightRest} sn Tam Toparlanma)` : null;
+                        ex.customRest = idx === 0 ? straightRest : 75;
+                    } else {
+                        ex.blockHeader = idx === 0 ? `KLASİK DÜZ SET BLOKLARI (Set Arası ${(baseScheme && baseScheme.rest) || 75} sn Dinlenme)` : null;
+                        ex.customRest = (baseScheme && baseScheme.rest) || 75;
+                    }
                 }
                 return ex;
             });
-            // Explicit pair metadata keeps preview, focus navigation and rest timing in sync.
-            structured.forEach((ex, idx) => {
-                if (ex.blockType !== 'superset' || !/^[A-Z][12]$/.test(ex.blockLabel || '')) return;
-                const role = Number(ex.blockLabel.slice(-1));
-                const partnerIdx = idx + (role === 1 ? 1 : -1);
-                const partner = structured[partnerIdx];
-                if (!partner || partner.blockType !== 'superset' || !isSupersetPairValid(structured[Math.min(idx, partnerIdx)], structured[Math.max(idx, partnerIdx)])) return;
-                const groupId = ex.blockLabel.slice(0, -1);
-                const roundRest = (role === 1 && groupId === 'A' && style === 'superset') ? midRest : supersetRest;
-                ex.supersetGroupId = partner.supersetGroupId = groupId;
-                ex.supersetRole = role;
-                partner.supersetRole = 3 - role;
-                ex.supersetPartnerIdx = partnerIdx;
-                partner.supersetPartnerIdx = idx;
-                ex.supersetPartnerName = partner.name;
-                partner.supersetPartnerName = ex.name;
-                ex.transitionRest = partner.transitionRest = 0;
-                ex.roundRest = partner.roundRest = roundRest;
-                ex.customRest = role === 1 ? 0 : roundRest;
-                partner.customRest = partner.supersetRole === 1 ? 0 : roundRest;
+
+            // Stamp explicit pair metadata and equalize targetSets inside every valid superset pair
+            pairSlots.forEach(([fi, si], pNo) => {
+                const exA = structured[fi];
+                const exB = structured[si];
+                if (!exA || !exB) return;
+                const letter = String.fromCharCode(65 + pNo);
+                const roundRest = (pNo === 0 && style === 'superset') ? midRest : supersetRest;
+                const eqSets = Math.max(Number(exA.targetSets || 3), Number(exB.targetSets || 3));
+                exA.targetSets = exB.targetSets = eqSets;
+                if (exA.metricMode !== 'cardio_min') exA.sets = eqSets;
+                if (exB.metricMode !== 'cardio_min') exB.sets = eqSets;
+                exA.supersetGroupId = exB.supersetGroupId = letter;
+                exA.supersetRole = 1;
+                exB.supersetRole = 2;
+                exA.supersetPartnerIdx = si;
+                exB.supersetPartnerIdx = fi;
+                exA.supersetPartnerName = exB.name;
+                exB.supersetPartnerName = exA.name;
+                exA.transitionRest = exB.transitionRest = 0;
+                exA.roundRest = exB.roundRest = roundRest;
+                exA.customRest = 0;
+                exB.customRest = roundRest;
             });
             return structured;
         }
@@ -7007,7 +7627,8 @@ Aşağıdaki JSON şemasında çıktı ver:
                             }
                             if (!ex.isInterSetExtra) {
                                 sessionPrimarySetsByPk[pk] = (sessionPrimarySetsByPk[pk] || 0) + setsCount;
-                                const isAdjacentDay = toLocalYmdString(dObj) === yesterdayYmd || (ageHours > 0 && ageHours <= 34 && toLocalYmdString(dObj) !== refYmd);
+                                const dYmd = toLocalYmdString(dObj);
+                                const isAdjacentDay = dYmd === yesterdayYmd || dYmd === refYmd || (ageHours >= 0 && ageHours <= 34);
                                 if (isAdjacentDay) {
                                     adjacentPrevDaySubKeys31.add(pk);
                                 } else if (ageHours > 34 && ageHours < 46) {
@@ -8263,7 +8884,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 if (isFunctionalOnlyActive && !(typeof isFunctionalFitnessExercise === 'function' && isFunctionalFitnessExercise(ex))) return false;
                 if (ignorePrevSessionBanInSlot ? userExplicitExcludedIds.has(ex.id) : wishParsed.excludedIds.has(ex.id)) return false;
                 if (!ignorePrevSessionBanInSlot && !loadRecovery.isFreshStart && loadRecovery.softenMuscleGroups.size > 0 && typeof getExerciseFatigueLoad === 'function' && getExerciseFatigueLoad(ex) === 'high' && doesExerciseHitSoftenGroup(ex, loadRecovery.softenMuscleGroups)) return false;
-                if (!ignorePrevSessionBanInSlot && userLevel === 'beginner' && typeof getExerciseDifficultyLevel === 'function' && getExerciseDifficultyLevel(ex) === 'advanced') return false;
+                if (userLevel === 'beginner' && typeof getExerciseDifficultyLevel === 'function' && getExerciseDifficultyLevel(ex) === 'advanced') return false;
                 const exNameNorm = normSearchText(ex.name || '');
                 const exIdNorm = normSearchText(ex.id || '');
                 const famNorm = normSearchText(getExerciseMovementFamily(ex) || '');
@@ -10177,13 +10798,25 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 }, 30);
             }
 
-            if (w && !w._aiAutoAudited && typeof getGeminiApiKey === 'function' && getGeminiApiKey()) {
-                w._aiAutoAudited = true;
-                setTimeout(() => {
-                    if (typeof validateWorkoutWithAcademicAI === 'function') {
-                        validateWorkoutWithAcademicAI('generated', { silentAuto: true });
-                    }
-                }, 80);
+            if (w && !w._aiAutoAudited && !w.manualOrderLocked) {
+                const hasPersonalKey = typeof getGeminiApiKey === 'function' && Boolean(getGeminiApiKey());
+                const bridgeKnownReady = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === true);
+                const bridgeUnknown = (typeof window !== 'undefined' && window._centralAiBridgeAvailable === null && typeof checkCentralAiBridgeStatus === 'function');
+                if (hasPersonalKey || bridgeKnownReady) {
+                    w._aiAutoAudited = true;
+                    setTimeout(() => {
+                        if (typeof validateWorkoutWithAcademicAI === 'function') {
+                            validateWorkoutWithAcademicAI('generated', { silentAuto: true });
+                        }
+                    }, 80);
+                } else if (bridgeUnknown) {
+                    w._aiAutoAudited = true;
+                    checkCentralAiBridgeStatus(false).then(ok => {
+                        if (ok && typeof validateWorkoutWithAcademicAI === 'function') {
+                            validateWorkoutWithAcademicAI('generated', { silentAuto: true });
+                        }
+                    }).catch(() => {});
+                }
             }
 
             if (options && options.scrollToTop) {
@@ -10213,7 +10846,7 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 list.pop();
             }
 
-            w.exercises = assignAcademicBlockStructure(list, style, scheme);
+            w.exercises = assignAcademicBlockStructure(list, style, scheme, { preserveOrder: Boolean(w.manualOrderLocked) });
             const est = (typeof estimateWorkoutMainDurationSec === 'function')
                 ? estimateWorkoutMainDurationSec(w.exercises, style, scheme)
                 : { totalMinutes: 45, totalSec: 2700, totalSets: w.exercises.length * 3 };
@@ -12194,7 +12827,11 @@ KURALLAR:
                 const angleVec = typeof getExerciseAngleVector === 'function' ? getExerciseAngleVector(ex) : '';
                 const anat = typeof getExerciseAnatomy === 'function' ? getExerciseAnatomy(ex) : null;
                 const primMuscles = (anat && anat.primary) ? anat.primary : (ex.muscle || '');
-                return `[${lbl}] (${blkType.toUpperCase()}) - ID:${ex.id} | ${ex.name} (Ekipman: ${ex.equipment}, Açı/Vektör: ${angleVec}, Birincil Kaslar: ${primMuscles})`;
+                const prof = typeof getExerciseBiomechOrderProfile === 'function' ? getExerciseBiomechOrderProfile(ex) : null;
+                const metaStr = prof
+                    ? `Kademe:${prof.tier}, BelYükü:${prof.axialLoad}, Kavrama:${prof.gripLoad}, Duruş:${prof.posture}, İstasyon:${prof.stationGroup}, Birim:${prof.metricMode}`
+                    : '';
+                return `[${lbl}] (${blkType.toUpperCase()}) - ID:${ex.id} | ${ex.name} (Ekipman: ${ex.equipment}, Açı/Vektör: ${angleVec}, Birincil Kaslar: ${primMuscles}${metaStr ? ', ' + metaStr : ''})`;
             }).join('\n');
 
             const prompt = `Aşağıdaki antrenman programını sporcunun geçmiş 48 saat, 7 gün ve 30 günlük geçmişine göre değerlendir ve TAM 3 SATIRLIK özet üret:
@@ -12219,9 +12856,11 @@ KESİN KURALLAR:
 **Kas Koruması:** (Son 48 saatte yorulan kasların ve alt belin nasıl korunduğu)
 **Eksik Telafisi:** (Geçen hafta/ay eksik kalan hangi kasın bu programdaki hangi hareketle telafi edildiği)
 **Seans Notu:** (Antrenman sırasındaki en kritik 1 cümlelik uygulama/tempo ipucu)
-3. BİYOMEKANİK AÇI & %70 KAS ÖRTÜŞME KONTROLÜ:
+3. BİYOMEKANİK AÇI, SIRALAMA & SÜPERSET DENETİMİ:
    - Eğilerek yapılan ama FARKLI kasları hedefleyen hareketleri (örn. Arka Bacak RDL ile Sırt Row veya Arka Omuz Açış) ASLA çakışma sayma.
-   - Ancak aynı birincil kas grubunu (%70+ örtüşme) aynı çekiş/itiş açısıyla vuran iki hareket varsa (örn. Barbell Row ile Rotasyonel Gorilla Row gibi iki eğik sırt çekişi) en sona \`\`\`json {"actions":[{"type":"replace","fromId":"eski_id","toId":"yeni_id","reason":"Aynı kası aynı açıyla vuran ikiz hareket farklı açılı alternatifle dengelendi"}]} \`\`\` ekle; yoksa JSON ekleme.`;
+   - Aynı birincil kas grubunu (%70+ örtüşme) aynı açıyla vuran iki hareket varsa \`{"type":"replace","fromId":"eski_id","toId":"yeni_id","reason":"..."}\` ekle.
+   - Duruş geçişini (yer-ayakta), bel/kavrama yorgunluğunu veya süperset akışını gerçekten iyileştiren bir sıralama varsa \`{"type":"reorder","orderIds":["id1","id2",...]}\` ve yalnızca yan yana duran güvenli çiftler için \`{"type":"supersetAdjust","pairs":[["idA","idB"]]}\` ekle (aynı kas, çift barbell, makine+serbest, çift ağır kavrama, çift bel yükü, süre+tekrar ve kardiyo+kuvvet çiftleri kesin yasaktır).
+   - İyileştirme gerekiyorsa en sona tek \`\`\`json {"actions":[...]}\`\`\` bloğu ekle; mevcut plan kusursuzsa JSON ekleme.`;
 
             try {
                 if (typeof callGeminiAPI !== 'function') {
@@ -12310,76 +12949,99 @@ KESİN KURALLAR:
             }
 
             let appliedCount = 0;
+            let orderOrPairApplied = false;
             const appliedMessages = [];
+            let workingExercises = workout.exercises.map(ex => Object.assign({}, ex));
 
+            // 1. Apply valid replace actions independently on working copy
             auditData.actions.forEach(action => {
-                if (action.type === 'replace') {
-                    const fromTerm = action.fromId || action.fromName;
-                    const toTerm = action.toId || action.toName;
-                    if (!fromTerm || !toTerm) return;
+                if (!action || action.type !== 'replace') return;
+                const fromTerm = action.fromId || action.fromName;
+                const toTerm = action.toId || action.toName;
+                if (!fromTerm || !toTerm) return;
 
-                    let exIdx = workout.exercises.findIndex(e =>
-                        e.id === fromTerm ||
-                        (e.name && e.name.toLowerCase() === String(fromTerm).toLowerCase()) ||
-                        (e.name && e.name.toLowerCase().includes(String(fromTerm).toLowerCase()))
-                    );
-
-                    if (exIdx === -1 && typeof findBestExerciseMatch === 'function') {
-                        const matchedFrom = findBestExerciseMatch(fromTerm, workout.exercises);
-                        if (matchedFrom) {
-                            exIdx = workout.exercises.findIndex(e => e.id === matchedFrom.id);
-                        }
+                let exIdx = workingExercises.findIndex(e =>
+                    e.id === fromTerm ||
+                    (e.name && e.name.toLowerCase() === String(fromTerm).toLowerCase()) ||
+                    (e.name && e.name.toLowerCase().includes(String(fromTerm).toLowerCase()))
+                );
+                if (exIdx === -1 && typeof findBestExerciseMatch === 'function') {
+                    const matchedFrom = findBestExerciseMatch(fromTerm, workingExercises);
+                    if (matchedFrom) exIdx = workingExercises.findIndex(e => e.id === matchedFrom.id);
+                }
+                if (exIdx !== -1) {
+                    const otherExercises = workingExercises.filter((_, idx) => idx !== exIdx);
+                    let replacement = findBestExerciseMatch(toTerm);
+                    if (replacement && (
+                        otherExercises.some(o => o.id === replacement.id || getExerciseMovementFamily(o) === getExerciseMovementFamily(replacement)) ||
+                        hasBiomechAngleAndMuscleConflict(replacement, otherExercises)
+                    )) {
+                        replacement = null;
                     }
-
-                    if (exIdx !== -1) {
-                        const otherExercises = workout.exercises.filter((_, idx) => idx !== exIdx);
-                        let replacement = findBestExerciseMatch(toTerm);
-                        if (replacement && (
-                            otherExercises.some(o => o.id === replacement.id || getExerciseMovementFamily(o) === getExerciseMovementFamily(replacement)) ||
-                            hasBiomechAngleAndMuscleConflict(replacement, otherExercises)
-                        )) {
-                            replacement = null;
-                        }
-                        if (!replacement) {
-                            const targetCat = getEffectiveExerciseCategory(workout.exercises[exIdx]);
-                            const safeAltPool = EXERCISES_DB.filter(cand =>
-                                !isExerciseExcludedByUser(cand.id) &&
-                                isExerciseEquipmentAvailable(cand) &&
-                                getEffectiveExerciseCategory(cand) === targetCat &&
-                                !otherExercises.some(o => o.id === cand.id || getExerciseMovementFamily(o) === getExerciseMovementFamily(cand)) &&
-                                !hasBiomechAngleAndMuscleConflict(cand, otherExercises)
-                            );
-                            replacement = pickRandom(safeAltPool);
-                        }
-                        if (replacement) {
-                            const oldName = workout.exercises[exIdx].name;
-                            const prevBlockLabel = workout.exercises[exIdx].blockLabel;
-                            const prevBlockType = workout.exercises[exIdx].blockType;
-                            workout.exercises[exIdx] = Object.assign({}, replacement, {
-                                blockLabel: prevBlockLabel,
-                                blockType: prevBlockType
-                            });
-                            appliedMessages.push(`"${oldName}" ➔ "${replacement.name}"`);
-                            appliedCount++;
-                        }
+                    if (!replacement) {
+                        const targetCat = getEffectiveExerciseCategory(workingExercises[exIdx]);
+                        const safeAltPool = EXERCISES_DB.filter(cand =>
+                            !isExerciseExcludedByUser(cand.id) &&
+                            isExerciseEquipmentAvailable(cand) &&
+                            getEffectiveExerciseCategory(cand) === targetCat &&
+                            !otherExercises.some(o => o.id === cand.id || getExerciseMovementFamily(o) === getExerciseMovementFamily(cand)) &&
+                            !hasBiomechAngleAndMuscleConflict(cand, otherExercises)
+                        );
+                        replacement = pickRandom(safeAltPool);
                     }
-                } else if (action.type === 'reorder' && Array.isArray(action.orderIds)) {
-                    const reordered = [];
-                    const remaining = [...workout.exercises];
-                    action.orderIds.forEach(idTerm => {
-                        const foundIdx = remaining.findIndex(e => e.id === idTerm || (e.name && e.name.toLowerCase().includes(String(idTerm).toLowerCase())));
-                        if (foundIdx !== -1) {
-                            reordered.push(remaining.splice(foundIdx, 1)[0]);
-                        }
-                    });
-                    workout.exercises = reordered.concat(remaining);
-                    appliedCount++;
-                    appliedMessages.push('Egzersiz sıralaması optimize edildi');
+                    if (replacement) {
+                        const oldName = workingExercises[exIdx].name;
+                        const prevBlockLabel = workingExercises[exIdx].blockLabel;
+                        const prevBlockType = workingExercises[exIdx].blockType;
+                        workingExercises[exIdx] = Object.assign({}, replacement, {
+                            targetSets: workingExercises[exIdx].targetSets,
+                            targetReps: workingExercises[exIdx].targetReps,
+                            blockLabel: prevBlockLabel,
+                            blockType: prevBlockType
+                        });
+                        appliedMessages.push(`"${oldName}" -> "${replacement.name}"`);
+                        appliedCount++;
+                    }
                 }
             });
 
+            // 2. Validate reorder + supersetAdjust atomically against strict deterministic safety gate
+            const reorderAction = auditData.actions.find(a => a && a.type === 'reorder' && Array.isArray(a.orderIds));
+            const supersetAction = auditData.actions.find(a => a && a.type === 'supersetAdjust' && Array.isArray(a.pairs));
+            let validatedExplicitPairs = null;
+
+            if ((reorderAction || supersetAction) && !workout.manualOrderLocked) {
+                const proposedOrderIds = reorderAction ? reorderAction.orderIds : workingExercises.map(e => e.id);
+                const proposedPairs = supersetAction ? supersetAction.pairs : null;
+                if (typeof validateAiOrderingProposal === 'function') {
+                    const check = validateAiOrderingProposal(workingExercises, workout.style || 'superset', proposedOrderIds, proposedPairs);
+                    if (check && check.ok) {
+                        workingExercises = check.exercises;
+                        validatedExplicitPairs = check.explicitPairs;
+                        orderOrPairApplied = true;
+                        appliedCount++;
+                        appliedMessages.push(supersetAction ? 'Sıralama ve süperset akışı iyileştirildi' : 'Egzersiz sıralaması iyileştirildi');
+                    }
+                }
+            }
+
             if (appliedCount > 0) {
-                workout.exercises = assignAcademicBlockStructure(workout.exercises, workout.style || 'superset', workout.scheme);
+                if (orderOrPairApplied) {
+                    workout.aiOrderApplied = true;
+                    workout.exercises = assignAcademicBlockStructure(
+                        workingExercises,
+                        workout.style || 'superset',
+                        workout.scheme,
+                        { preserveOrder: true, explicitPairs: validatedExplicitPairs !== null ? validatedExplicitPairs : undefined }
+                    );
+                } else {
+                    workout.exercises = assignAcademicBlockStructure(
+                        workingExercises,
+                        workout.style || 'superset',
+                        workout.scheme,
+                        { preserveOrder: Boolean(workout.manualOrderLocked) }
+                    );
+                }
                 window.lastAiAuditActions = null;
 
                 if (auditData.scope === 'weekly_preview') {
@@ -12408,7 +13070,7 @@ KESİN KURALLAR:
                             localStorage.setItem('celik_kodu_last_generated_workout', JSON.stringify(workout));
                         }
                     } catch(e) {}
-                    window.expandedGeneratedExIndex = null;
+                    if (!silentAuto) window.expandedGeneratedExIndex = null;
                     if (typeof renderGeneratedWorkout === 'function') renderGeneratedWorkout({ preserveScroll: true });
                 }
 
@@ -12417,22 +13079,20 @@ KESİN KURALLAR:
                 if (container) {
                     container.style.display = 'block';
                     container.innerHTML = `
-                        <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-left:4px solid #15803D; border-radius:12px; padding:12px 14px;">
+                        <div style="background:#181530; border:1px solid rgba(167,139,250,0.22); border-radius:12px; padding:12px 14px;">
                             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                                <div style="display:flex; align-items:center; gap:6px;">
-                                    <strong style="color:#0F172A; font-size:12.5px; font-weight:900;">KOÇ ÖZETİ & AI AÇI DÜZELTMESİ</strong>
-                                </div>
-                                <span style="font-size:10.5px; background:#DCFCE7; color:#15803D; border:1px solid #86EFAC; padding:2px 8px; border-radius:6px; font-weight:800;">Otomatik Dengelendi</span>
+                                <strong style="color:#F8FAFC; font-size:12px; font-weight:800; letter-spacing:0.3px;">KOÇ ÖZETİ & SIRA İYİLEŞTİRMESİ</strong>
+                                <span style="font-size:10.5px; color:#86EFAC; font-weight:700;">Otomatik Dengelendi</span>
                             </div>
-                            ${formattedAuditHtml ? `<div style="font-size:12px; color:#0F172A; line-height:1.5; margin-bottom:8px;">${formattedAuditHtml}</div>` : ''}
-                            <div style="font-size:11.5px; color:#15803D; font-weight:700; background:#DCFCE7; padding:6px 10px; border-radius:8px;">
+                            ${formattedAuditHtml ? `<div style="font-size:12px; color:#CBD5E1; line-height:1.5; margin-bottom:8px;">${formattedAuditHtml}</div>` : ''}
+                            <div style="font-size:11.5px; color:#86EFAC; font-weight:600; border-top:1px solid rgba(255,255,255,0.06); padding-top:6px;">
                                 ${appliedMessages.map(m => `<div>${escapeHTML(m)}</div>`).join('')}
                             </div>
                         </div>
                     `;
                 }
 
-                if (typeof showToast === 'function') {
+                if (!silentAuto && typeof showToast === 'function') {
                     showToast(`AI Denetimi: ${appliedMessages.join(' | ')}`);
                 }
                 if (!silentAuto && typeof playAlertSound === 'function') playAlertSound();
@@ -13093,7 +13753,7 @@ KESİN KURALLAR:
             if (!workout || !Array.isArray(workout.exercises)) return;
             const nowTs = Date.now();
             workout.updatedAt = nowTs;
-            workout.exercises = assignAcademicBlockStructure(workout.exercises, workout.style || 'superset', workout.scheme);
+            workout.exercises = assignAcademicBlockStructure(workout.exercises, workout.style || 'superset', workout.scheme, { preserveOrder: Boolean(workout.manualOrderLocked) });
 
             // Finisher çakışma / ekipman / gizleme denetimi: Ana listedeki hareketle çakışırsa otomatik güncelle
             if (workout.finisher && workout.finisher.exId && typeof resolveSafeWorkoutFinisher === 'function') {

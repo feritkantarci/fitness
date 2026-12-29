@@ -382,17 +382,24 @@
             recordCustomsEvent('rejected', 'generator', 'Tüm hareketleri geçersiz/gizli program engellendi');
             return null;
         }
+        const isOrderLocked = Boolean(cleanWorkout.manualOrderLocked === true || cleanWorkout.aiOrderApplied === true);
         if (typeof enforceUniversalBiomechanicalOrder === 'function' && filteredExercises.length >= 2) {
-            const ordered = enforceUniversalBiomechanicalOrder(filteredExercises, cleanWorkout.style || 'superset');
-            const changedOrder = ordered.some((e, i) => e !== filteredExercises[i]);
-            if ((changedOrder || droppedExercises) && typeof assignAcademicBlockStructure === 'function') {
-                cleanWorkout.exercises = assignAcademicBlockStructure(ordered, cleanWorkout.style || 'superset', cleanWorkout.scheme || null);
-                if (changedOrder) {
-                    repaired = true;
-                    repairReasons.add('biyomekanik sıra düzenlendi');
-                }
+            if (isOrderLocked) {
+                cleanWorkout.exercises = (typeof assignAcademicBlockStructure === 'function')
+                    ? assignAcademicBlockStructure(filteredExercises, cleanWorkout.style || 'superset', cleanWorkout.scheme || null, { preserveOrder: true })
+                    : filteredExercises;
             } else {
-                cleanWorkout.exercises = ordered;
+                const ordered = enforceUniversalBiomechanicalOrder(filteredExercises, cleanWorkout.style || 'superset');
+                const changedOrder = ordered.some((e, i) => e !== filteredExercises[i]);
+                if ((changedOrder || droppedExercises) && typeof assignAcademicBlockStructure === 'function') {
+                    cleanWorkout.exercises = assignAcademicBlockStructure(ordered, cleanWorkout.style || 'superset', cleanWorkout.scheme || null);
+                    if (changedOrder) {
+                        repaired = true;
+                        repairReasons.add('biyomekanik sıra düzenlendi');
+                    }
+                } else {
+                    cleanWorkout.exercises = ordered;
+                }
             }
         } else {
             cleanWorkout.exercises = filteredExercises;

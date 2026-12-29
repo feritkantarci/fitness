@@ -6928,6 +6928,251 @@ async function runAcademicMathSuite(moduleSources, dbText) {
         );
         return { ok, actual: JSON.stringify(res) };
       }
+    },
+    {
+      id: 'T87',
+      owner: 'generator-guard',
+      title: 'Evrensel Biyomekanik Profil, 12 Kurallı Katı Süperset, Otomatik Stüdyo/Kütüphane Sırası, Elle Sıra Kilidi & Sessiz AI Sıra Güvenlik Kapısı',
+      expected: 'Doğru sınıflandırma (walking_lunge T2, chest_supported_row axial 0, glute_bridge_chest_press T2, db_snatch/thruster T1), 12 katı süperset kuralı, slot-0 çift kurtarma + set eşitleme, paced_conditioning doğru sıra, Stüdyo/Kütüphane oto-sıra, move/defer + bridge kilidi ve AI öneri kapısı kabul/reddi',
+      run: () => {
+        const ctx = createAppVmSandbox(moduleSources, dbText);
+        const res = vm.runInContext(`(() => {
+          const byId = (id) => EXERCISES_DB.find(e => e.id === id);
+
+          // 1. Sınıflandırma doğruluğu
+          const walkProf = getExerciseBiomechOrderProfile(byId('db_walking_lunge'));
+          const csRowProf = getExerciseBiomechOrderProfile(byId('db_chest_supported_row'));
+          const csRowVec = getExerciseAngleVector(byId('db_chest_supported_row'));
+          const gbpProf = getExerciseBiomechOrderProfile(byId('db_glute_bridge_chest_press'));
+          const snatchProf = getExerciseBiomechOrderProfile(byId('db_snatch'));
+          const thrusterProf = getExerciseBiomechOrderProfile(byId('db_thruster'));
+          const lungeTwistProf = getExerciseBiomechOrderProfile(byId('lunge_with_twist'));
+          const classOk = (
+            walkProf.tier === 2 && !walkProf.isCardioLike &&
+            csRowProf.axialLoad === 0 && csRowVec === 'pull_horiz_supported_back' &&
+            gbpProf.tier === 2 && gbpProf.majorGroup === 'chest' &&
+            snatchProf.tier === 1 && thrusterProf.tier === 1 && lungeTwistProf.tier === 2
+          );
+
+          // 2. Katı 12 kurallı süperset matrisi (A1 kararı)
+          const bannedPairs = [
+            ['mach_cable_crossover', 'mach_pec_deck'],
+            ['bb_bench_press', 'bb_bent_over_row'],
+            ['db_overhead_press', 'mach_lat_pulldown'],
+            ['db_rdl', 'db_saw_row'],
+            ['db_bulgarian_squat', 'bw_hip_bridge'],
+            ['db_russian_twist', 'bw_hollow_body'],
+            ['bw_mountain_climber', 'bw_seated_leg_overs'],
+            ['bb_bench_press', 'bb_incline_bench'],
+            ['db_goblet_squat', 'db_rdl'],
+            ['db_bench_press', 'bw_plank']
+          ];
+          const allowedPairs = [
+            ['db_bench_press', 'bw_pullup'],
+            ['db_saw_row', 'db_goblet_squat'],
+            ['mach_leg_extension', 'mach_leg_curl'],
+            ['db_russian_twist', 'bw_hanging_knee_raise']
+          ];
+          const bannedAllFalse = bannedPairs.every(([a, b]) => !isSupersetPairValid(byId(a), byId(b)));
+          const allowedAllTrue = allowedPairs.every(([a, b]) => isSupersetPairValid(byId(a), byId(b)));
+
+          // 3. Slot-0 çift kurtarma & set sayısı eşitleme
+          const slot0Set = [
+            Object.assign({}, byId('db_saw_row'), { targetSets: 4, targetReps: '10' }),
+            Object.assign({}, byId('db_goblet_squat'), { targetSets: 3, targetReps: '10' }),
+            Object.assign({}, byId('db_lateral_raise'), { targetSets: 3, targetReps: '12' }),
+            Object.assign({}, byId('db_biceps_curl'), { targetSets: 3, targetReps: '12' }),
+            Object.assign({}, byId('db_farmers_walk'), { targetSets: 3, targetReps: '40 sn' })
+          ];
+          const slot0Out = assignAcademicBlockStructure(slot0Set, 'superset', { sets: 3, reps: '10', rest: 60 });
+          const slot0Pairs = slot0Out.filter(e => e.blockType === 'superset' && e.supersetRole === 1);
+          const slot0SetEq = slot0Pairs.every(a => {
+            const b = slot0Out[a.supersetPartnerIdx];
+            return b && a.targetSets === b.targetSets;
+          });
+
+          // 4. paced_conditioning ağır hareketi kardiyo/karın önüne alır
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          selectedSplits = ['full_body'];
+          document.getElementById('paramDuration').value = '45';
+          document.getElementById('paramStyle').value = 'paced_conditioning';
+          handleGenerateWorkout('bb_hybrid', '');
+          const pcExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const pcMetrics = evaluateWorkoutOrderMetrics(pcExs, 'paced_conditioning');
+          const pcOk = pcExs.length >= 3 && pcMetrics.tierInversions === 0 && pcMetrics.b2Violations === 0 && pcMetrics.coreCardioBeforeLift === 0;
+
+          // 5. Canlı elle taşıma/erteleme korunumu + bridge-customs kilidi
+          const manInit = ['bb_bench_press', 'bw_pullup', 'db_biceps_curl', 'bw_plank'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }));
+          activeWorkoutSession = {
+            id: 't87_man', title: 'M', style: 'superset', scheme: { sets: 3, reps: '10', rest: 60 },
+            exercises: assignAcademicBlockStructure(manInit, 'superset', { sets: 3, reps: '10', rest: 60 })
+          };
+          deferExerciseToEnd('bb_bench_press');
+          const deferOk = activeWorkoutSession.manualOrderLocked === true && activeWorkoutSession.exercises[activeWorkoutSession.exercises.length - 1].id === 'bb_bench_press';
+          moveExerciseOrder('bw_plank', -1);
+          const moveOk = activeWorkoutSession.exercises.findIndex(e => e.id === 'bw_plank') < activeWorkoutSession.exercises.findIndex(e => e.id === 'bb_bench_press');
+          const bridgeManual = window.CelikBridgeCustoms.sanitizeGeneratedWorkoutPayload({
+            id: 't87_bm', style: 'superset', manualOrderLocked: true,
+            exercises: ['bw_plank', 'bb_bench_press'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }))
+          });
+          const bridgeAi = window.CelikBridgeCustoms.sanitizeGeneratedWorkoutPayload({
+            id: 't87_ba', style: 'superset', aiOrderApplied: true,
+            exercises: ['bw_plank', 'bb_bench_press'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }))
+          });
+          const bridgeUnlocked = window.CelikBridgeCustoms.sanitizeGeneratedWorkoutPayload({
+            id: 't87_bu', style: 'superset',
+            exercises: ['bw_plank', 'bb_bench_press'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }))
+          });
+          const bridgeLockOk = (
+            bridgeManual.exercises[0].id === 'bw_plank' &&
+            bridgeAi.exercises[0].id === 'bw_plank' &&
+            bridgeUnlocked.exercises[0].id === 'bb_bench_press'
+          );
+
+          // 6. Stüdyo Başlat & Kütüphane Kaydet otomatik sıralama
+          customRoutineState = {
+            exercises: ['bw_plank', 'db_biceps_curl', 'db_bench_press'].map(id => ({ exId: id, sets: 3, reps: '10', weight: '' })),
+            editingDayIdx: null, editingProgramId: null
+          };
+          startActiveWorkoutFromCustom();
+          const studioAutoSorted = activeWorkoutSession.exercises[0].id === 'db_bench_press' && activeWorkoutSession.exercises[2].id === 'bw_plank';
+          const libDraft = {
+            style: 'straight', scheme: { sets: 3, reps: '10', rest: 60 },
+            exercises: ['bw_plank', 'db_biceps_curl', 'db_bench_press'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }))
+          };
+          const libPersisted = buildPersistedProgramFromDraft({}, libDraft, 't87_lib', 'Test');
+          const libAutoSorted = libPersisted.exercises[0].id === 'db_bench_press' && libPersisted.exercises[2].id === 'bw_plank';
+
+          // 7. AI sıra/süperset güvenlik kapısı (kötü öneriyi reddet, iyi öneriyi kabul et)
+          const aiBase = ['bb_bench_press', 'bw_pullup', 'db_goblet_squat', 'bw_plank'].map(id => Object.assign({}, byId(id), { targetSets: 3, targetReps: '10' }));
+          const aiBadOrder = validateAiOrderingProposal(aiBase, 'superset', ['bw_plank', 'bb_bench_press', 'bw_pullup', 'db_goblet_squat'], null);
+          const aiBadPair = validateAiOrderingProposal(aiBase, 'superset', ['bb_bench_press', 'bw_pullup', 'db_goblet_squat', 'bw_plank'], [['db_goblet_squat', 'bw_plank']]);
+          const aiBadId = validateAiOrderingProposal(aiBase, 'superset', ['bb_bench_press', 'fake_id', 'db_goblet_squat', 'bw_plank'], null);
+          const aiGood = validateAiOrderingProposal(aiBase, 'superset', ['bb_bench_press', 'bw_pullup', 'db_goblet_squat', 'bw_plank'], [['bb_bench_press', 'bw_pullup']]);
+          const aiGateOk = !aiBadOrder.ok && !aiBadPair.ok && !aiBadId.ok && aiGood.ok && aiGood.explicitPairs.length === 1;
+
+          // 8. Üretici superset+superset_intense+superset_light & official day1/day3 temizlik
+          document.getElementById('paramStyle').value = 'superset';
+          selectedSplits = ['full_body'];
+          let genClean = true;
+          for (const st of ['straight', 'superset', 'superset_light', 'superset_intense']) {
+            document.getElementById('paramStyle').value = st;
+            handleGenerateWorkout('bb_hybrid', '');
+            const exs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+            const m = evaluateWorkoutOrderMetrics(exs, st);
+            if (m.tierInversions > 0 || m.b2Violations > 0 || m.invalidPairs > 0 || m.calfBeforeOther > 0 || m.coreCardioBeforeLift > 0) {
+              genClean = false;
+            }
+          }
+          const d1Off = getWorkoutDetailsForPlan({ id: 'celik_kodu_day1', type: 'official' });
+          const d1Metrics = evaluateWorkoutOrderMetrics(d1Off.exercises, d1Off.style);
+          const d1Ok = d1Metrics.tierInversions === 0 && d1Metrics.invalidPairs === 0 && d1Metrics.b2Violations === 0;
+
+          return { classOk, bannedAllFalse, allowedAllTrue, slot0PairsLen: slot0Pairs.length, slot0SetEq, pcOk, deferOk, moveOk, bridgeLockOk, studioAutoSorted, libAutoSorted, aiGateOk, genClean, d1Ok };
+        })()`, ctx);
+        const ok = Boolean(
+          res.classOk && res.bannedAllFalse && res.allowedAllTrue &&
+          res.slot0PairsLen >= 1 && res.slot0SetEq && res.pcOk &&
+          res.deferOk && res.moveOk && res.bridgeLockOk &&
+          res.studioAutoSorted && res.libAutoSorted && res.aiGateOk &&
+          res.genClean && res.d1Ok
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T88',
+      owner: 'generator-guard',
+      title: 'Varsayılan Yakın Zaman Kas Kilidi: Aynı Gün (6s) + Dünkü Birincil 31 Alt Kasın Şartlı İfade Aramadan Klasik ve AI Kapılarında Engellenmesi',
+      expected: 'Aynı gün 6s önceki göğüs/omuz/triceps sonrası akşam full_body 0 alt kas çakışması; boş özel notla AI çıktısında dünkü göğüs/triceps otomatik elenir (0 çakışma) + fatigueWarning; AI kataloğundan düşer; açık tekrar isteğinde izin verilir',
+      run: () => {
+        const ctx = createAppVmSandbox(moduleSources, dbText);
+        const res = vm.runInContext(`(() => {
+          const byId = (id) => EXERCISES_DB.find(e => e.id === id);
+          const getPrim31Set = (exs) => {
+            const s = new Set();
+            (exs || []).forEach(e => {
+              const dbEx = byId(e.id) || e;
+              const anat = getExerciseAnatomy(dbEx);
+              (anat && Array.isArray(anat.primarySubKeys) ? anat.primarySubKeys : []).forEach(k => s.add(k));
+            });
+            return s;
+          };
+          const baseMs = new Date('2026-12-29T18:00:00+03:00').getTime();
+          __mockNowMs = baseMs;
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+          selectedSplits = ['full_body'];
+          document.getElementById('paramDuration').value = '45';
+          document.getElementById('paramStyle').value = 'superset';
+
+          // 1. Aynı gün 6 saat önce Göğüs+Omuz+Triceps
+          const pushIds = ['bb_bench_press', 'db_incline_press', 'db_overhead_press', 'mach_triceps_pushdown'];
+          const push31 = getPrim31Set(pushIds.map(byId));
+          setWorkoutLogs([{
+            id: 't88_today',
+            date: '2026-12-29',
+            timestamp: baseMs - 6 * 3600000,
+            program: 'Sabah İtiş',
+            exercises: pushIds.map(id => ({ id, name: byId(id).name, sets: [{ weight: 20, reps: 10, completed: true }, { weight: 20, reps: 10, completed: true }, { weight: 20, reps: 10, completed: true }] }))
+          }]);
+          handleGenerateWorkout('bb_hybrid', '');
+          const sameDayExs = (currentGeneratedWorkout && currentGeneratedWorkout.exercises) || [];
+          const sameDayOverlap = [...getPrim31Set(sameDayExs)].filter(k => push31.has(k));
+
+          // 2. Dün Göğüs+Omuz+Triceps -> BOŞ notla (eksik kasları çalıştır DEMEDEN) AI doğrulama kapısı
+          setWorkoutLogs([{
+            id: 't88_yest',
+            date: '2026-12-28',
+            timestamp: baseMs - 24 * 3600000,
+            program: 'Dün İtiş',
+            exercises: pushIds.map(id => ({ id, name: byId(id).name, sets: [{ weight: 20, reps: 10, completed: true }, { weight: 20, reps: 10, completed: true }, { weight: 20, reps: 10, completed: true }] }))
+          }]);
+          const aiBadInput = [
+            { id: 'db_bench_press', targetSets: 3, targetReps: '10' },
+            { id: 'bw_classic_pushup', targetSets: 3, targetReps: '12' },
+            { id: 'mach_pec_deck', targetSets: 3, targetReps: '12' },
+            { id: 'db_triceps_overhead', targetSets: 3, targetReps: '12' },
+            { id: 'db_goblet_squat', targetSets: 3, targetReps: '10' }
+          ];
+          const wAiDefault = buildValidatedAiWorkoutFromSelection(
+            { title: 'AI Normal', exercises: aiBadInput },
+            { style: 'superset', requestedDurationMin: 45, splits: ['full_body'], wishParsed: parseUserWishConstraints(''), catalog: EXERCISES_DB, isRevision: false }
+          );
+          const aiDefaultOverlap = [...getPrim31Set(wAiDefault ? wAiDefault.exercises : [])].filter(k => push31.has(k));
+
+          // 3. AI katalog filtresi blockedSubKeys31 verildiğinde dünkü birincil kasları çıkarmalı
+          const yCtx = getRecentAndScheduledMuscleContext({ referenceTimeMs: baseMs });
+          const aiCat = buildCompactCatalogForAiPrompt(parseUserWishConstraints(''), 180, { blockedSubKeys31: yCtx.adjacentPrevDaySubKeys31 });
+          const aiCatOverlap = [...getPrim31Set(aiCat)].filter(k => yCtx.adjacentPrevDaySubKeys31.has(k));
+
+          // 4. Açıkça tekrar istenirse engellememeli
+          const wRepeat = buildValidatedAiWorkoutFromSelection(
+            { title: 'AI Tekrar', exercises: aiBadInput },
+            { style: 'superset', requestedDurationMin: 45, splits: ['full_body'], wishParsed: parseUserWishConstraints('Dünkü antrenmandaki hareketlerin aynısını tekrar yapmak istiyorum'), catalog: EXERCISES_DB, isRevision: false }
+          );
+          const repeatKeptBench = Boolean(wRepeat && wRepeat.exercises.some(e => e.id === 'db_bench_press'));
+
+          return {
+            sameDayCount: sameDayExs.length,
+            sameDayOverlapLen: sameDayOverlap.length,
+            aiDefaultCount: wAiDefault ? wAiDefault.exercises.length : 0,
+            aiDefaultOverlapLen: aiDefaultOverlap.length,
+            aiDefaultWarn: Boolean(wAiDefault && wAiDefault.fatigueWarning),
+            aiDefaultBlockedSaved: Boolean(wAiDefault && wAiDefault.historyContext && wAiDefault.historyContext.adjacentBlockedSubKeys31.length > 0),
+            aiCatCount: aiCat.length,
+            aiCatOverlapLen: aiCatOverlap.length,
+            repeatKeptBench
+          };
+        })()`, ctx);
+        const ok = Boolean(
+          res.sameDayCount >= 4 && res.sameDayOverlapLen === 0 &&
+          res.aiDefaultCount >= 4 && res.aiDefaultOverlapLen === 0 &&
+          res.aiDefaultWarn && res.aiDefaultBlockedSaved &&
+          res.aiCatCount >= 20 && res.aiCatOverlapLen === 0 &&
+          res.repeatKeptBench === true
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
     }
   ];
 

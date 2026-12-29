@@ -2388,11 +2388,14 @@
             const rawExs = (Array.isArray(tpl.exerciseIds) ? tpl.exerciseIds : [])
                 .map(id => EXERCISES_DB.find(e => e.id === id))
                 .filter(Boolean);
-            const normalized = rawExs.map(ex => normalizeSavedProgramExerciseItem({
+            const normalizedRaw = rawExs.map(ex => normalizeSavedProgramExerciseItem({
                 id: ex.id,
                 targetSets: scheme.sets || 4,
                 targetReps: scheme.reps || '8-10'
             }, scheme)).filter(Boolean);
+            const normalized = (typeof assignAcademicBlockStructure === 'function')
+                ? assignAcademicBlockStructure(normalizedRaw, tpl.style || 'superset', scheme)
+                : normalizedRaw;
             return {
                 ownerUid: uid,
                 sourceType: 'official',
@@ -2450,20 +2453,14 @@
         }
 
         function buildPersistedProgramFromDraft(baseProg, draft, newId, newTitle) {
-            const orderChanged = computeLibraryProgramOrderIds(draft.exercises) !== draft.originalOrderIds;
-            const finalExercises = draft.exercises
+            const rawFinalExercises = draft.exercises
                 .map(item => normalizeSavedProgramExerciseItem(item, draft.scheme))
-                .filter(Boolean)
-                .map(ex => {
-                    if (orderChanged) {
-                        const copy = Object.assign({}, ex);
-                        delete copy.blockType;
-                        delete copy.blockLabel;
-                        delete copy.blockHeader;
-                        return copy;
-                    }
-                    return ex;
-                });
+                .filter(Boolean);
+            const finalStyle = draft.style || (baseProg && baseProg.style) || 'straight';
+            const finalScheme = draft.scheme ? JSON.parse(JSON.stringify(draft.scheme)) : ((baseProg && baseProg.scheme) || { sets: 3, reps: '8-12', rest: 60 });
+            const finalExercises = (typeof assignAcademicBlockStructure === 'function' && rawFinalExercises.length >= 2)
+                ? assignAcademicBlockStructure(rawFinalExercises, finalStyle, finalScheme)
+                : rawFinalExercises;
             const stats = estimateSavedProgramDurationStats(finalExercises, draft.style, draft.scheme);
             let safeFinisher = draft.finisher ? JSON.parse(JSON.stringify(draft.finisher)) : null;
             if (!safeFinisher) {
