@@ -3613,6 +3613,8 @@
             alert("Antrenman iptal edildi.");
         }
 
+        let activeWorkoutPausedForCompleteModal = false;
+
         function openCompleteModal() {
             if (!activeWorkoutSession) {
                 try {
@@ -3631,6 +3633,13 @@
             if (!activeWorkoutSession) {
                 alert("Aktif bir antrenman bulunmuyor.");
                 return;
+            }
+            if (!activeWorkoutIsPaused) {
+                activeWorkoutPausedForCompleteModal = true;
+                activeWorkoutIsPaused = true;
+                activeWorkoutPausedAt = Date.now();
+                saveActiveWorkoutStateToStorage();
+                updateWorkoutTimerDisplay();
             }
             const elapsedSecs = getWorkoutElapsedSeconds();
             const elapsedMins = Math.max(1, Math.round(elapsedSecs / 60));
@@ -3797,6 +3806,18 @@
 
         function closeCompleteModal() {
             document.getElementById('completeModal').classList.remove('active');
+            if (activeWorkoutPausedForCompleteModal && activeWorkoutSession && activeWorkoutIsPaused) {
+                activeWorkoutPausedForCompleteModal = false;
+                activeWorkoutIsPaused = false;
+                if (activeWorkoutPausedAt) {
+                    activeWorkoutTotalPausedMs += (Date.now() - activeWorkoutPausedAt);
+                    activeWorkoutPausedAt = null;
+                }
+                saveActiveWorkoutStateToStorage();
+                updateWorkoutTimerDisplay();
+            } else {
+                activeWorkoutPausedForCompleteModal = false;
+            }
         }
 
         function saveCompletedWorkout() {
@@ -4022,6 +4043,7 @@
             activeFocusSetIndex = null;
             releaseWakeLock();
 
+            activeWorkoutPausedForCompleteModal = false;
             closeCompleteModal();
             renderActiveWorkout();
             renderHistory();
