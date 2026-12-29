@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect } from 'react';
+import { useAuth } from '@/features/auth/AuthContext';
 import { InfoModal } from './InfoModal';
 import { RoomErrorBoundary } from './RoomErrorBoundary';
 import { ShadowModeBanner } from './ShadowModeBanner';
@@ -9,23 +11,24 @@ export type ShellTab = 'generator' | 'workout' | 'library' | 'history' | 'analyt
 
 export interface AppShellProps {
   activeTab: ShellTab;
-  isShadowMode: boolean;
+  isShadowMode?: boolean;
   children: React.ReactNode;
 }
 
 interface TabDef {
   id: ShellTab;
   label: string;
+  href: string;
   headerSubtitle: string;
 }
 
 const TABS: readonly TabDef[] = [
-  { id: 'generator', label: 'Üretici', headerSubtitle: 'ÜRETİCİ • v2' },
-  { id: 'workout', label: 'Stüdyo', headerSubtitle: 'STÜDYO • v2' },
-  { id: 'library', label: 'Kütüphane', headerSubtitle: 'KÜTÜPHANE • v2' },
-  { id: 'history', label: 'Geçmiş', headerSubtitle: 'GEÇMİŞ • v2' },
-  { id: 'analytics', label: 'Analiz', headerSubtitle: 'ANALİZ • v2' },
-  { id: 'profile', label: 'Profil', headerSubtitle: 'PROFİL • v2' },
+  { id: 'generator', label: 'Üretici', href: '/', headerSubtitle: 'ÜRETİCİ • v2' },
+  { id: 'workout', label: 'Stüdyo', href: '/workout', headerSubtitle: 'STÜDYO • v2' },
+  { id: 'library', label: 'Kütüphane', href: '/library', headerSubtitle: 'KÜTÜPHANE • v2' },
+  { id: 'history', label: 'Geçmiş', href: '/history', headerSubtitle: 'GEÇMİŞ • v2' },
+  { id: 'analytics', label: 'Analiz', href: '/analytics', headerSubtitle: 'ANALİZ • v2' },
+  { id: 'profile', label: 'Profil', href: '/profile', headerSubtitle: 'PROFİL • v2' },
 ];
 
 function TabIcon({ tab }: { tab: ShellTab }): React.ReactElement {
@@ -90,7 +93,13 @@ function TabIcon({ tab }: { tab: ShellTab }): React.ReactElement {
   }
 }
 
-export function AppShell({ activeTab, isShadowMode, children }: AppShellProps): React.ReactElement {
+export function AppShell({
+  activeTab,
+  isShadowMode,
+  children,
+}: AppShellProps): React.ReactElement {
+  const { isShadowMode: authShadowMode, status, user, isAdmin } = useAuth();
+  const effectiveShadowMode = isShadowMode ?? authShadowMode;
   const activeDef = TABS.find((t) => t.id === activeTab) ?? TABS[0]!;
 
   useEffect(() => {
@@ -112,8 +121,8 @@ export function AppShell({ activeTab, isShadowMode, children }: AppShellProps): 
   return (
     <div className="flex min-h-screen flex-col bg-[#0B0A14] text-[#F8FAFC]">
       <header className="safe-top sticky top-0 z-30 border-b border-[rgba(255,255,255,0.06)] bg-[#0B0A14]">
-        <div className="mx-auto flex h-[54px] w-full max-w-[480px] items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-baseline gap-2.5">
+        <div className="mx-auto flex h-[54px] w-full max-w-[480px] items-center justify-between gap-2 px-4">
+          <div className="flex min-w-0 items-baseline gap-2">
             <span
               translate="no"
               className="whitespace-nowrap text-[15px] font-bold tracking-[0.06em] text-[#F8FAFC]"
@@ -125,30 +134,59 @@ export function AppShell({ activeTab, isShadowMode, children }: AppShellProps): 
             </span>
           </div>
 
-          <div className="flex h-[34px] shrink-0 items-center" data-header-action="info">
-            <InfoModal title="Çelik Kodu" label="Uygulama bilgisi">
-              <div className="flex flex-col">
-                <div className="flex items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.06)] py-2">
-                  <span className="text-[#94A3B8]">Sürüm</span>
-                  <span className="font-medium text-[#F8FAFC]">v2 Hazırlık</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {status === 'authenticated' && user ? (
+              <Link
+                href="/profile"
+                data-header-action="account"
+                className="inline-flex h-[34px] max-w-[108px] items-center gap-1.5 rounded-md border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[12px] font-medium text-[#F8FAFC] transition-colors hover:border-[rgba(167,139,250,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
+              >
+                {isAdmin ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-[6px] w-[6px] shrink-0 rounded-full bg-[#8B5CF6]"
+                    />
+                    <span className="sr-only">Yönetici</span>
+                  </>
+                ) : null}
+                <span className="truncate whitespace-nowrap">{user.name}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                data-header-action="login"
+                className="inline-flex h-[34px] shrink-0 items-center justify-center rounded-md border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[12px] font-medium whitespace-nowrap text-[#F8FAFC] transition-colors hover:border-[rgba(167,139,250,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
+              >
+                Giriş Yap
+              </Link>
+            )}
+
+            <div className="flex h-[34px] shrink-0 items-center" data-header-action="info">
+              <InfoModal title="Çelik Kodu" label="Uygulama bilgisi">
+                <div className="flex flex-col">
+                  <div className="flex items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.06)] py-2">
+                    <span className="text-[#94A3B8]">Sürüm</span>
+                    <span className="font-medium text-[#F8FAFC]">v2 Hazırlık</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.06)] py-2">
+                    <span className="text-[#94A3B8]">Veri Koruması</span>
+                    <span className="font-medium text-[#F8FAFC]">
+                      {effectiveShadowMode ? 'Salt-Okunur' : 'Aktif'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 pt-2">
+                    <span className="text-[#94A3B8]">Çevrimdışı</span>
+                    <span className="font-medium text-[#F8FAFC]">Ağ Öncelikli</span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-4 border-b border-[rgba(255,255,255,0.06)] py-2">
-                  <span className="text-[#94A3B8]">Veri Koruması</span>
-                  <span className="font-medium text-[#F8FAFC]">
-                    {isShadowMode ? 'Salt-Okunur' : 'Aktif'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-4 pt-2">
-                  <span className="text-[#94A3B8]">Çevrimdışı</span>
-                  <span className="font-medium text-[#F8FAFC]">Ağ Öncelikli</span>
-                </div>
-              </div>
-            </InfoModal>
+              </InfoModal>
+            </div>
           </div>
         </div>
       </header>
 
-      <ShadowModeBanner visible={isShadowMode} />
+      <ShadowModeBanner visible={effectiveShadowMode} />
 
       <main className="mx-auto w-full max-w-[480px] flex-1 px-4 py-4 pb-24">
         <RoomErrorBoundary roomName={activeDef.label}>{children}</RoomErrorBoundary>
@@ -162,11 +200,11 @@ export function AppShell({ activeTab, isShadowMode, children }: AppShellProps): 
           {TABS.map((tab) => {
             const isActive = tab.id === activeTab;
             return (
-              <button
+              <Link
                 key={tab.id}
-                type="button"
+                href={tab.href}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap border-0 bg-transparent px-0.5 py-2.5 text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#8B5CF6] ${
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2.5 text-[10px] font-medium whitespace-nowrap no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#8B5CF6] ${
                   isActive ? 'text-[#F8FAFC]' : 'text-[#94A3B8] hover:text-[#CBD5E1]'
                 }`}
               >
@@ -178,7 +216,7 @@ export function AppShell({ activeTab, isShadowMode, children }: AppShellProps): 
                 ) : null}
                 <TabIcon tab={tab.id} />
                 <span className="whitespace-nowrap">{tab.label}</span>
-              </button>
+              </Link>
             );
           })}
         </div>
