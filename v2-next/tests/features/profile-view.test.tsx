@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/shell/AppShell';
 import type { AuthUserIdentity } from '@/data/firebase/auth-repository';
@@ -446,5 +446,169 @@ describe('ProfileView (Room 6)', () => {
         gender: 'Erkek',
       });
     });
+  });
+
+  it('resets password and key reveal toggles when switching active user appUid and enforces name maxLength', async () => {
+    let emitUser!: (user: AuthUserIdentity | null) => void;
+    const profilesByUid = new Map<string, Record<string, unknown>>([
+      [
+        'auth_user_a',
+        {
+          id: 'usr_user_a',
+          authUid: 'auth_user_a',
+          username: 'usera',
+          name: 'Kullanıcı A',
+          email: 'a@example.com',
+          role: 'athlete',
+          status: 'approved',
+          level: 'Orta Seviye',
+          gender: 'Kadın',
+          avatar: 'KA',
+          mustChangePassword: false,
+        },
+      ],
+      [
+        'auth_user_b',
+        {
+          id: 'usr_user_b',
+          authUid: 'auth_user_b',
+          username: 'userb',
+          name: 'Kullanıcı B',
+          email: 'b@example.com',
+          role: 'athlete',
+          status: 'approved',
+          level: 'İleri Seviye',
+          gender: 'Erkek',
+          avatar: 'KB',
+          mustChangePassword: false,
+        },
+      ],
+    ]);
+
+    const repository = createFakeRepository({
+      getUserRoleCached: vi.fn(async (uid) => ({
+        role: 'athlete' as const,
+        appUid: uid === 'auth_user_a' ? 'usr_user_a' : 'usr_user_b',
+      })),
+      getUserProfileDoc: vi.fn(async (uid) => profilesByUid.get(uid) ?? null),
+    });
+    const storage = createMemoryStorage({
+      'v2:gemini_api_key:usr_user_a': 'key-a',
+      'v2:gemini_api_key:usr_user_b': 'key-b',
+      'v2:tredict_token:usr_user_b': 'trd-b',
+      'v2:intervals_token:usr_user_b': 'itv-b',
+    });
+
+    const userA: AuthUserIdentity = { uid: 'auth_user_a', email: 'a@example.com', displayName: 'Kullanıcı A' };
+    const userB: AuthUserIdentity = { uid: 'auth_user_b', email: 'b@example.com', displayName: 'Kullanıcı B' };
+
+    render(
+      <AuthProvider
+        repository={repository}
+        subscribeAuthState={(onUser) => {
+          emitUser = onUser;
+          queueMicrotask(() => onUser(userA));
+          return () => {};
+        }}
+        getCurrentAuthUser={() => userA}
+        storage={storage}
+      >
+        <ProfileView />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Kullanıcı A' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Profil Ayarları/i }));
+    expect(screen.getByLabelText('Ad Soyad')).toHaveAttribute('maxlength', '120');
+
+    // Reveal password and all three device keys for User A.
+    fireEvent.click(screen.getByRole('button', { name: /Şifre Değiştir/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi göster' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gemini anahtarını göster' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tredict anahtarını göster' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Intervals.icu anahtarını göster' }));
+
+    expect(screen.getByLabelText('Yeni Şifre')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Gemini API Anahtarı')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Tredict Anahtarı')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Intervals.icu Anahtarı')).toHaveAttribute('type', 'text');
+
+    // Switch browser session to User B.
+    act(() => {
+      emitUser(userB);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Kullanıcı B' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByLabelText('Gemini API Anahtarı')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Tredict Anahtarı')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Intervals.icu Anahtarı')).toHaveAttribute('type', 'password');
+
+    fireEvent.click(screen.getByRole('button', { name: /Şifre Değiştir/i }));
+    expect(screen.getByLabelText('Yeni Şifre')).toHaveAttribute('type', 'password');
+  });
+
+  it('ignores legacy pictographic emoji avatars and falls back to safe initials or SP', async () => {
+    const emojiRepo = createFakeRepository({
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_emoji',
+        authUid: 'auth_emoji',
+        username: 'emoji_user',
+        name: 'Deniz Kaya',
+        email: 'emoji@example.com',
+        role: 'athlete',
+        status: 'approved',
+        level: 'Orta Seviye',
+        gender: 'Belirtilmedi',
+        avatar: '🔥💪',
+        mustChangePassword: false,
+      })),
+      getUserRoleCached: vi.fn(async () => ({ role: 'athlete' as const, appUid: 'usr_emoji' })),
+    });
+
+    const firstRender = renderProfile({
+      repository: emojiRepo,
+      initialUser: { uid: 'auth_emoji', email: 'emoji@example.com', displayName: 'Deniz Kaya' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Deniz Kaya' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('DK')).toBeInTheDocument();
+    expect(firstRender.container.textContent ?? '').not.toMatch(PICTOGRAPHIC_RE);
+    firstRender.unmount();
+
+    const emptyNameEmojiRepo = createFakeRepository({
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_emoji2',
+        authUid: 'auth_emoji2',
+        username: 'emoji_user2',
+        name: '🔥💪',
+        email: 'emoji2@example.com',
+        role: 'athlete',
+        status: 'approved',
+        level: 'Orta Seviye',
+        gender: 'Belirtilmedi',
+        avatar: '🔥💪',
+        mustChangePassword: false,
+      })),
+      getUserRoleCached: vi.fn(async () => ({ role: 'athlete' as const, appUid: 'usr_emoji2' })),
+    });
+
+    const secondRender = renderProfile({
+      repository: emptyNameEmojiRepo,
+      initialUser: { uid: 'auth_emoji2', email: 'emoji2@example.com', displayName: '🔥💪' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('SP')).toBeInTheDocument();
+    });
+    expect(screen.getByText('SP')).toBeInTheDocument();
   });
 });

@@ -9,7 +9,10 @@ import {
   type AdminIdentityDraft,
   type AdminUserRecord,
 } from '@/domain/auth/user-list-rules';
-import type { AuthSessionUser } from '@/features/auth/AuthContext';
+import {
+  useOptionalAuth,
+  type AuthSessionUser,
+} from '@/features/auth/AuthContext';
 
 export type AdminPortalTab = 'status' | 'accounts';
 
@@ -87,6 +90,8 @@ export function AdminPortalModal({
   adminRepo,
 }: AdminPortalModalProps): React.ReactElement | null {
   const repo = adminRepo ?? adminRepository;
+  const auth = useOptionalAuth();
+  const refreshSession = auth?.refreshSession;
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -407,6 +412,9 @@ export function AdminPortalModal({
         setEditError(null);
       }
       setStatusNotice(`${validation.normalized.name} güncellendi.`);
+      if (isSelfEntry(entry) && refreshSession) {
+        await refreshSession().catch(() => {});
+      }
     } catch (err) {
       if (!mountedRef.current || !openRef.current) return;
       const msg =

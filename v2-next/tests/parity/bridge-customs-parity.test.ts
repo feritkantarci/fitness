@@ -498,9 +498,36 @@ describe('Bridge Customs standalone guards, edge cases, and Zod v4 schemas', () 
     expect(
       customs.sanitizeActiveSession({ exercises: [{ id: 'db_bench_press', note: undefined }] })
     ).toEqual({ exercises: [{ id: 'db_bench_press' }] });
-    expect(customs.getStats().rejectedCount).toBe(3);
+    expect(customs.sanitizeActiveSession({ exercises: [undefined] })).toBeNull();
+    expect(customs.getStats().rejectedCount).toBe(4);
     customs.resetStats();
     expect(customs.getStats()).toEqual({ repairedCount: 0, rejectedCount: 0, lastEvents: [] });
+  });
+
+  it('guards non-finite numeric sets, weight, and reps against empty arrays or Infinity volume', () => {
+    const customs = createBridgeCustoms({ now: () => FROZEN_NOW_MS });
+
+    const nanSets = customs.sanitizeWorkoutLogExercise({
+      id: 'db_bench_press',
+      name: 'Bench',
+      sets: Number.NaN,
+      weight: Number.POSITIVE_INFINITY,
+      reps: Number.POSITIVE_INFINITY,
+    });
+    expect(nanSets?.sets).toEqual([
+      { setNo: 1, weight: 0, reps: 10, completed: true, volume: 0 },
+    ]);
+
+    const infSets = customs.sanitizeWorkoutLogExercise({
+      id: 'db_squat',
+      name: 'Squat',
+      sets: Number.POSITIVE_INFINITY,
+      weight: Number.NaN,
+      reps: Number.NaN,
+    });
+    expect(infSets?.sets).toEqual([
+      { setNo: 1, weight: 0, reps: 10, completed: true, volume: 0 },
+    ]);
   });
 
   it('exposes working Zod v4 structural schemas', () => {

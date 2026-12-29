@@ -132,6 +132,9 @@ describe('dropUndefinedKeys', () => {
     });
     expect(session).toEqual({ exercises: [{ id: 'a' }] });
     expect((session?.exercises as unknown[]).includes(undefined)).toBe(false);
+
+    expect(customs.sanitizeActiveSession({ exercises: [undefined] })).toBeNull();
+    expect(customs.getStats().rejectedCount).toBe(1);
   });
 
   it('strips prototype pollution keys and preserves primitives at top level', () => {

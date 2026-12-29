@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -139,6 +140,7 @@ export interface AuthRepositoryDeps {
   setUserRoleDoc(authUid: string, data: Record<string, unknown>): Promise<void>;
   setUserProfileDoc(authUid: string, data: Record<string, unknown>): Promise<void>;
   setUsernameDoc(unameKey: string, data: Record<string, unknown>): Promise<void>;
+  deleteUsernameDoc?(unameKey: string): Promise<void>;
   signInWithEmailAndPassword(email: string, password: string): Promise<AuthUserIdentity>;
   createUserWithEmailAndPassword(email: string, password: string): Promise<AuthUserIdentity>;
   deleteCurrentAuthUser?(): Promise<void>;
@@ -217,8 +219,10 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
   const now = deps.now ?? (() => Date.now());
   const roleCache = new Map<string, { value: UserRoleInfo | null; at: number }>();
   const roleInFlight = new Map<string, Promise<UserRoleInfo | null>>();
+  let cacheGeneration = 0;
 
   function clearRoleCache(authUid?: string): void {
+    cacheGeneration += 1;
     if (authUid) {
       roleCache.delete(authUid);
       roleInFlight.delete(authUid);
@@ -271,12 +275,21 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       return pending;
     }
 
+    const generationAtStart = cacheGeneration;
+    let entryRef: Promise<UserRoleInfo | null> | null = null;
     const loadPromise = (async (): Promise<UserRoleInfo | null> => {
       const rawDoc = await deps.getUserRoleDoc(cleanUid);
       const parsed = normalizeRoleDoc(rawDoc);
-      roleCache.set(cleanUid, { value: parsed, at: now() });
+      if (
+        generationAtStart === cacheGeneration &&
+        entryRef !== null &&
+        roleInFlight.get(cleanUid) === entryRef
+      ) {
+        roleCache.set(cleanUid, { value: parsed, at: now() });
+      }
       return parsed;
     })();
+    entryRef = loadPromise;
 
     roleInFlight.set(cleanUid, loadPromise);
     try {
@@ -687,6 +700,7 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
 
     const nowMs = now();
     const nowIso = new Date(nowMs).toISOString();
+    let usernameReserved = false;
 
     try {
       const docs = buildNewAthleteFirestoreDocs({
@@ -712,6 +726,7 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
 
       // Reserve usernames/{cleanUsername} FIRST so a race never leaves orphan role/profile docs.
       await deps.setUsernameDoc(cleanUsername, usernamePayload);
+      usernameReserved = true;
       await Promise.all([
         deps.setUserRoleDoc(createdUser.uid, rolePayload),
         deps.setUserProfileDoc(createdUser.uid, profileWithMeta),
@@ -721,6 +736,9 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       await deps.signOut().catch(() => {});
       return { ok: true, status: 'pending' };
     } catch (err) {
+      if (usernameReserved && deps.deleteUsernameDoc) {
+        await deps.deleteUsernameDoc(cleanUsername).catch(() => {});
+      }
       await deps.deleteCurrentAuthUser?.().catch(() => {});
       await deps.signOut().catch(() => {});
       clearRoleCache(createdUser.uid);
@@ -936,6 +954,10 @@ const defaultAuthDeps: AuthRepositoryDeps = {
   async setUsernameDoc(unameKey, data) {
     const { db } = requireFirebaseServices();
     await setDoc(doc(db, 'usernames', unameKey), sanitizeFirestorePayload(data), { merge: true });
+  },
+  async deleteUsernameDoc(unameKey) {
+    const { db } = requireFirebaseServices();
+    await deleteDoc(doc(db, 'usernames', unameKey));
   },
   async signInWithEmailAndPassword(email, password) {
     const { auth } = requireFirebaseServices();

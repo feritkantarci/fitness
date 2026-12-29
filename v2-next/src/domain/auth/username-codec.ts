@@ -26,7 +26,12 @@ export function toUsernameDocId(rawUname: string): string {
 }
 
 export function isValidUsernameDocId(uname: string): boolean {
-  return typeof uname === 'string' && USERNAME_DOC_ID_RE.test(uname) && uname !== 'admin';
+  if (typeof uname !== 'string') return false;
+  if (!USERNAME_DOC_ID_RE.test(uname)) return false;
+  if (uname === 'admin' || uname === '.' || uname === '..' || /^__.*__$/.test(uname)) {
+    return false;
+  }
+  return true;
 }
 
 export function encodeUsernameAuthEmail(email: string): string {

@@ -52,6 +52,9 @@ describe('username-codec', () => {
     expect(isValidUsernameDocId('a'.repeat(40))).toBe(true);
 
     expect(isValidUsernameDocId('admin')).toBe(false);
+    expect(isValidUsernameDocId('..')).toBe(false);
+    expect(isValidUsernameDocId('__reserved__')).toBe(false);
+    expect(isValidUsernameDocId('ali_99')).toBe(true);
     expect(isValidUsernameDocId('a')).toBe(false);
     expect(isValidUsernameDocId('a'.repeat(41))).toBe(false);
     expect(isValidUsernameDocId('Ahmet')).toBe(false);

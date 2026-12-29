@@ -43,6 +43,9 @@ function createFakeAuthDeps(
     setUsernameDoc: vi.fn(async (key, data) => {
       usernames.set(key, { ...(usernames.get(key) ?? {}), ...data });
     }),
+    deleteUsernameDoc: vi.fn(async (key) => {
+      usernames.delete(key);
+    }),
     signInWithEmailAndPassword: vi.fn(async (email) => ({
       uid: 'fb_uid_1',
       email,
@@ -451,6 +454,64 @@ describe('auth-repository', () => {
     expect(raceRes.ok).toBe(false);
     expect(raceDeps.deps.setUserRoleDoc).not.toHaveBeenCalled();
     expect(raceDeps.deps.setUserProfileDoc).not.toHaveBeenCalled();
+    expect(raceDeps.deps.deleteUsernameDoc).not.toHaveBeenCalled();
     expect(raceDeps.deps.deleteCurrentAuthUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes reserved username doc BEFORE deleting auth user when profile write fails', async () => {
+    const cleanupOrder: string[] = [];
+    const { deps, store } = createFakeAuthDeps({
+      setUsernameDoc: vi.fn(async (key, data) => {
+        store.usernames.set(key, data);
+      }),
+      setUserProfileDoc: vi.fn(async () => {
+        throw new Error('firestore-profile-write-failed');
+      }),
+      deleteUsernameDoc: vi.fn(async (key) => {
+        cleanupOrder.push(`deleteUsername:${key}`);
+        store.usernames.delete(key);
+      }),
+      deleteCurrentAuthUser: vi.fn(async () => {
+        cleanupOrder.push('deleteAuthUser');
+      }),
+    });
+
+    const res = await createAuthRepository(deps).registerAthleteApplication({
+      name: 'Emre Yildiz',
+      username: 'emre.yildiz',
+      email: 'emre@example.com',
+      password: 'Celik!2026Strong',
+    });
+
+    expect(res.ok).toBe(false);
+    expect(cleanupOrder).toEqual(['deleteUsername:emre.yildiz', 'deleteAuthUser']);
+    expect(store.usernames.has('emre.yildiz')).toBe(false);
+  });
+
+  it('prevents late-resolving getUserRoleCached promise from repopulating cache after clearRoleCache', async () => {
+    let resolveFirst!: (val: Record<string, unknown> | null) => void;
+    let callCount = 0;
+    const { deps } = createFakeAuthDeps({
+      getUserRoleDoc: vi.fn(async () => {
+        callCount += 1;
+        if (callCount === 1) {
+          return new Promise<Record<string, unknown> | null>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return { role: 'athlete', appUid: 'usr_fresh' };
+      }),
+    });
+
+    const repo = createAuthRepository(deps);
+    const pendingRole = repo.getUserRoleCached('fb_uid_1');
+    repo.clearRoleCache();
+    resolveFirst({ role: 'admin', appUid: 'usr_stale_admin' });
+    await pendingRole;
+
+    // Next read MUST NOT return the stale pre-clear admin role from cache.
+    const nextRole = await repo.getUserRoleCached('fb_uid_1');
+    expect(deps.getUserRoleDoc).toHaveBeenCalledTimes(2);
+    expect(nextRole).toEqual({ role: 'athlete', appUid: 'usr_fresh' });
   });
 });

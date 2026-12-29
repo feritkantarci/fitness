@@ -67,14 +67,23 @@ function EyeIcon({ visible }: { visible: boolean }): React.ReactElement {
   );
 }
 
+const PICTOGRAPHIC_GLOBAL_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+
 function deriveMonogram(avatar: string, name: string): string {
-  const cleanAvatar = avatar.trim().toUpperCase().slice(0, 2);
-  if (cleanAvatar.length === 2) return cleanAvatar;
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const rawAvatar = avatar.trim();
+  if (rawAvatar && !/\p{Extended_Pictographic}/u.test(rawAvatar)) {
+    const cleanAvatar = rawAvatar.toUpperCase().slice(0, 2);
+    if (cleanAvatar.length === 2) return cleanAvatar;
+  }
+  const parts = name
+    .replace(PICTOGRAPHIC_GLOBAL_RE, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase() || 'SP';
   }
-  return (parts[0]?.slice(0, 2).toUpperCase() || 'SP');
+  return parts[0]?.slice(0, 2).toUpperCase() || 'SP';
 }
 
 function ShadowNotice(): React.ReactElement {
@@ -159,6 +168,10 @@ export function ProfileView({
     setPasswordNotice(null);
     setNewPassword('');
     setConfirmPassword('');
+    setShowNewPassword(false);
+    setShowGeminiKey(false);
+    setShowTredictToken(false);
+    setShowIntervalsToken(false);
     setKeysNotice(null);
   }, [activeUserAppUid]);
 
@@ -405,6 +418,7 @@ export function ProfileView({
                   id={nameInputId}
                   type="text"
                   autoComplete="name"
+                  maxLength={120}
                   value={editName}
                   onChange={(e) => {
                     setEditName(e.target.value);

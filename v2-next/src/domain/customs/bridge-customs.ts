@@ -223,9 +223,14 @@ export function createBridgeCustoms(options: BridgeCustomsOptions = {}) {
     }
 
     if (typeof ex.sets === 'number') {
-      const cnt = Math.max(1, Math.min(20, Math.round(ex.sets)));
-      const repVal = Math.max(1, Number(ex.reps) || (isCardio ? 20 : isTime ? 30 : 10));
-      const wVal = isCardio ? 0 : Math.max(0, Number(ex.weight) || 0);
+      const safeSets = Number.isFinite(ex.sets) ? ex.sets : 1;
+      const cnt = Math.max(1, Math.min(20, Math.round(safeSets)));
+      const rawReps = Number(ex.reps);
+      const defaultReps = isCardio ? 20 : isTime ? 30 : 10;
+      const repVal =
+        Number.isFinite(rawReps) && rawReps > 0 ? Math.max(1, rawReps) : defaultReps;
+      const rawWeight = Number(ex.weight);
+      const wVal = isCardio ? 0 : Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : 0;
       ex.sets = Array.from({ length: cnt }, (_, idx) => ({
         setNo: idx + 1,
         weight: wVal,
@@ -568,7 +573,12 @@ export function createBridgeCustoms(options: BridgeCustomsOptions = {}) {
       recordCustomsEvent('rejected', 'active_workout', 'Boş aktif antrenman oturumu engellendi');
       return null;
     }
-    return dropUndefinedKeys(parsed.data);
+    const cleaned = dropUndefinedKeys(parsed.data);
+    if (!Array.isArray(cleaned.exercises) || cleaned.exercises.length === 0) {
+      recordCustomsEvent('rejected', 'active_workout', 'Boş aktif antrenman oturumu engellendi');
+      return null;
+    }
+    return cleaned;
   }
 
   function sanitizeScaleEntry(entry: unknown): Record<string, unknown> | null {

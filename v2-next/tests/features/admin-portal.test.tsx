@@ -4,6 +4,10 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminUserRecord } from '@/domain/auth/user-list-rules';
+import {
+  AuthProvider,
+  type AuthContextRepository,
+} from '@/features/auth/AuthContext';
 import type { AuthSessionUser } from '@/features/auth/AuthContext';
 import {
   AdminPortalModal,
@@ -463,5 +467,90 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
       expect(within(dialog).queryByText('Düzenlenen Kişi: Baran Kaya')).not.toBeInTheDocument();
     });
     expect(within(zeynepRow).getByRole('button', { name: 'Düzenle' })).toBeEnabled();
+  });
+
+  it('calls AuthContext refreshSession after editing the SİZ row and not when editing another athlete', async () => {
+    const adminRepo = createMockAdminRepo();
+    const getUserProfileDoc = vi.fn(async () => ({
+      id: 'usr_admin',
+      authUid: 'auth_admin',
+      username: 'admin',
+      name: 'Murat Kantarci',
+      email: 'murat@example.com',
+      role: 'admin',
+      status: 'approved',
+      level: 'İleri Seviye',
+      gender: 'Erkek',
+      avatar: 'KL',
+      mustChangePassword: false,
+    }));
+    const authRepo: AuthContextRepository = {
+      signInWithCredentials: vi.fn(),
+      signInWithGoogle: vi.fn(),
+      registerAthleteApplication: vi.fn(),
+      requestPasswordReset: vi.fn(),
+      upgradeCurrentPassword: vi.fn(),
+      getUserRoleCached: vi.fn(async () => ({ role: 'admin' as const, appUid: 'usr_admin' })),
+      getUserProfileDoc,
+      updateOwnProfile: vi.fn(async () => ({ ok: true })),
+      signOutCurrentUser: vi.fn(async () => {}),
+      clearRoleCache: vi.fn(),
+    };
+    const fbAdmin = { uid: 'auth_admin', email: 'murat@example.com', displayName: 'Murat Kantarci' };
+
+    render(
+      <AuthProvider
+        repository={authRepo}
+        subscribeAuthState={(onUser) => {
+          queueMicrotask(() => onUser(fbAdmin));
+          return () => {};
+        }}
+        getCurrentAuthUser={() => fbAdmin}
+      >
+        <AdminPortalModal
+          open={true}
+          onClose={vi.fn()}
+          currentUser={ADMIN_SESSION}
+          isShadowMode={false}
+          adminRepo={adminRepo}
+        />
+      </AuthProvider>
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getAllByTestId('admin-user-row')).toHaveLength(4);
+    });
+    await waitFor(() => {
+      expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Hesaplar' }));
+
+    // 1. Editing another athlete MUST NOT trigger refreshSession.
+    const baranRow = dialog.querySelector('[data-user-id="usr_baran"]') as HTMLElement;
+    fireEvent.click(within(baranRow).getByRole('button', { name: 'Düzenle' }));
+    fireEvent.change(within(baranRow).getByLabelText('E-posta'), {
+      target: { value: 'baran.other@example.com' },
+    });
+    fireEvent.click(within(baranRow).getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => {
+      expect(adminRepo.updateAthleteIdentity).toHaveBeenCalledTimes(1);
+    });
+    expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
+
+    // 2. Editing the SİZ (self) row MUST trigger refreshSession.
+    const selfRow = dialog.querySelector('[data-user-id="usr_admin"]') as HTMLElement;
+    fireEvent.click(within(selfRow).getByRole('button', { name: 'Düzenle' }));
+    fireEvent.change(within(selfRow).getByLabelText('Ad Soyad'), {
+      target: { value: 'Murat Güncel' },
+    });
+    fireEvent.click(within(selfRow).getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => {
+      expect(adminRepo.updateAthleteIdentity).toHaveBeenCalledTimes(2);
+      expect(getUserProfileDoc).toHaveBeenCalledTimes(2);
+    });
   });
 });
