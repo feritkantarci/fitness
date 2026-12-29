@@ -1,8 +1,10 @@
 export interface SecurityHeadersOptions {
   assetBaseUrl?: string;
+  useEmulator?: boolean;
 }
 
 const LOCALHOST_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const EMULATOR_CONNECT_SOURCES = ['http://127.0.0.1:9099', 'http://127.0.0.1:8080'];
 
 function normalizeAllowedAssetOrigin(raw?: string): string | null {
   if (!raw) return null;
@@ -36,6 +38,7 @@ function formatDirective(name: string, sources: string[]): string {
 export function buildContentSecurityPolicy(options: SecurityHeadersOptions = {}): string {
   const assetOrigin = normalizeAllowedAssetOrigin(options.assetBaseUrl);
   const extraAsset = assetOrigin ? [assetOrigin] : [];
+  const emulatorSources = options.useEmulator === true ? EMULATOR_CONNECT_SOURCES : [];
 
   const directives = [
     formatDirective('default-src', ["'self'"]),
@@ -63,6 +66,7 @@ export function buildContentSecurityPolicy(options: SecurityHeadersOptions = {})
       'https://celik-kodu.vercel.app',
       'https://garmin.kantarci.io',
       'https://intervals.icu',
+      ...emulatorSources,
       ...extraAsset,
     ]),
     formatDirective('img-src', [
@@ -94,10 +98,13 @@ export function buildContentSecurityPolicy(options: SecurityHeadersOptions = {})
 export function getSecurityHeaders(
   options: SecurityHeadersOptions = {}
 ): Array<{ key: string; value: string }> {
+  const useEmulator =
+    options.useEmulator ?? process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === 'true';
+
   return [
     {
       key: 'Content-Security-Policy',
-      value: buildContentSecurityPolicy(options),
+      value: buildContentSecurityPolicy({ ...options, useEmulator }),
     },
     {
       key: 'X-Content-Type-Options',
