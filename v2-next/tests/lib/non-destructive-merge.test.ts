@@ -125,4 +125,70 @@ describe('non-destructive Firestore merge & secret isolation (Review Focus #2)',
     expect(manifestsOut.__watchVault).not.toBe(existingDoc.garminManifests.__watchVault);
     expect(stripped2).toContain('garminManifests.__watchVault');
   });
+
+  it('strips secrets from plain objects spoofing Firestore sentinel fields (_methodName, toDate)', () => {
+    const spoofMethod = { _methodName: 'spoof', geminiApiKey: 'AIzaSyTest1234567890' };
+    const toDateFn = () => new Date('2026-01-01T00:00:00Z');
+    const spoofTimestamp = { toDate: toDateFn, password: 'secret' };
+
+    const resMethod = stripForbiddenCloudSecrets(spoofMethod);
+    expect(resMethod.sanitized).toEqual({ _methodName: 'spoof' });
+    expect(resMethod.strippedKeys).toContain('geminiApiKey');
+    expect(spoofMethod.geminiApiKey).toBe('AIzaSyTest1234567890');
+
+    const resTimestamp = stripForbiddenCloudSecrets(spoofTimestamp);
+    expect(resTimestamp.sanitized).toEqual({ toDate: toDateFn });
+    expect(resTimestamp.strippedKeys).toContain('password');
+    expect(spoofTimestamp.password).toBe('secret');
+
+    const { patch, strippedKeys } = buildSafeUserStatePatch(undefined, {
+      fakeSentinel: { _methodName: 'spoof', geminiApiKey: 'AIzaSyTest1234567890' },
+      fakeTs: { toDate: toDateFn, password: 'secret' },
+    });
+    expect(patch.fakeSentinel).toEqual({ _methodName: 'spoof' });
+    expect(patch.fakeTs).toEqual({ toDate: toDateFn });
+    expect(strippedKeys).toEqual(
+      expect.arrayContaining(['fakeSentinel.geminiApiKey', 'fakeTs.password'])
+    );
+  });
+
+  it('keeps real class-instance sentinels opaque while stripping plain objects', () => {
+    class MockFieldValue {
+      readonly _methodName: string;
+      constructor(methodName: string) {
+        this._methodName = methodName;
+      }
+    }
+    const sentinel = new MockFieldValue('serverTimestamp');
+    const { sanitized, strippedKeys } = stripForbiddenCloudSecrets({ updatedAt: sentinel });
+    expect(sanitized.updatedAt).toBe(sentinel);
+    expect(strippedKeys).toEqual([]);
+  });
+
+  it('omits garminManifests from patch when all incoming keys were stripped (secret or __watchVault)', () => {
+    const existingDoc = {
+      garminManifests: {
+        existingPlan: { id: 'p_keep' },
+        __watchVault: { sealedTredict: 'keep_me' },
+      },
+    };
+
+    const secretOnly = buildSafeUserStatePatch(existingDoc, {
+      garminManifests: { tredictToken: 'bad' },
+    });
+    expect(secretOnly.patch).not.toHaveProperty('garminManifests');
+    expect(secretOnly.strippedKeys).toContain('garminManifests.tredictToken');
+
+    const vaultOnly = buildSafeUserStatePatch(existingDoc, {
+      garminManifests: { __watchVault: { sealedTredict: 'evil' } },
+    });
+    expect(vaultOnly.patch).not.toHaveProperty('garminManifests');
+    expect(vaultOnly.strippedKeys).toContain('garminManifests.__watchVault');
+
+    const vaultOnlyNoExisting = buildSafeUserStatePatch(undefined, {
+      garminManifests: { __watchVault: { sealedTredict: 'evil' } },
+    });
+    expect(vaultOnlyNoExisting.patch).not.toHaveProperty('garminManifests');
+    expect(vaultOnlyNoExisting.strippedKeys).toContain('garminManifests.__watchVault');
+  });
 });

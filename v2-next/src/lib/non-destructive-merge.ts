@@ -35,10 +35,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value instanceof Date || Object.prototype.toString.call(value) === '[object Date]') {
     return false;
   }
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate._methodName === 'string' || typeof candidate.toDate === 'function') {
-    return false;
-  }
   const proto = Object.getPrototypeOf(value) as object | null;
   if (proto === Object.prototype || proto === null) {
     return true;
@@ -284,6 +280,9 @@ export function preserveLegacyWatchVault(
 /**
  * Builds a minimal, sanitized merge patch for `user_state/{uid}` containing only changed keys.
  * Never deletes untouched v1/Phase 8 fields (e.g. `mobilityTests`) and preserves legacy `__watchVault`.
+ *
+ * Callers MUST apply the returned patch with `setDoc(docRef, patch, { merge: true })`
+ * (or preserve sibling map entries explicitly if using `updateDoc`).
  */
 export function buildSafeUserStatePatch(
   existingDoc: Record<string, unknown> | undefined,
@@ -323,6 +322,21 @@ export function buildSafeUserStatePatch(
       } else {
         if (hasOwn(sanitizedVal, WATCH_VAULT_KEY)) {
           strippedKeys.push(`${GARMIN_MANIFESTS_KEY}.${WATCH_VAULT_KEY}`);
+        }
+        const rawKeyCount = isPlainObject(rawVal)
+          ? Object.keys(rawVal).filter((k) => !PROTO_KEYS.has(k)).length
+          : 0;
+        const remainingIncomingKeys = Object.keys(sanitizedVal).filter(
+          (k) => !PROTO_KEYS.has(k) && k !== WATCH_VAULT_KEY
+        );
+        const hadStripped = strippedKeys.some(
+          (k) =>
+            k.startsWith(`${GARMIN_MANIFESTS_KEY}.`) ||
+            k.startsWith(`${GARMIN_MANIFESTS_KEY}[`)
+        );
+        // Avoid emitting an empty or vault-only garminManifests map when all incoming entries were stripped.
+        if (rawKeyCount > 0 && remainingIncomingKeys.length === 0 && hadStripped) {
+          continue;
         }
         nextValue = preserveLegacyWatchVault(existingManifests, sanitizedVal);
       }
