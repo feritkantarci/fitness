@@ -412,12 +412,7 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
 
     const storage = getBrowserStorage(deps.storage);
     const cached = safeReadCache(storage);
-    let cloudDoc: Record<string, unknown> | null = null;
-    try {
-      cloudDoc = await deps.getMasterCatalogDoc();
-    } catch {
-      cloudDoc = null;
-    }
+    const cloudDoc = await deps.getMasterCatalogDoc();
 
     const existingCloudOverrides = cloudDoc
       ? sanitizeOverridesMap(

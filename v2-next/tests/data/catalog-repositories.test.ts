@@ -254,6 +254,22 @@ describe('masterCatalogRepository', () => {
     expect(parsedOverrides.db_bench_press.primaryMuscles).toEqual(['chest', 'shoulders']);
     expect(parsedOverrides.db_bench_press.geminiApiKey).toBeUndefined();
   });
+
+  it('throws on transient getMasterCatalogDoc failure instead of clobbering existing overrides', async () => {
+    const { deps, setMasterCatalogDoc } = createFakeMasterDeps({
+      getMasterCatalogDoc: vi.fn(async () => {
+        throw new Error('Firestore geçici bağlantı hatası');
+      }),
+    });
+    const repo = createMasterCatalogRepository(deps);
+
+    await expect(
+      repo.publishExerciseOverride('usr_admin', 'db_bench_press', {
+        libraryGroup: 'functional',
+      })
+    ).rejects.toThrow(/Firestore geçici bağlantı hatası/);
+    expect(setMasterCatalogDoc).not.toHaveBeenCalled();
+  });
 });
 
 describe('excludedExercisesRepository', () => {
@@ -363,6 +379,43 @@ describe('excludedExercisesRepository', () => {
       'db_bench_press',
     ]);
     expect(setUserStateDoc).not.toHaveBeenCalled();
+  });
+
+  it('preserves existing cloud excludedExercises when toggling on a fresh device and supports hydrateExcludedIdsFromCloud', async () => {
+    const { deps, storage, userStateDocs, setUserStateDoc } = createFakeExcludedDeps();
+    userStateDocs.set('usr_ayse', {
+      excludedExercises: ['bw_burpee', 'kb_snatch'],
+      excludedExercisesUpdatedAt: 1_759_500_000_000,
+      mobilityTests: { ankleWallCm: 11 },
+    });
+    const repo = createExcludedExercisesRepository(deps);
+
+    // Fresh device has no v2 or legacy local key yet: toggling db_bench_press must union cloud exclusions
+    const next = await repo.toggleExcludedExercise('usr_ayse', 'db_bench_press');
+    expect(next).toEqual(['bw_burpee', 'kb_snatch', 'db_bench_press']);
+    expect(JSON.parse(storage.getItem('v2:excluded_exercises:usr_ayse')!)).toEqual([
+      'bw_burpee',
+      'kb_snatch',
+      'db_bench_press',
+    ]);
+    expect(setUserStateDoc).toHaveBeenCalledTimes(1);
+    expect(userStateDocs.get('usr_ayse')?.excludedExercises).toEqual([
+      'bw_burpee',
+      'kb_snatch',
+      'db_bench_press',
+    ]);
+
+    // Separate fresh device hydrating from cloud
+    const freshStorage = createMemoryStorage();
+    const hydrated = await repo.hydrateExcludedIdsFromCloud('usr_ayse', {
+      storage: freshStorage,
+    });
+    expect(hydrated).toEqual(['bw_burpee', 'kb_snatch', 'db_bench_press']);
+    expect(JSON.parse(freshStorage.getItem('v2:excluded_exercises:usr_ayse')!)).toEqual([
+      'bw_burpee',
+      'kb_snatch',
+      'db_bench_press',
+    ]);
   });
 });
 
@@ -518,5 +571,39 @@ describe('customProgramsRepository', () => {
     expect((stored.garminManifests as Record<string, unknown>).__watchVault).toEqual({
       sealedToken: 'vault_keep_me',
     });
+  });
+
+  it('rejects overwrite on classic templates (celik_kodu_day1 and alias el_codigo_day1) while save_as clones cleanly', async () => {
+    const { deps, setUserStateDoc } = createFakeProgramsDeps();
+    const repo = createCustomProgramsRepository(deps);
+
+    await expect(
+      repo.saveCustomProgram(
+        'usr_ayse',
+        makeSampleProgram({ id: 'celik_kodu_day1', title: 'Klasik Gün 1' }),
+        'overwrite'
+      )
+    ).rejects.toThrow(/Klasik şablonların üzerine yazılamaz/i);
+
+    await expect(
+      repo.saveCustomProgram(
+        'usr_ayse',
+        makeSampleProgram({ id: 'el_codigo_day1', title: 'Alias Klasik Gün 1' }),
+        'overwrite'
+      )
+    ).rejects.toThrow(/Klasik şablonların üzerine yazılamaz/i);
+    expect(setUserStateDoc).not.toHaveBeenCalled();
+
+    const cloned = await repo.saveCustomProgram(
+      'usr_ayse',
+      makeSampleProgram({ id: 'el_codigo_day1', title: 'Klonlanmış Gün 1' }),
+      'save_as'
+    );
+    expect(setUserStateDoc).toHaveBeenCalledTimes(1);
+    const cloneEntry = cloned.find((p) => p.title === 'Klonlanmış Gün 1');
+    expect(cloneEntry).toBeDefined();
+    expect(cloneEntry!.id).not.toBe('el_codigo_day1');
+    expect(cloneEntry!.id).not.toBe('celik_kodu_day1');
+    expect(cloneEntry!.isCustom).toBe(true);
   });
 });

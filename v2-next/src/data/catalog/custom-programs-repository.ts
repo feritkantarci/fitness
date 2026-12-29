@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getFirebaseServices } from '@/data/firebase/client';
 import { getBaseExercises } from '@/domain/catalog/catalog';
 import {
+  normalizeClassicProgramId,
   normalizeProgramExerciseItem,
   type CustomProgram,
   type ProgramExerciseItem,
@@ -337,7 +338,8 @@ export function createCustomProgramsRepository(
     const existingDoc = await deps.getUserStateDoc(cleanUid);
     const merged = mergeProgramsAndTombstones(existingDoc, localState, ts);
 
-    if (mode === 'overwrite' && CLASSIC_TEMPLATE_ID_RE.test(String(program.id || '').trim())) {
+    const normalizedId = normalizeClassicProgramId(program.id);
+    if (mode === 'overwrite' && CLASSIC_TEMPLATE_ID_RE.test(normalizedId)) {
       throw new Error('Klasik şablonların üzerine yazılamaz; Farklı Kaydet kullanın.');
     }
 
