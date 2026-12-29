@@ -564,4 +564,81 @@ describe('Room 7 — Garmin & Tredict Pure Domain Engine', () => {
       expect(result.cancelledDates).toEqual(['2026-11-18']);
     });
   });
+
+  describe('Turkish ı/İ keyword normalization regression', () => {
+    it("resolves Turkish 'Şınav' as bodyweight with 0.65 ratio and 'Taşıma' as time-based metric", () => {
+      const carryExercise: GarminClassifiableExercise = {
+        id: 'custom_tasima',
+        name: 'Tek Kol Ağırlık Taşıma',
+        equipment: 'dumbbell',
+        primaryMuscles: ['core'],
+      };
+      const carryStep = buildTredictStrengthStep(carryExercise, 3, '35', 24);
+      expect(carryStep.durationType).toBe('time');
+      expect(carryStep.duration).toBe(35);
+      expect(carryStep.exerciseRepetitions).toBeUndefined();
+      expect(carryStep.exerciseWeight).toBe(24);
+
+      const sinavStep = buildTredictStrengthStep(
+        { id: 'custom_sinav', name: 'Şınav', primaryMuscles: ['chest'] },
+        3,
+        10,
+        0
+      );
+      expect(sinavStep.durationType).toBe('repetitions');
+      expect(sinavStep.exerciseWeight).toBeUndefined();
+
+      const nowMs = Date.parse('2026-11-18T12:00:00Z');
+      const manifest: WatchWorkoutManifest = {
+        title: 'Türkçe Birim Testi',
+        sentAt: '2026-11-18T09:00:00Z',
+        plannedExercises: [
+          {
+            originalId: 'custom_sinav',
+            originalName: 'Şınav',
+            plannedSets: 1,
+            plannedReps: 10,
+            plannedWeight: 0,
+          },
+          {
+            originalId: 'custom_tasima',
+            originalName: 'Tek Kol Ağırlık Taşıma',
+            equipment: 'dumbbell',
+            plannedSets: 1,
+            plannedReps: 35,
+            plannedWeight: 28,
+          },
+        ],
+      };
+      const watchActivity: WatchActivityInput = {
+        id: 'watch_tr_norm',
+        date: '2026-11-18T10:00:00Z',
+        summary: { duration: 900, calories: 140, heartrate: 130, heartrateMax: 152 },
+        rounds: [
+          { setType: 'active', repetitions: 10, weight: 0, duration: 25, heartrate: 128 },
+          { setType: 'active', repetitions: 35, weight: 28, duration: 35, heartrate: 132 },
+        ],
+      };
+
+      const merged = mergeWatchHealthWithManifest(watchActivity, manifest, [], {
+        nowMs,
+        userBodyweightKg: 100,
+      });
+
+      const session = merged.mergedSession!;
+      const sinavEx = session.exercises[0]!;
+      expect(sinavEx.isBodyweight).toBe(true);
+      expect(sinavEx.metricMode).toBe('reps');
+      // 100 kg * 0.65 (Şınav ratio) * 10 reps = 650
+      expect(sinavEx.sets[0]!.volume).toBe(650);
+
+      const tasimaEx = session.exercises[1]!;
+      expect(tasimaEx.isTimeBased).toBe(true);
+      expect(tasimaEx.metricMode).toBe('time_sec');
+      // 28 kg * (35s / 3.5) = 280
+      expect(tasimaEx.sets[0]!.volume).toBe(280);
+      expect(session.totalIsometricSecsCompleted).toBe(35);
+      expect(session.totalRepsCompleted).toBe(10);
+    });
+  });
 });

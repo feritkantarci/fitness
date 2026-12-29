@@ -19,7 +19,15 @@ export const TR_MONTHS_SHORT = [
   'Ara',
 ] as const;
 
-const ACADEMIC_BODYWEIGHT_RATIOS: Readonly<Record<string, number>> = {
+function normMetricKey(str: unknown): string {
+  return String(str ?? '')
+    .replace(/[İIı]/g, 'i')
+    .toLowerCase()
+    .replace(/\u0307/g, '')
+    .trim();
+}
+
+const RAW_ACADEMIC_BODYWEIGHT_RATIOS: Readonly<Record<string, number>> = {
   bw_pushup: 0.65,
   bw_decline_pushup: 0.74,
   bw_diamond_pushup: 0.68,
@@ -47,6 +55,70 @@ const ACADEMIC_BODYWEIGHT_RATIOS: Readonly<Record<string, number>> = {
   plank: 0.5,
   'hollow body': 0.55,
 };
+
+const ACADEMIC_BODYWEIGHT_RATIOS: ReadonlyArray<readonly [string, number]> = Object.entries(
+  RAW_ACADEMIC_BODYWEIGHT_RATIOS
+).map(([key, ratio]) => [normMetricKey(key), ratio] as const);
+
+const CARDIO_MINUTES_KEYWORDS = [
+  'indoor_row',
+  'indoor row',
+  'ergometre',
+  'kürek çekme',
+  'tempolu yürüyüş',
+  'doğa yürüyüşü',
+  'koşu bandı',
+  'treadmill',
+  'cardio_bike',
+  'bisiklet',
+].map(normMetricKey);
+
+const TIME_EXCLUSION_NAME_KEYWORDS = [
+  'dambıl geçiş',
+  'dambıl çekiş',
+  'pull-through',
+  'pass-through',
+  'walk-out',
+].map(normMetricKey);
+
+const TIME_BASED_KEYWORDS = [
+  'plank',
+  'hollow',
+  'carry',
+  'farmers_walk',
+  'suitcase_carry',
+  'waiter',
+  'cross_body_carry',
+  'taşıma',
+  'çiftçi yürüyüşü',
+  'bavul',
+  'dead hang',
+  'wall sit',
+  'l-sit',
+  'izometrik',
+].map(normMetricKey);
+
+const BODYWEIGHT_KEYWORDS = [
+  'şınav',
+  'push-up',
+  'pushup',
+  'barfiks',
+  'pull-up',
+  'pullup',
+  'chin-up',
+  'chinup',
+  'dips',
+  'air squat',
+  'jump squat',
+  'glute bridge',
+  'hollow body',
+  'plank',
+  'burpee',
+  'mountain climber',
+  'hanging knee',
+  'barda dize',
+  'sissy squat',
+].map(normMetricKey);
 
 export type MetricMode = 'reps' | 'time_sec' | 'cardio_min';
 export type OpenCardioType = 'cond_walking' | 'cond_running' | 'cond_indoor_row';
@@ -329,14 +401,6 @@ interface ActiveRoundNormalized {
   hrRecovery: number | null;
 }
 
-function normMetricKey(str: unknown): string {
-  return String(str ?? '')
-    .replace(/[İIı]/g, 'i')
-    .toLowerCase()
-    .replace(/\u0307/g, '')
-    .trim();
-}
-
 function roundToOneDecimal(val: number): number {
   return Math.round(val * 10) / 10;
 }
@@ -430,24 +494,13 @@ function isExerciseCardioMinutes(ex: {
     id.includes('high_knee') ||
     id.includes('jump_rope') ||
     id.includes('jumping_jack') ||
-    name.includes('çiftçi yürüyüşü') ||
-    name.includes('walking lunge')
+    name.includes(normMetricKey('çiftçi yürüyüşü')) ||
+    name.includes(normMetricKey('walking lunge'))
   ) {
     return false;
   }
   if (/^cond_/.test(id)) return true;
-  return [
-    'indoor_row',
-    'indoor row',
-    'ergometre',
-    'kürek çekme',
-    'tempolu yürüyüş',
-    'doğa yürüyüşü',
-    'koşu bandı',
-    'treadmill',
-    'cardio_bike',
-    'bisiklet',
-  ].some((kw) => id.includes(normMetricKey(kw)) || name.includes(normMetricKey(kw)));
+  return CARDIO_MINUTES_KEYWORDS.some((kw) => id.includes(kw) || name.includes(kw));
 }
 
 function isExerciseTimeBased(ex: {
@@ -471,27 +524,11 @@ function isExerciseTimeBased(ex: {
   }
   if (
     /(pull_walkout|pass_through|pull_through)/.test(id) ||
-    /(dambıl geçiş|dambıl çekiş|pull-through|pass-through|walk-out)/.test(name)
+    TIME_EXCLUSION_NAME_KEYWORDS.some((kw) => name.includes(kw))
   ) {
     return false;
   }
-  const timeKeywords = [
-    'plank',
-    'hollow',
-    'carry',
-    'farmers_walk',
-    'suitcase_carry',
-    'waiter',
-    'cross_body_carry',
-    'taşıma',
-    'çiftçi yürüyüşü',
-    'bavul',
-    'dead hang',
-    'wall sit',
-    'l-sit',
-    'izometrik',
-  ];
-  return timeKeywords.some((kw) => id.includes(kw) || name.includes(kw));
+  return TIME_BASED_KEYWORDS.some((kw) => id.includes(kw) || name.includes(kw));
 }
 
 function resolveMetricMode(ex: {
@@ -523,33 +560,13 @@ function resolveIsBodyweight(ex: {
   const id = normMetricKey(ex.id);
   if (id.startsWith('bw_')) return true;
   const name = normMetricKey(ex.name);
-  return [
-    'şınav',
-    'push-up',
-    'pushup',
-    'barfiks',
-    'pull-up',
-    'pullup',
-    'chin-up',
-    'chinup',
-    'dips',
-    'air squat',
-    'jump squat',
-    'glute bridge',
-    'hollow body',
-    'plank',
-    'burpee',
-    'mountain climber',
-    'hanging knee',
-    'barda dize',
-    'sissy squat',
-  ].some((kw) => id.includes(kw) || name.includes(kw));
+  return BODYWEIGHT_KEYWORDS.some((kw) => id.includes(kw) || name.includes(kw));
 }
 
 function resolveBwRatio(id: string, name: string): number {
   const nId = normMetricKey(id);
   const nName = normMetricKey(name);
-  for (const [key, ratio] of Object.entries(ACADEMIC_BODYWEIGHT_RATIOS)) {
+  for (const [key, ratio] of ACADEMIC_BODYWEIGHT_RATIOS) {
     if (nId.includes(key) || nName.includes(key)) {
       return ratio;
     }
