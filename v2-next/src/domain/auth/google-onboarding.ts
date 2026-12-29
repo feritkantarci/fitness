@@ -50,6 +50,8 @@ export interface ResolveGoogleSignInParams {
   existingProfile: Record<string, unknown> | null;
   existingRoleDoc: Record<string, unknown> | null;
   emailBelongsToOtherProfile?: boolean;
+  hasAdminClaim?: boolean;
+  claimAppUid?: string | null;
 }
 
 export interface BuildNewAthleteDocsParams {
@@ -109,9 +111,12 @@ function resolveStatus(rawStatus: unknown): 'approved' | 'pending' | 'rejected' 
   return 'pending';
 }
 
-function resolveRole(roleDoc: Record<string, unknown> | null): 'athlete' | 'admin' {
-  // Fail closed: only trust server/admin-controlled user_roles for admin elevation.
-  return roleDoc?.role === 'admin' ? 'admin' : 'athlete';
+function resolveRole(
+  roleDoc: Record<string, unknown> | null,
+  hasAdminClaim?: boolean
+): 'athlete' | 'admin' {
+  // Fail closed: only trust server/admin-controlled user_roles or verified admin claim.
+  return roleDoc?.role === 'admin' || hasAdminClaim === true ? 'admin' : 'athlete';
 }
 
 export function resolveGoogleSignInOutcome(
@@ -121,6 +126,24 @@ export function resolveGoogleSignInOutcome(
   const normalizedEmail = String(params.email || '').trim().toLowerCase();
 
   if (!params.existingProfile) {
+    const existingRoleAppUid = pickValidAppUid(params.existingRoleDoc?.appUid);
+    const validClaimAppUid = pickValidAppUid(params.claimAppUid);
+    const isVerifiedAdmin =
+      params.existingRoleDoc?.role === 'admin' || params.hasAdminClaim === true;
+
+    if (isVerifiedAdmin) {
+      const displayName = String(params.displayName || '').trim().replace(/\s+/g, ' ');
+      return {
+        status: 'approved',
+        appUid: existingRoleAppUid || validClaimAppUid || 'usr_admin',
+        authUid,
+        email: normalizedEmail,
+        role: 'admin',
+        username: toUsernameDocId(normalizedEmail.split('@')[0] || '') || 'admin',
+        name: (displayName || 'Yönetici').slice(0, 120),
+      };
+    }
+
     if (params.emailBelongsToOtherProfile) {
       return {
         status: 'email_collision',
@@ -131,7 +154,6 @@ export function resolveGoogleSignInOutcome(
       };
     }
 
-    const existingRoleAppUid = pickValidAppUid(params.existingRoleDoc?.appUid);
     const appUid =
       existingRoleAppUid && existingRoleAppUid !== 'usr_admin'
         ? existingRoleAppUid
@@ -164,7 +186,7 @@ export function resolveGoogleSignInOutcome(
       appUid,
       authUid,
       email: normalizedEmail,
-      role: resolveRole(params.existingRoleDoc),
+      role: resolveRole(params.existingRoleDoc, params.hasAdminClaim),
       username,
       name,
     };

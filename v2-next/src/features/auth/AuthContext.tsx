@@ -29,6 +29,7 @@ import {
   type DeviceKeysPatch,
   type DeviceKeysStorage,
 } from '@/data/local/device-keys';
+import { toUsernameDocId } from '@/domain/auth/username-codec';
 import { isReadOnlyShadowForUid } from '@/lib/write-guard';
 
 export type AuthStatus =
@@ -105,6 +106,11 @@ export interface AuthContextValue {
   updateProfile(
     patch: OwnProfilePatch
   ): Promise<{ ok: boolean; error?: string }>;
+  syncCurrentUserIdentity(patch: {
+    name?: string;
+    username?: string;
+    email?: string | null;
+  }): void;
   saveLocalDeviceKeys(keys: DeviceKeysPatch): void;
   clearLocalDeviceKeys(): void;
   signOut(): Promise<void>;
@@ -352,6 +358,35 @@ export function AuthProvider({
       }
 
       if (!profileDoc) {
+        if (roleInfo?.role === 'admin') {
+          const email = pickString(fbUser.email).toLowerCase();
+          const adminUser: AuthSessionUser = {
+            authUid: fbUser.uid,
+            appUid: roleInfo.appUid || 'usr_admin',
+            email,
+            username: toUsernameDocId(email.split('@')[0] || '') || 'admin',
+            name: pickString(fbUser.displayName).slice(0, 120) || 'Yönetici',
+            role: 'admin',
+            status: 'approved',
+            level: 'İleri Seviye',
+            gender: 'Belirtilmedi',
+            avatar: 'AD',
+            mustChangePassword: false,
+          };
+          const nextKeys = readKeysForUid(adminUser.appUid);
+          holdTerminalAuthStatusRef.current = false;
+          activeIdentityRef.current = {
+            authUid: adminUser.authUid,
+            appUid: adminUser.appUid,
+          };
+          statusRef.current = 'authenticated';
+          userRef.current = adminUser;
+          setStatus('authenticated');
+          setUser(adminUser);
+          setDeviceKeys(nextKeys);
+          setAuthError(null);
+          return;
+        }
         holdTerminalAuthStatusRef.current = true;
         wipeSessionState(
           'pending_approval',
@@ -838,6 +873,43 @@ export function AuthProvider({
     [commitIfCurrent, repository]
   );
 
+  const syncCurrentUserIdentity = useCallback(
+    (patch: { name?: string; username?: string; email?: string | null }): void => {
+      if (statusRef.current !== 'authenticated' || !userRef.current) {
+        return;
+      }
+      const activeAuthUid = userRef.current.authUid;
+      setUser((prev) => {
+        if (!prev || prev.authUid !== activeAuthUid) {
+          return prev;
+        }
+        const nextName =
+          typeof patch.name === 'string' && patch.name.trim()
+            ? patch.name.trim().replace(/\s+/g, ' ').slice(0, 120)
+            : prev.name;
+        const nextUsername =
+          typeof patch.username === 'string' && patch.username.trim()
+            ? patch.username.trim()
+            : prev.username;
+        const nextEmail =
+          patch.email === undefined
+            ? prev.email
+            : patch.email === null
+              ? ''
+              : patch.email.trim().toLowerCase();
+        const merged: AuthSessionUser = {
+          ...prev,
+          name: nextName,
+          username: nextUsername,
+          email: nextEmail,
+        };
+        userRef.current = merged;
+        return merged;
+      });
+    },
+    []
+  );
+
   const saveLocalDeviceKeys = useCallback(
     (keys: DeviceKeysPatch): void => {
       const currentUser = userRef.current;
@@ -917,6 +989,7 @@ export function AuthProvider({
       requestPasswordReset,
       upgradePassword,
       updateProfile,
+      syncCurrentUserIdentity,
       saveLocalDeviceKeys,
       clearLocalDeviceKeys,
       signOut,
@@ -938,6 +1011,7 @@ export function AuthProvider({
       signInWithGoogle,
       signOut,
       status,
+      syncCurrentUserIdentity,
       updateProfile,
       upgradePassword,
       user,

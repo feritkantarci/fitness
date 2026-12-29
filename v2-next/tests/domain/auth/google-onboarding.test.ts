@@ -185,6 +185,80 @@ describe('resolveGoogleSignInOutcome', () => {
       expect(res.appUid).toBe('usr_fbUid456');
     }
   });
+
+  it('approves verified admin with missing profile doc (user_roles admin or custom claim) instead of creating pending athlete', () => {
+    const roleAdmin = resolveGoogleSignInOutcome({
+      authUid: 'fb_legacy_admin',
+      email: 'Ferit.Admin@Example.com',
+      displayName: 'Ferit Admin',
+      existingProfile: null,
+      existingRoleDoc: { role: 'admin', appUid: 'usr_admin' },
+      emailBelongsToOtherProfile: true,
+    });
+    expect(roleAdmin).toEqual({
+      status: 'approved',
+      appUid: 'usr_admin',
+      authUid: 'fb_legacy_admin',
+      email: 'ferit.admin@example.com',
+      role: 'admin',
+      username: 'ferit.admin',
+      name: 'Ferit Admin',
+    });
+
+    const claimAdmin = resolveGoogleSignInOutcome({
+      authUid: 'fb_claim_admin',
+      email: 'claim.boss@example.com',
+      displayName: '',
+      existingProfile: null,
+      existingRoleDoc: null,
+      hasAdminClaim: true,
+      claimAppUid: 'usr_claim_boss',
+    });
+    expect(claimAdmin).toEqual({
+      status: 'approved',
+      appUid: 'usr_claim_boss',
+      authUid: 'fb_claim_admin',
+      email: 'claim.boss@example.com',
+      role: 'admin',
+      username: 'claim.boss',
+      name: 'Yönetici',
+    });
+
+    const claimAdminFallback = resolveGoogleSignInOutcome({
+      authUid: 'fb_claim_only',
+      email: 'boss@example.com',
+      existingProfile: null,
+      existingRoleDoc: null,
+      hasAdminClaim: true,
+    });
+    expect(claimAdminFallback).toEqual({
+      status: 'approved',
+      appUid: 'usr_admin',
+      authUid: 'fb_claim_only',
+      email: 'boss@example.com',
+      role: 'admin',
+      username: 'boss',
+      name: 'Yönetici',
+    });
+
+    const claimAdminWithProfile = resolveGoogleSignInOutcome({
+      authUid: 'fb_claim_prof',
+      email: 'boss2@example.com',
+      existingProfile: {
+        id: 'usr_boss2',
+        role: 'athlete',
+        status: 'approved',
+        username: 'boss2',
+        name: 'Boss İki',
+      },
+      existingRoleDoc: null,
+      hasAdminClaim: true,
+    });
+    expect(claimAdminWithProfile.status).toBe('approved');
+    if (claimAdminWithProfile.status === 'approved') {
+      expect(claimAdminWithProfile.role).toBe('admin');
+    }
+  });
 });
 
 describe('deriveUniqueUsernameCandidate', () => {

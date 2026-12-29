@@ -135,6 +135,9 @@ export interface AuthRepositoryDeps {
   getUsernameDoc(unameKey: string): Promise<Record<string, unknown> | null>;
   isUsernameTaken?(unameKey: string): Promise<boolean>;
   getUserRoleDoc(authUid: string): Promise<Record<string, unknown> | null>;
+  getVerifiedAdminClaim?(
+    authUid: string
+  ): Promise<{ isAdminClaim: boolean; claimAppUid: string | null }>;
   getUserProfileDoc(authUid: string): Promise<Record<string, unknown> | null>;
   findProfileByEmail?(email: string): Promise<Record<string, unknown> | null>;
   setUserRoleDoc(authUid: string, data: Record<string, unknown>): Promise<void>;
@@ -278,8 +281,23 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
     const generationAtStart = cacheGeneration;
     let entryRef: Promise<UserRoleInfo | null> | null = null;
     const loadPromise = (async (): Promise<UserRoleInfo | null> => {
-      const rawDoc = await deps.getUserRoleDoc(cleanUid);
-      const parsed = normalizeRoleDoc(rawDoc);
+      const [rawDoc, claimResult] = await Promise.all([
+        deps.getUserRoleDoc(cleanUid),
+        deps.getVerifiedAdminClaim
+          ? deps.getVerifiedAdminClaim(cleanUid).catch(() => ({
+              isAdminClaim: false,
+              claimAppUid: null,
+            }))
+          : Promise.resolve({ isAdminClaim: false, claimAppUid: null }),
+      ]);
+      const parsedDoc = normalizeRoleDoc(rawDoc);
+      const parsed: UserRoleInfo | null =
+        parsedDoc?.role === 'admin' || claimResult.isAdminClaim
+          ? {
+              role: 'admin',
+              appUid: parsedDoc?.appUid || claimResult.claimAppUid || 'usr_admin',
+            }
+          : parsedDoc;
       if (
         generationAtStart === cacheGeneration &&
         entryRef !== null &&
@@ -381,6 +399,17 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
     }
 
     if (!profileDoc) {
+      if (roleInfo?.role === 'admin') {
+        return {
+          status: 'approved',
+          appUid: roleInfo.appUid || 'usr_admin',
+          authUid: user.uid,
+          email: resolvedEmail,
+          role: 'admin',
+          username: toUsernameDocId(resolvedEmail.split('@')[0] || '') || 'admin',
+          name: user.displayName?.trim() || 'Yönetici',
+        };
+      }
       await deps.signOut().catch(() => {});
       clearRoleCache(user.uid);
       return {
@@ -509,13 +538,24 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
 
     let existingProfile: Record<string, unknown> | null;
     let existingRoleDoc: Record<string, unknown> | null;
+    let adminClaim: { isAdminClaim: boolean; claimAppUid: string | null } = {
+      isAdminClaim: false,
+      claimAppUid: null,
+    };
     let emailBelongsToOtherProfile = false;
     try {
-      [existingProfile, existingRoleDoc] = await Promise.all([
+      [existingProfile, existingRoleDoc, adminClaim] = await Promise.all([
         deps.getUserProfileDoc(user.uid),
         deps.getUserRoleDoc(user.uid),
+        deps.getVerifiedAdminClaim
+          ? deps.getVerifiedAdminClaim(user.uid).catch(() => ({
+              isAdminClaim: false,
+              claimAppUid: null,
+            }))
+          : Promise.resolve({ isAdminClaim: false, claimAppUid: null }),
       ]);
-      if (!existingProfile && deps.findProfileByEmail) {
+      const isVerifiedAdmin = existingRoleDoc?.role === 'admin' || adminClaim.isAdminClaim;
+      if (!existingProfile && !isVerifiedAdmin && deps.findProfileByEmail) {
         const otherProfile = await deps.findProfileByEmail(email).catch(() => null);
         if (otherProfile && String(otherProfile.authUid ?? '') !== user.uid) {
           emailBelongsToOtherProfile = true;
@@ -538,6 +578,8 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       existingProfile,
       existingRoleDoc,
       emailBelongsToOtherProfile,
+      hasAdminClaim: adminClaim.isAdminClaim,
+      claimAppUid: adminClaim.claimAppUid,
     });
 
     if (outcome.status === 'email_collision') {
@@ -567,9 +609,9 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
     }
 
     if (outcome.status === 'approved') {
-      // Fail closed: require user_roles.role === 'admin' for admin privileges.
+      // Fail closed: require user_roles.role === 'admin' or verified admin custom claim.
       const verifiedRole: 'athlete' | 'admin' =
-        existingRoleDoc?.role === 'admin' ? 'admin' : 'athlete';
+        existingRoleDoc?.role === 'admin' || adminClaim.isAdminClaim ? 'admin' : 'athlete';
       if (existingProfile?.mustChangePassword === true) {
         return {
           status: 'needs_password_upgrade',
@@ -924,6 +966,29 @@ const defaultAuthDeps: AuthRepositoryDeps = {
     const { db } = requireFirebaseServices();
     const snap = await getDoc(doc(db, 'user_roles', authUid));
     return snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+  },
+  async getVerifiedAdminClaim(authUid) {
+    const services = getFirebaseServices();
+    const currentUser = services?.auth.currentUser;
+    if (
+      !currentUser ||
+      currentUser.uid !== authUid ||
+      typeof currentUser.getIdTokenResult !== 'function'
+    ) {
+      return { isAdminClaim: false, claimAppUid: null };
+    }
+    try {
+      const tokenRes = await currentUser.getIdTokenResult();
+      const claims = tokenRes?.claims ?? {};
+      const isAdminClaim = Boolean(claims.admin === true || claims.role === 'admin');
+      const claimAppUid =
+        typeof claims.appUid === 'string' && claims.appUid.trim()
+          ? claims.appUid.trim()
+          : null;
+      return { isAdminClaim, claimAppUid };
+    } catch {
+      return { isAdminClaim: false, claimAppUid: null };
+    }
   },
   async getUserProfileDoc(authUid) {
     const { db } = requireFirebaseServices();

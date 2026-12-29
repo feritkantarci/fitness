@@ -6,13 +6,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminUserRecord } from '@/domain/auth/user-list-rules';
 import {
   AuthProvider,
+  useAuth,
   type AuthContextRepository,
 } from '@/features/auth/AuthContext';
+import { AuthGate } from '@/features/auth/AuthGate';
 import type { AuthSessionUser } from '@/features/auth/AuthContext';
 import {
   AdminPortalModal,
   type AdminPortalRepository,
 } from '@/features/admin/AdminPortalModal';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+  }),
+}));
 
 const PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
 
@@ -469,7 +478,7 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
     expect(within(zeynepRow).getByRole('button', { name: 'Düzenle' })).toBeEnabled();
   });
 
-  it('calls AuthContext refreshSession after editing the SİZ row and not when editing another athlete', async () => {
+  it('updates AuthContext user in-place inside AuthGate when editing SİZ without unmounting or closing the modal', async () => {
     const adminRepo = createMockAdminRepo();
     const getUserProfileDoc = vi.fn(async () => ({
       id: 'usr_admin',
@@ -498,6 +507,25 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
     };
     const fbAdmin = { uid: 'auth_admin', email: 'murat@example.com', displayName: 'Murat Kantarci' };
 
+    function GatedHost(): React.ReactElement | null {
+      const { user } = useAuth();
+      if (!user) return null;
+      return (
+        <div>
+          <span data-testid="ctx-name">{user.name}</span>
+          <span data-testid="ctx-username">{user.username}</span>
+          <span data-testid="ctx-email">{user.email}</span>
+          <AdminPortalModal
+            open={true}
+            onClose={vi.fn()}
+            currentUser={user}
+            isShadowMode={false}
+            adminRepo={adminRepo}
+          />
+        </div>
+      );
+    }
+
     render(
       <AuthProvider
         repository={authRepo}
@@ -507,13 +535,9 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
         }}
         getCurrentAuthUser={() => fbAdmin}
       >
-        <AdminPortalModal
-          open={true}
-          onClose={vi.fn()}
-          currentUser={ADMIN_SESSION}
-          isShadowMode={false}
-          adminRepo={adminRepo}
-        />
+        <AuthGate>
+          <GatedHost />
+        </AuthGate>
       </AuthProvider>
     );
 
@@ -521,13 +545,11 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
     await waitFor(() => {
       expect(within(dialog).getAllByTestId('admin-user-row')).toHaveLength(4);
     });
-    await waitFor(() => {
-      expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
-    });
+    expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
 
     fireEvent.click(within(dialog).getByRole('tab', { name: 'Hesaplar' }));
 
-    // 1. Editing another athlete MUST NOT trigger refreshSession.
+    // 1. Editing another athlete MUST NOT mutate AuthContext user or re-hydrate.
     const baranRow = dialog.querySelector('[data-user-id="usr_baran"]') as HTMLElement;
     fireEvent.click(within(baranRow).getByRole('button', { name: 'Düzenle' }));
     fireEvent.change(within(baranRow).getByLabelText('E-posta'), {
@@ -538,19 +560,38 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
     await waitFor(() => {
       expect(adminRepo.updateAthleteIdentity).toHaveBeenCalledTimes(1);
     });
+    expect(screen.getByTestId('ctx-name')).toHaveTextContent('Murat Kantarci');
+    expect(screen.getByTestId('ctx-username')).toHaveTextContent('admin');
     expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
 
-    // 2. Editing the SİZ (self) row MUST trigger refreshSession.
+    // 2. Make subsequent profile reads fail to prove self-edit does NOT call refreshSession or sign out.
+    getUserProfileDoc.mockRejectedValue(new Error('transient-firestore-error'));
+
     const selfRow = dialog.querySelector('[data-user-id="usr_admin"]') as HTMLElement;
     fireEvent.click(within(selfRow).getByRole('button', { name: 'Düzenle' }));
     fireEvent.change(within(selfRow).getByLabelText('Ad Soyad'), {
       target: { value: 'Murat Güncel' },
     });
+    fireEvent.change(within(selfRow).getByLabelText('Kullanıcı Adı'), {
+      target: { value: 'murat.guncel' },
+    });
+    fireEvent.change(within(selfRow).getByLabelText('E-posta'), {
+      target: { value: 'murat.guncel@example.com' },
+    });
     fireEvent.click(within(selfRow).getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() => {
       expect(adminRepo.updateAthleteIdentity).toHaveBeenCalledTimes(2);
-      expect(getUserProfileDoc).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('ctx-name')).toHaveTextContent('Murat Güncel');
     });
+
+    // Context updated in place, modal stayed mounted/open (exact same DOM node), notice visible, no re-read/sign-out.
+    expect(screen.getByTestId('ctx-username')).toHaveTextContent('murat.guncel');
+    expect(screen.getByTestId('ctx-email')).toHaveTextContent('murat.guncel@example.com');
+    const dialogAfter = screen.getByRole('dialog');
+    expect(dialogAfter).toBe(dialog);
+    expect(within(dialogAfter).getByText('Murat Güncel güncellendi.')).toBeInTheDocument();
+    expect(getUserProfileDoc).toHaveBeenCalledTimes(1);
+    expect(authRepo.signOutCurrentUser).not.toHaveBeenCalled();
   });
 });

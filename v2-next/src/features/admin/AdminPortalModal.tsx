@@ -91,7 +91,7 @@ export function AdminPortalModal({
 }: AdminPortalModalProps): React.ReactElement | null {
   const repo = adminRepo ?? adminRepository;
   const auth = useOptionalAuth();
-  const refreshSession = auth?.refreshSession;
+  const syncCurrentUserIdentity = auth?.syncCurrentUserIdentity;
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -412,8 +412,12 @@ export function AdminPortalModal({
         setEditError(null);
       }
       setStatusNotice(`${validation.normalized.name} güncellendi.`);
-      if (isSelfEntry(entry) && refreshSession) {
-        await refreshSession().catch(() => {});
+      if (isSelfEntry(entry) && syncCurrentUserIdentity) {
+        syncCurrentUserIdentity({
+          name: validation.normalized.name,
+          username: validation.normalized.username,
+          email: validation.normalized.email || null,
+        });
       }
     } catch (err) {
       if (!mountedRef.current || !openRef.current) return;

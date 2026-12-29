@@ -801,4 +801,84 @@ describe('AuthContext (T70 cross-user reset & session gating)', () => {
     expect(result.current.user?.role).toBe('athlete');
     expect(result.current.user?.mustChangePassword).toBe(false);
   });
+
+  it('authenticates verified admin on reload even when user_profiles doc is missing, while non-admin fails closed', async () => {
+    const storage = createMemoryStorage({
+      celik_kodu_gemini_api_key_usr_admin_a: 'AIzaAdminNoProf',
+    });
+    const repo = createFakeRepository({
+      getUserProfileDoc: vi.fn(async () => null),
+      getUserRoleCached: vi.fn(async (authUid: string) =>
+        authUid === 'fb_admin_noprof'
+          ? { role: 'admin' as const, appUid: 'usr_admin_a' }
+          : { role: 'athlete' as const, appUid: 'usr_ath_noprof' }
+      ),
+    });
+
+    const { result, emitAuth } = createAuthHarness({ repository: repo, storage });
+
+    await emitAuth({
+      uid: 'fb_admin_noprof',
+      email: 'Ferit.Admin@Example.com',
+      displayName: 'Ferit Kantarci',
+    });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expect(result.current.isAdmin).toBe(true);
+    expect(result.current.user).toEqual({
+      authUid: 'fb_admin_noprof',
+      appUid: 'usr_admin_a',
+      email: 'ferit.admin@example.com',
+      username: 'ferit.admin',
+      name: 'Ferit Kantarci',
+      role: 'admin',
+      status: 'approved',
+      level: 'İleri Seviye',
+      gender: 'Belirtilmedi',
+      avatar: 'AD',
+      mustChangePassword: false,
+    });
+    expect(result.current.deviceKeys.geminiApiKey).toBe('AIzaAdminNoProf');
+    expect(repo.signOutCurrentUser).not.toHaveBeenCalled();
+
+    // Non-admin with missing profile doc MUST fail closed to pending_approval and sign out.
+    await emitAuth({ uid: 'fb_ath_noprof', email: 'ath@example.com', displayName: 'Ath' });
+    await waitFor(() => expect(result.current.status).toBe('pending_approval'));
+    expect(result.current.isAdmin).toBe(false);
+    expect(result.current.user).toBeNull();
+    expect(repo.signOutCurrentUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('syncCurrentUserIdentity updates user in place without entering loading or signing out', async () => {
+    const repo = createFakeRepository({
+      getUserRoleCached: vi.fn(async () => ({ role: 'admin' as const, appUid: 'usr_admin_a' })),
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_admin_a',
+        authUid: 'fb_a',
+        email: 'old@example.com',
+        username: 'admin.old',
+        name: 'Admin Eski',
+        status: 'approved',
+        mustChangePassword: false,
+      })),
+    });
+
+    const { result, emitAuth } = createAuthHarness({ repository: repo });
+    await emitAuth({ uid: 'fb_a', email: 'old@example.com' });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+
+    act(() => {
+      result.current.syncCurrentUserIdentity({
+        name: 'Admin Yeni',
+        username: 'admin.yeni',
+        email: 'new@example.com',
+      });
+    });
+
+    expect(result.current.status).toBe('authenticated');
+    expect(result.current.user?.name).toBe('Admin Yeni');
+    expect(result.current.user?.username).toBe('admin.yeni');
+    expect(result.current.user?.email).toBe('new@example.com');
+    expect(repo.getUserProfileDoc).toHaveBeenCalledTimes(1);
+    expect(repo.signOutCurrentUser).not.toHaveBeenCalled();
+  });
 });

@@ -514,4 +514,144 @@ describe('auth-repository', () => {
     expect(deps.getUserRoleDoc).toHaveBeenCalledTimes(2);
     expect(nextRole).toEqual({ role: 'athlete', appUid: 'usr_fresh' });
   });
+
+  it('approves legacy admin with user_roles.role === admin and NO user_profiles doc on credential and Google sign-in', async () => {
+    const { deps, store } = createFakeAuthDeps({
+      signInWithEmailAndPassword: vi.fn(async (email) => ({
+        uid: 'fb_admin_legacy',
+        email,
+        displayName: 'Ferit Kantarci',
+      })),
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_admin_legacy',
+        email: 'admin.legacy@example.com',
+        displayName: 'Ferit Kantarci',
+      })),
+    });
+    store.roles.set('fb_admin_legacy', { role: 'admin', appUid: 'usr_admin' });
+
+    const repo = createAuthRepository(deps);
+    const credRes = await repo.signInWithCredentials('admin.legacy@example.com', 'StrongPass9');
+    expect(credRes).toEqual({
+      status: 'approved',
+      appUid: 'usr_admin',
+      authUid: 'fb_admin_legacy',
+      email: 'admin.legacy@example.com',
+      role: 'admin',
+      username: 'admin.legacy',
+      name: 'Ferit Kantarci',
+    });
+    expect(deps.signOut).not.toHaveBeenCalled();
+
+    const googleRes = await repo.signInWithGoogle();
+    expect(googleRes).toEqual({
+      status: 'approved',
+      appUid: 'usr_admin',
+      authUid: 'fb_admin_legacy',
+      email: 'admin.legacy@example.com',
+      role: 'admin',
+      username: 'admin.legacy',
+      name: 'Ferit Kantarci',
+    });
+    expect(deps.setUsernameDoc).not.toHaveBeenCalled();
+    expect(deps.setUserProfileDoc).not.toHaveBeenCalled();
+    expect(deps.setUserRoleDoc).not.toHaveBeenCalled();
+    expect(deps.signOut).not.toHaveBeenCalled();
+  });
+
+  it('grants admin via Firebase custom claim when user_roles and user_profiles are both missing, and keeps athlete fail-closed', async () => {
+    const { deps } = createFakeAuthDeps({
+      signInWithEmailAndPassword: vi.fn(async (email) => ({
+        uid: 'fb_claim_admin',
+        email,
+        displayName: '',
+      })),
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_claim_admin',
+        email: 'claim.admin@example.com',
+        displayName: 'Claim Admin',
+      })),
+      getVerifiedAdminClaim: vi.fn(async (uid) =>
+        uid === 'fb_claim_admin'
+          ? { isAdminClaim: true, claimAppUid: 'usr_claim_admin' }
+          : { isAdminClaim: false, claimAppUid: null }
+      ),
+    });
+
+    const repo = createAuthRepository(deps);
+
+    const roleInfo = await repo.getUserRoleCached('fb_claim_admin');
+    expect(roleInfo).toEqual({ role: 'admin', appUid: 'usr_claim_admin' });
+
+    const credRes = await repo.signInWithCredentials('claim.admin@example.com', 'StrongPass9');
+    expect(credRes).toEqual({
+      status: 'approved',
+      appUid: 'usr_claim_admin',
+      authUid: 'fb_claim_admin',
+      email: 'claim.admin@example.com',
+      role: 'admin',
+      username: 'claim.admin',
+      name: 'Yönetici',
+    });
+    expect(deps.signOut).not.toHaveBeenCalled();
+
+    const googleRes = await repo.signInWithGoogle();
+    expect(googleRes).toEqual({
+      status: 'approved',
+      appUid: 'usr_claim_admin',
+      authUid: 'fb_claim_admin',
+      email: 'claim.admin@example.com',
+      role: 'admin',
+      username: 'claim.admin',
+      name: 'Claim Admin',
+    });
+    expect(deps.setUserProfileDoc).not.toHaveBeenCalled();
+    expect(deps.signOut).not.toHaveBeenCalled();
+
+    // Non-admin with missing profile doc and no admin claim MUST still fail closed to pending_approval.
+    const athDeps = createFakeAuthDeps({
+      signInWithEmailAndPassword: vi.fn(async (email) => ({
+        uid: 'fb_no_profile_ath',
+        email,
+        displayName: 'No Profile',
+      })),
+      getVerifiedAdminClaim: vi.fn(async () => ({ isAdminClaim: false, claimAppUid: null })),
+    });
+    athDeps.store.roles.set('fb_no_profile_ath', { role: 'athlete', appUid: 'usr_ath_1' });
+
+    const athRes = await createAuthRepository(athDeps.deps).signInWithCredentials(
+      'ath@example.com',
+      'StrongPass9'
+    );
+    expect(athRes.status).toBe('pending_approval');
+    expect(athDeps.deps.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves admin custom claim on Google Sign-In when approved profile exists without user_roles doc', async () => {
+    const { deps, store } = createFakeAuthDeps({
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_claim_prof',
+        email: 'claim.prof@example.com',
+        displayName: 'Claim Prof',
+      })),
+      getVerifiedAdminClaim: vi.fn(async () => ({
+        isAdminClaim: true,
+        claimAppUid: null,
+      })),
+    });
+    store.profiles.set('fb_claim_prof', {
+      id: 'usr_claim_prof',
+      authUid: 'fb_claim_prof',
+      username: 'claim.prof',
+      name: 'Claim Prof',
+      role: 'athlete',
+      status: 'approved',
+    });
+
+    const res = await createAuthRepository(deps).signInWithGoogle();
+    expect(res.status).toBe('approved');
+    if (res.status === 'approved') {
+      expect(res.role).toBe('admin');
+    }
+  });
 });
