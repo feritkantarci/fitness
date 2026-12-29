@@ -54,6 +54,7 @@ export interface ResolveGoogleSignInParams {
 
 export interface BuildNewAthleteDocsParams {
   authUid: string;
+  existingAppUid?: string | null;
   email: string;
   name: string;
   username: string;
@@ -70,17 +71,16 @@ export interface NewAthleteFirestoreDocs {
   appUid: string;
 }
 
+const VALID_AUTH_UID_SEGMENT_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const VALID_APP_UID_RE = /^usr_[a-zA-Z0-9_-]{1,64}$/;
 const STRICT_USERNAME_RE = /^[a-z0-9._-]{2,40}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function sanitizeUidSegment(authUid: string): string {
-  return String(authUid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 60);
-}
-
-function buildAppUid(authUid: string): string {
-  const cleanUid = sanitizeUidSegment(authUid);
-  return cleanUid ? `usr_${cleanUid}` : 'usr_sporcu';
+function buildStrictAppUid(authUid: string): string {
+  if (!VALID_AUTH_UID_SEGMENT_RE.test(authUid) || authUid === 'admin') {
+    throw new Error('Geçersiz veya ayrılmış Auth UID.');
+  }
+  return `usr_${authUid}`;
 }
 
 function deriveSuggestedName(displayName: string | null | undefined, email: string): string {
@@ -139,7 +139,7 @@ export function resolveGoogleSignInOutcome(
     const appUid =
       existingRoleAppUid && existingRoleAppUid !== 'usr_admin'
         ? existingRoleAppUid
-        : buildAppUid(authUid);
+        : buildStrictAppUid(authUid);
 
     return {
       status: 'new_pending_registration',
@@ -154,7 +154,7 @@ export function resolveGoogleSignInOutcome(
   const appUid =
     pickValidAppUid(profile.id) ??
     pickValidAppUid(params.existingRoleDoc?.appUid) ??
-    buildAppUid(authUid);
+    buildStrictAppUid(authUid);
   const username = typeof profile.username === 'string' ? profile.username.trim() : '';
   const name =
     typeof profile.name === 'string' && profile.name.trim()
@@ -243,12 +243,21 @@ export function buildNewAthleteFirestoreDocs(
     throw new Error('Geçersiz Auth UID.');
   }
 
-  const uidSegment = sanitizeUidSegment(cleanAuthUid);
-  if (!uidSegment || uidSegment === 'admin') {
-    throw new Error('Geçersiz veya ayrılmış Auth UID.');
+  let appUid: string;
+  const rawExistingAppUid =
+    params.existingAppUid === undefined || params.existingAppUid === null
+      ? ''
+      : String(params.existingAppUid).trim();
+
+  if (rawExistingAppUid) {
+    if (!VALID_APP_UID_RE.test(rawExistingAppUid) || rawExistingAppUid === 'usr_admin') {
+      throw new Error('Geçersiz veya ayrılmış mevcut sporcu kimliği.');
+    }
+    appUid = rawExistingAppUid;
+  } else {
+    appUid = buildStrictAppUid(cleanAuthUid);
   }
 
-  const appUid = `usr_${uidSegment}`;
   if (!VALID_APP_UID_RE.test(appUid) || appUid === 'usr_admin') {
     throw new Error('Geçersiz sporcu kimliği.');
   }

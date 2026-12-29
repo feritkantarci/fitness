@@ -114,9 +114,9 @@ describe('resolveGoogleSignInOutcome', () => {
     }
   });
 
-  it('returns new_pending_registration with usr_ prefixed appUid for brand new users', () => {
+  it('returns new_pending_registration with exact usr_ prefixed appUid for standard Firebase UIDs', () => {
     const res = resolveGoogleSignInOutcome({
-      authUid: 'fb.Uid:987!',
+      authUid: 'fbUid_987XyZ',
       email: 'yeni.sporcu@example.com',
       displayName: 'Yeni Sporcu',
       existingProfile: null,
@@ -124,11 +124,30 @@ describe('resolveGoogleSignInOutcome', () => {
     });
     expect(res).toEqual({
       status: 'new_pending_registration',
-      authUid: 'fb.Uid:987!',
-      appUid: 'usr_fbUid987',
+      authUid: 'fbUid_987XyZ',
+      appUid: 'usr_fbUid_987XyZ',
       email: 'yeni.sporcu@example.com',
       suggestedName: 'Yeni Sporcu',
     });
+  });
+
+  it('throws on non-conforming authUid when no existing valid role appUid is present', () => {
+    expect(() =>
+      resolveGoogleSignInOutcome({
+        authUid: 'fb.Uid:987!',
+        email: 'yeni.sporcu@example.com',
+        existingProfile: null,
+        existingRoleDoc: null,
+      })
+    ).toThrow(/Auth UID/);
+    expect(() =>
+      resolveGoogleSignInOutcome({
+        authUid: 'a'.repeat(65),
+        email: 'yeni.sporcu@example.com',
+        existingProfile: null,
+        existingRoleDoc: null,
+      })
+    ).toThrow(/Auth UID/);
   });
 
   it('reuses valid existingRoleDoc appUid when profile is missing during recovery', () => {
@@ -219,11 +238,76 @@ describe('buildNewAthleteFirestoreDocs', () => {
     }
   });
 
-  it('throws on invalid authUid, reserved admin username, or invalid email', () => {
+  it('preserves existingAppUid verbatim across all docs during interrupted-signup recovery', () => {
+    const nowIso = '2026-12-29T21:00:00.000Z';
+    const docs = buildNewAthleteFirestoreDocs({
+      authUid: 'AbC123_xyz',
+      existingAppUid: 'usr_legacy_99',
+      email: 'recovery@example.com',
+      name: 'Recovery Sporcu',
+      username: 'recovery.sp',
+      nowIso,
+    });
+
+    expect(docs.appUid).toBe('usr_legacy_99');
+    expect(docs.roleDoc.appUid).toBe('usr_legacy_99');
+    expect(docs.profileDoc.id).toBe('usr_legacy_99');
+    expect(docs.usernameDoc.appUid).toBe('usr_legacy_99');
+
+    const withNull = buildNewAthleteFirestoreDocs({
+      authUid: 'AbC123_xyz',
+      existingAppUid: null,
+      email: 'fresh@example.com',
+      name: 'Fresh Sporcu',
+      username: 'fresh.sp',
+      nowIso,
+    });
+    expect(withNull.appUid).toBe('usr_AbC123_xyz');
+  });
+
+  it('throws on invalid authUid, invalid existingAppUid, reserved admin username, or invalid email', () => {
     const nowIso = '2026-12-29T21:00:00.000Z';
     expect(() =>
       buildNewAthleteFirestoreDocs({
         authUid: 'admin',
+        email: 'a@b.co',
+        name: 'Test',
+        username: 'testuser',
+        nowIso,
+      })
+    ).toThrow();
+    expect(() =>
+      buildNewAthleteFirestoreDocs({
+        authUid: 'fb.Uid:987!',
+        email: 'a@b.co',
+        name: 'Test',
+        username: 'testuser',
+        nowIso,
+      })
+    ).toThrow(/Auth UID/);
+    expect(() =>
+      buildNewAthleteFirestoreDocs({
+        authUid: 'a'.repeat(65),
+        email: 'a@b.co',
+        name: 'Test',
+        username: 'testuser',
+        nowIso,
+      })
+    ).toThrow(/Auth UID/);
+    expect(() =>
+      buildNewAthleteFirestoreDocs({
+        authUid: 'uid1',
+        existingAppUid: 'usr_admin',
+        email: 'a@b.co',
+        name: 'Test',
+        username: 'testuser',
+        nowIso,
+      })
+    ).toThrow();
+    expect(() =>
+      buildNewAthleteFirestoreDocs({
+        authUid: 'uid1',
+        existingAppUid: 'bad_id',
         email: 'a@b.co',
         name: 'Test',
         username: 'testuser',
