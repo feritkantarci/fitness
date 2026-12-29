@@ -625,4 +625,180 @@ describe('AuthContext (T70 cross-user reset & session gating)', () => {
     expect(result.current.isAdmin).toBe(false);
     expect(result.current.isShadowMode).toBe(true);
   });
+
+  it('signs out active Firebase session before signIn/signInWithGoogle/register to prevent desync on failure (Round 1 Finding 1)', async () => {
+    const callOrder: string[] = [];
+    const repo = createFakeRepository({
+      getUserRoleCached: vi.fn(async () => ({ role: 'admin' as const, appUid: 'usr_admin_a' })),
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_admin_a',
+        authUid: 'fb_a',
+        email: 'admin@example.com',
+        username: 'admin.k',
+        name: 'Yönetici A',
+        status: 'approved',
+        mustChangePassword: false,
+      })),
+      signOutCurrentUser: vi.fn(async () => {
+        callOrder.push('signOut');
+      }),
+      signInWithCredentials: vi.fn(async () => {
+        callOrder.push('signIn');
+        return {
+          status: 'invalid_credentials' as const,
+          message: 'Kullanıcı adı veya şifre hatalı.',
+        };
+      }),
+      signInWithGoogle: vi.fn(async () => {
+        callOrder.push('google');
+        return {
+          status: 'error' as const,
+          message: 'Google ile giriş iptal edildi.',
+        };
+      }),
+      registerAthleteApplication: vi.fn(async () => {
+        callOrder.push('register');
+        return {
+          ok: false,
+          error: 'Bu e-posta adresi zaten kayıtlı.',
+        };
+      }),
+    });
+
+    const { result, emitAuth } = createAuthHarness({ repository: repo });
+
+    // Start from active User A -> failing signIn must sign out User A first.
+    await emitAuth({ uid: 'fb_a', email: 'admin@example.com' });
+    await waitFor(() => expect(result.current.isAdmin).toBe(true));
+    callOrder.length = 0;
+
+    await act(async () => {
+      await result.current.signIn('wrong', 'wrong');
+    });
+    expect(callOrder).toEqual(['signOut', 'signIn']);
+    expect(result.current.status).toBe('signed_out');
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAdmin).toBe(false);
+
+    // Active User A -> canceled/failing signInWithGoogle must sign out User A first.
+    await emitAuth({ uid: 'fb_a', email: 'admin@example.com' });
+    await waitFor(() => expect(result.current.isAdmin).toBe(true));
+    callOrder.length = 0;
+
+    await act(async () => {
+      await result.current.signInWithGoogle();
+    });
+    expect(callOrder).toEqual(['signOut', 'google']);
+    expect(result.current.status).toBe('signed_out');
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAdmin).toBe(false);
+
+    // Active User A -> failing register must sign out User A first.
+    await emitAuth({ uid: 'fb_a', email: 'admin@example.com' });
+    await waitFor(() => expect(result.current.isAdmin).toBe(true));
+    callOrder.length = 0;
+
+    await act(async () => {
+      await result.current.register({
+        name: 'Deneme',
+        username: 'deneme',
+        email: 'd@example.com',
+        password: 'StrongPassword!9',
+      });
+    });
+    expect(callOrder).toEqual(['signOut', 'register']);
+    expect(result.current.status).toBe('signed_out');
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAdmin).toBe(false);
+  });
+
+  it('rejects blank name, strips unallowed fields, and merges concurrent updateProfile calls safely (Round 1 Finding 2)', async () => {
+    const firstWrite = createDeferred<{ ok: boolean; error?: string }>();
+    const secondWrite = createDeferred<{ ok: boolean; error?: string }>();
+    let callCount = 0;
+
+    const repo = createFakeRepository({
+      getUserRoleCached: vi.fn(async () => ({ role: 'athlete' as const, appUid: 'usr_admin_a' })),
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_admin_a',
+        authUid: 'fb_a',
+        email: 'u@example.com',
+        username: 'sporcu.a',
+        name: 'Sporcu A',
+        status: 'approved',
+        level: 'Başlangıç',
+        gender: 'Erkek',
+        avatar: 'SA',
+        mustChangePassword: false,
+      })),
+      updateOwnProfile: vi.fn(async () => {
+        callCount += 1;
+        if (callCount === 1) return firstWrite.promise;
+        if (callCount === 2) return secondWrite.promise;
+        return { ok: true };
+      }),
+    });
+
+    const { result, emitAuth } = createAuthHarness({ repository: repo });
+    await emitAuth({ uid: 'fb_a', email: 'u@example.com' });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+
+    // Blank/whitespace name rejected locally without calling Firestore.
+    await act(async () => {
+      const res = await result.current.updateProfile({ name: '   ' });
+      expect(res).toEqual({ ok: false, error: 'Ad Soyad boş bırakılamaz.' });
+    });
+    expect(repo.updateOwnProfile).not.toHaveBeenCalled();
+    expect(result.current.user?.name).toBe('Sporcu A');
+    expect(result.current.authError).toBe('Ad Soyad boş bırakılamaz.');
+
+    // Unallowed/secret-only patch is dropped before calling Firestore.
+    await act(async () => {
+      const res = await result.current.updateProfile({
+        mustChangePassword: true,
+        ...({ role: 'admin', status: 'rejected', geminiApiKey: 'AIzaSecret' } as Record<string, unknown>),
+      });
+      expect(res).toEqual({ ok: true });
+    });
+    expect(repo.updateOwnProfile).not.toHaveBeenCalled();
+
+    // Concurrent updates with mixed allowed/disallowed fields: strip disallowed & merge both.
+    let p1!: Promise<{ ok: boolean; error?: string }>;
+    let p2!: Promise<{ ok: boolean; error?: string }>;
+    act(() => {
+      p1 = result.current.updateProfile({
+        name: '  Yeni   İsim  ',
+        mustChangePassword: true,
+        ...({ role: 'admin', geminiApiKey: 'AIzaDropMe' } as Record<string, unknown>),
+      });
+      p2 = result.current.updateProfile({
+        level: '  İleri  ',
+        avatar: '  Yİ ',
+      });
+    });
+
+    expect(repo.updateOwnProfile).toHaveBeenNthCalledWith(1, 'fb_a', 'usr_admin_a', {
+      name: 'Yeni İsim',
+    });
+    expect(repo.updateOwnProfile).toHaveBeenNthCalledWith(2, 'fb_a', 'usr_admin_a', {
+      level: 'İleri',
+      avatar: 'Yİ',
+    });
+
+    // Resolve out of order (second resolves before first).
+    await act(async () => {
+      secondWrite.resolve({ ok: true });
+      await p2;
+    });
+    await act(async () => {
+      firstWrite.resolve({ ok: true });
+      await p1;
+    });
+
+    expect(result.current.user?.name).toBe('Yeni İsim');
+    expect(result.current.user?.level).toBe('İleri');
+    expect(result.current.user?.avatar).toBe('Yİ');
+    expect(result.current.user?.role).toBe('athlete');
+    expect(result.current.user?.mustChangePassword).toBe(false);
+  });
 });

@@ -575,6 +575,20 @@ export function AuthProvider({
     [readKeysForUid, repository, wipeSessionState]
   );
 
+  const prepareAuthTransition = useCallback(
+    async (reqVersion: number): Promise<boolean> => {
+      const hadActiveIdentity = activeIdentityRef.current !== null;
+      holdTerminalAuthStatusRef.current = false;
+      repository.clearRoleCache();
+      wipeSessionState('loading', null);
+      if (hadActiveIdentity) {
+        await repository.signOutCurrentUser().catch(() => {});
+      }
+      return mountedRef.current && reqVersion === sessionVersionRef.current;
+    },
+    [repository, wipeSessionState]
+  );
+
   const signIn = useCallback(
     async (
       identifier: string,
@@ -582,10 +596,14 @@ export function AuthProvider({
     ): Promise<AuthResolutionResult> => {
       const reqVersion = ++sessionVersionRef.current;
       inFlightAuthActionsRef.current += 1;
-      holdTerminalAuthStatusRef.current = false;
-      repository.clearRoleCache();
-      wipeSessionState('loading', null);
       try {
+        const stillCurrent = await prepareAuthTransition(reqVersion);
+        if (!stillCurrent) {
+          return {
+            status: 'error',
+            message: 'Oturum işlemi iptal edildi.',
+          };
+        }
         const res = await repository.signInWithCredentials(identifier, password);
         return await applyAuthResolution(res, reqVersion);
       } catch {
@@ -604,16 +622,26 @@ export function AuthProvider({
         );
       }
     },
-    [applyAuthResolution, commitIfCurrent, repository, wipeSessionState]
+    [
+      applyAuthResolution,
+      commitIfCurrent,
+      prepareAuthTransition,
+      repository,
+      wipeSessionState,
+    ]
   );
 
   const signInWithGoogle = useCallback(async (): Promise<AuthResolutionResult> => {
     const reqVersion = ++sessionVersionRef.current;
     inFlightAuthActionsRef.current += 1;
-    holdTerminalAuthStatusRef.current = false;
-    repository.clearRoleCache();
-    wipeSessionState('loading', null);
     try {
+      const stillCurrent = await prepareAuthTransition(reqVersion);
+      if (!stillCurrent) {
+        return {
+          status: 'error',
+          message: 'Oturum işlemi iptal edildi.',
+        };
+      }
       const res = await repository.signInWithGoogle();
       return await applyAuthResolution(res, reqVersion);
     } catch {
@@ -631,7 +659,13 @@ export function AuthProvider({
         inFlightAuthActionsRef.current - 1
       );
     }
-  }, [applyAuthResolution, commitIfCurrent, repository, wipeSessionState]);
+  }, [
+    applyAuthResolution,
+    commitIfCurrent,
+    prepareAuthTransition,
+    repository,
+    wipeSessionState,
+  ]);
 
   const register = useCallback(
     async (
@@ -639,10 +673,11 @@ export function AuthProvider({
     ): Promise<{ ok: boolean; status?: 'pending'; error?: string }> => {
       const reqVersion = ++sessionVersionRef.current;
       inFlightAuthActionsRef.current += 1;
-      holdTerminalAuthStatusRef.current = false;
-      repository.clearRoleCache();
-      wipeSessionState('loading', null);
       try {
+        const stillCurrent = await prepareAuthTransition(reqVersion);
+        if (!stillCurrent) {
+          return { ok: false, error: 'Oturum işlemi iptal edildi.' };
+        }
         const res = await repository.registerAthleteApplication(input);
         commitIfCurrent(reqVersion, () => {
           if (res.ok) {
@@ -671,7 +706,7 @@ export function AuthProvider({
         );
       }
     },
-    [commitIfCurrent, repository, wipeSessionState]
+    [commitIfCurrent, prepareAuthTransition, repository, wipeSessionState]
   );
 
   const requestPasswordReset = useCallback(
@@ -739,10 +774,46 @@ export function AuthProvider({
         return { ok: false, error: 'Aktif oturum bulunamadı.' };
       }
 
+      if (!patch || typeof patch !== 'object') {
+        return { ok: false, error: 'Geçersiz profil bilgisi.' };
+      }
+
+      // Strictly whitelist and sanitize allowed profile display fields before Firestore write.
+      const sanitizedPatch: Pick<
+        OwnProfilePatch,
+        'name' | 'avatar' | 'level' | 'gender'
+      > = {};
+
+      if ('name' in patch && patch.name !== undefined) {
+        const trimmedName =
+          typeof patch.name === 'string'
+            ? patch.name.trim().replace(/\s+/g, ' ').slice(0, 120)
+            : '';
+        if (!trimmedName) {
+          const error = 'Ad Soyad boş bırakılamaz.';
+          setAuthError(error);
+          return { ok: false, error };
+        }
+        sanitizedPatch.name = trimmedName;
+      }
+      if (typeof patch.avatar === 'string') {
+        sanitizedPatch.avatar = patch.avatar.trim();
+      }
+      if (typeof patch.level === 'string') {
+        sanitizedPatch.level = patch.level.trim();
+      }
+      if (typeof patch.gender === 'string') {
+        sanitizedPatch.gender = patch.gender.trim();
+      }
+
+      if (Object.keys(sanitizedPatch).length === 0) {
+        return { ok: true };
+      }
+
       const res = await repository.updateOwnProfile(
         currentUser.authUid,
         currentUser.appUid,
-        patch
+        sanitizedPatch
       );
 
       commitIfCurrent(reqVersion, () => {
@@ -750,34 +821,15 @@ export function AuthProvider({
           setAuthError(res.error ?? 'Profil güncellenemedi.');
           return;
         }
-        // Merge strictly allowed display fields; never allow role/status/uid changes.
-        const nextUser: AuthSessionUser = {
-          ...currentUser,
-          name:
-            typeof patch.name === 'string' && patch.name.trim()
-              ? patch.name.trim().slice(0, 120)
-              : currentUser.name,
-          avatar:
-            typeof patch.avatar === 'string'
-              ? patch.avatar.trim()
-              : currentUser.avatar,
-          level:
-            typeof patch.level === 'string'
-              ? patch.level.trim()
-              : currentUser.level,
-          gender:
-            typeof patch.gender === 'string'
-              ? patch.gender.trim()
-              : currentUser.gender,
-          email:
-            patch.email === null
-              ? ''
-              : typeof patch.email === 'string'
-                ? patch.email.trim().toLowerCase()
-                : currentUser.email,
-        };
-        userRef.current = nextUser;
-        setUser(nextUser);
+        // Functional update prevents concurrent profile edits from clobbering each other.
+        setUser((prev) => {
+          if (!prev || prev.authUid !== currentUser.authUid) {
+            return prev;
+          }
+          const merged: AuthSessionUser = { ...prev, ...sanitizedPatch };
+          userRef.current = merged;
+          return merged;
+        });
         setAuthError(null);
       });
 
