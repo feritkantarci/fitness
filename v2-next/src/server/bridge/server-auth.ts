@@ -135,6 +135,80 @@ function resolveAppUid(
   );
 }
 
+const TOKEN_REJECTED_CODES = new Set([
+  'auth/id-token-expired',
+  'auth/id-token-revoked',
+  'auth/invalid-id-token',
+  'auth/argument-error',
+  'auth/user-disabled',
+  'auth/user-not-found',
+  'auth/invalid-user-token',
+  'auth/session-cookie-expired',
+  'auth/session-cookie-revoked',
+]);
+
+const SERVICE_UNAVAILABLE_CODES = new Set([
+  'app/invalid-credential',
+  'app/no-app',
+  'app/duplicate-app',
+  'auth/internal-error',
+  'auth/network-request-failed',
+  'auth/insufficient-permission',
+  'auth/invalid-credential',
+  'auth/project-not-found',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'UNAVAILABLE',
+  'DEADLINE_EXCEEDED',
+  'INTERNAL',
+]);
+
+function extractErrorCode(err: unknown): string {
+  if (!err || typeof err !== 'object') return '';
+  if ('code' in err && typeof err.code === 'string') {
+    return err.code.trim();
+  }
+  if (
+    'errorInfo' in err &&
+    err.errorInfo &&
+    typeof err.errorInfo === 'object' &&
+    'code' in err.errorInfo &&
+    typeof err.errorInfo.code === 'string'
+  ) {
+    return err.errorInfo.code.trim();
+  }
+  return '';
+}
+
+function classifyVerifyTokenError(err: unknown): 401 | 503 {
+  const code = extractErrorCode(err);
+  if (code) {
+    if (SERVICE_UNAVAILABLE_CODES.has(code) || code.startsWith('app/')) {
+      return 503;
+    }
+    if (TOKEN_REJECTED_CODES.has(code) || code.startsWith('auth/')) {
+      return 401;
+    }
+  }
+
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (
+    /credential|default credentials|metadata|service.?account|private.?key|admin.*init|econn|etimedout|enotfound|network|fetch failed|unavailable|socket|timeout/i.test(
+      msg
+    )
+  ) {
+    return 503;
+  }
+  if (/token|jwt|signature|expired|revoked|malformed|audience|issuer|claim/i.test(msg)) {
+    return 401;
+  }
+
+  return 503;
+}
+
 /**
  * Factory for server-side bridge authentication and approval verification.
  * Mirrors config/firestore.rules isAdmin() + approved user_profiles checks.
@@ -153,7 +227,15 @@ export function createBridgeAuthenticator(deps: BridgeAuthDeps) {
     let decoded: DecodedIdTokenLike;
     try {
       decoded = await deps.verifyIdToken(token);
-    } catch {
+    } catch (err) {
+      const status = classifyVerifyTokenError(err);
+      if (status === 503) {
+        return {
+          ok: false,
+          status: 503,
+          error: 'Kimlik doğrulama servisi şu anda yanıt veremiyor.',
+        };
+      }
       return {
         ok: false,
         status: 401,
@@ -269,6 +351,16 @@ function getDefaultAuthenticator(): (request: Request) => Promise<BridgeAuthResu
 }
 
 export async function verifyBridgeAuthContext(request: Request): Promise<BridgeAuthResult> {
+  try {
+    getFirebaseAdminServices();
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Sunucu kimlik doğrulama servisi başlatılamadı.',
+    };
+  }
+
   try {
     return await getDefaultAuthenticator()(request);
   } catch {

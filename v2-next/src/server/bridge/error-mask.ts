@@ -7,12 +7,8 @@ export function maskGatewayErrorText(raw: unknown): string {
   if (!s) return '';
 
   s = s.replace(
-    /([?&](?:key|api_key|apikey|token|access_token|secret|password)=)[^&\s]+/gi,
-    '$1[GİZLİ]'
-  );
-  s = s.replace(
-    /\b((?:key|api_key|apikey|token|access_token|secret|password)=)[^&\s]+/gi,
-    '$1[GİZLİ]'
+    /(^|[^a-zA-Z0-9])((?:key|api_key|apikey|gemini_api_key|token|access_token|refresh_token|tredict_token|intervals_token|secret|client_secret|password)=)[^&\s]+/gi,
+    '$1$2[GİZLİ]'
   );
   s = s.replace(/AIza[0-9A-Za-z_-]{10,}/g, '[GEMINI_ANAHTARI_GİZLİ]');
   s = s.replace(/sk-[0-9A-Za-z_-]{10,}/g, '[API_ANAHTARI_GİZLİ]');

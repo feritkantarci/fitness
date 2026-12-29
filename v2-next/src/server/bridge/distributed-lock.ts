@@ -26,6 +26,26 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitWithDeadline(promise: Promise<void>, remainingMs: number): Promise<boolean> {
+  if (remainingMs <= 0) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise.then(
+        () => true,
+        () => true
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), remainingMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 /**
  * Deterministic in-memory TTL lease store for tests and non-Firestore local environments.
  */
@@ -126,6 +146,7 @@ export function createDistributedPushLock(
     const cleanKey = String(lockKey || '').trim() || 'default';
     const ttlMs = Math.max(500, lockOptions?.ttlMs ?? defaultTtlMs);
     const maxWaitMs = Math.max(50, lockOptions?.maxWaitMs ?? defaultMaxWaitMs);
+    const deadline = now() + maxWaitMs;
 
     const prevTail = localTailMap.get(cleanKey) ?? Promise.resolve();
     let releaseLocal!: () => void;
@@ -136,10 +157,14 @@ export function createDistributedPushLock(
     localTailMap.set(cleanKey, chainedTail);
 
     try {
-      await prevTail;
+      const turnReady = await waitWithDeadline(prevTail, deadline - now());
+      if (!turnReady) {
+        throw new Error(
+          'Eşzamanlı saat gönderimi kilidi zaman aşımına uğradı. Lütfen tekrar deneyin.'
+        );
+      }
 
       const ownerId = randomUUID();
-      const deadline = now() + maxWaitMs;
       let acquired = false;
 
       while (true) {
