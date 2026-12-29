@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { InfoModal } from '@/components/shell/InfoModal';
 import { evaluatePasswordSecurity } from '@/domain/auth/password-policy';
 import type {
@@ -156,9 +156,15 @@ export function ProfileView({
   const [keysNotice, setKeysNotice] = useState<string | null>(null);
 
   const activeUserAppUid = user?.appUid ?? '';
+  const prevAppUidRef = useRef(activeUserAppUid);
 
-  // Reset transient drawer/admin/password state when the active user changes.
+  // Reset transient drawer/admin/password state when switching away from an active user.
   useEffect(() => {
+    const prevAppUid = prevAppUidRef.current;
+    prevAppUidRef.current = activeUserAppUid;
+    if (!prevAppUid || prevAppUid === activeUserAppUid) {
+      return;
+    }
     setProfileDrawerOpen(false);
     setPasswordDrawerOpen(false);
     setAdminOpen(false);
