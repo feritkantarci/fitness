@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { stripForbiddenCloudSecrets } from '@/lib/non-destructive-merge';
 import { dropUndefinedKeys } from './drop-undefined';
 
+z.config({ jitless: true });
+
 export type MetricMode = 'reps' | 'time_sec' | 'cardio_min';
 
 export interface BridgeCustomsEvent {

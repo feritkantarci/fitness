@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import catalogData from './catalog-data.generated.json';
+
+z.config({ jitless: true });
 import {
   getBaseExercises,
   resolveActiveOrReplacementExerciseId,

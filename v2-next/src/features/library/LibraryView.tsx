@@ -85,9 +85,7 @@ export function LibraryView({
     applyExerciseOverrides(getBaseExercises(), null)
   );
   const [overridesMap, setOverridesMap] = useState<Record<string, ExerciseOverride>>({});
-  const [excludedIds, setExcludedIds] = useState<string[]>(() =>
-    excludedRepo.readExcludedIds(effectiveExclusionUid)
-  );
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
 
   const [customPrograms, setCustomPrograms] = useState<CustomProgram[]>([]);
   const [savingProgramId, setSavingProgramId] = useState<string | null>(null);
