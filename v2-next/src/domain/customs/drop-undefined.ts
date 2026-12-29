@@ -32,9 +32,9 @@ function stripUndefinedInternal(
     ancestors.add(value);
     try {
       const out: unknown[] = [];
-      for (const item of value) {
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i];
         if (item === undefined) {
-          out.push(undefined);
           continue;
         }
         const cleaned = stripUndefinedInternal(item, depth + 1, ancestors);
@@ -81,9 +81,10 @@ function stripUndefinedInternal(
 }
 
 /**
- * Pure recursive copy that strips `value === undefined` keys from plain objects
- * (and prototype-pollution keys), preserving `null`, `0`, `false`, `""`, `Date`,
- * and non-plain class instances without mutating the input.
+ * Pure recursive copy that strips `value === undefined` keys from plain objects,
+ * `undefined` elements and sparse holes from arrays, and prototype-pollution keys,
+ * preserving `null`, `0`, `false`, `""`, `Date`, and non-plain class instances without
+ * mutating the input.
  */
 export function dropUndefinedKeys<T>(value: T): T {
   return stripUndefinedInternal(value, 0, new WeakSet()) as T;

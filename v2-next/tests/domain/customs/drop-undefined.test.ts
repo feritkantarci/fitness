@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createBridgeCustoms } from '@/domain/customs/bridge-customs';
 import { dropUndefinedKeys } from '@/domain/customs/drop-undefined';
 
 describe('dropUndefinedKeys', () => {
@@ -114,6 +115,23 @@ describe('dropUndefinedKeys', () => {
     expect(out.sentinel).toBe(sentinel);
     expect(out.map).toBe(map);
     expect(Object.prototype.hasOwnProperty.call(out, 'removed')).toBe(false);
+  });
+
+  it('strips literal undefined elements and sparse holes from arrays (T24 cloud write safety)', () => {
+    expect(dropUndefinedKeys([1, undefined, 2])).toEqual([1, 2]);
+
+    const sparse: Array<number | undefined> = [1];
+    sparse[3] = 4;
+    const cleanedSparse = dropUndefinedKeys(sparse);
+    expect(cleanedSparse).toEqual([1, 4]);
+    expect(cleanedSparse.length).toBe(2);
+
+    const customs = createBridgeCustoms({ now: () => 1794398400000 });
+    const session = customs.sanitizeActiveSession({
+      exercises: [{ id: 'a', note: undefined }, undefined],
+    });
+    expect(session).toEqual({ exercises: [{ id: 'a' }] });
+    expect((session?.exercises as unknown[]).includes(undefined)).toBe(false);
   });
 
   it('strips prototype pollution keys and preserves primitives at top level', () => {
