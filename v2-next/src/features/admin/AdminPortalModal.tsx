@@ -91,7 +91,13 @@ export function AdminPortalModal({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const openRef = useRef(open);
+  const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+
+  onCloseRef.current = onClose;
+  openRef.current = open;
 
   const [activeTab, setActiveTab] = useState<AdminPortalTab>('status');
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
@@ -102,12 +108,21 @@ export function AdminPortalModal({
 
   // Rule 17: Strictly single-target inline editing (closed by default).
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const editingUserIdRef = useRef<string | null>(editingUserId);
+  editingUserIdRef.current = editingUserId;
   const [editDraft, setEditDraft] = useState<AdminIdentityDraft>({
     name: '',
     username: '',
     email: '',
   });
   const [editError, setEditError] = useState<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const orderedUsers = useMemo(
     () => sortUsersWithSelfFirst(users, currentUser.appUid),
@@ -133,17 +148,17 @@ export function AdminPortalModal({
       setGlobalError(null);
       try {
         const list = await repo.listAllUsersForAdmin(currentUser.appUid, { force });
-        if (requestIdRef.current !== reqId) return;
+        if (!mountedRef.current || !openRef.current || requestIdRef.current !== reqId) return;
         setUsers(list);
       } catch (err) {
-        if (requestIdRef.current !== reqId) return;
+        if (!mountedRef.current || !openRef.current || requestIdRef.current !== reqId) return;
         setGlobalError(
           err instanceof Error && err.message
             ? err.message
             : 'Kullanıcı listesi yüklenemedi.'
         );
       } finally {
-        if (requestIdRef.current === reqId) {
+        if (mountedRef.current && openRef.current && requestIdRef.current === reqId) {
           setLoading(false);
         }
       }
@@ -189,7 +204,7 @@ export function AdminPortalModal({
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -224,7 +239,7 @@ export function AdminPortalModal({
       previousFocusRef.current?.focus();
       previousFocusRef.current = null;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const handleTabChange = (nextTab: AdminPortalTab): void => {
     setActiveTab(nextTab);
@@ -237,6 +252,7 @@ export function AdminPortalModal({
   };
 
   const handleStartEdit = (entry: AdminUserRecord): void => {
+    if (busyUserId !== null) return;
     setEditingUserId(entry.id);
     setEditDraft({
       name: entry.name,
@@ -249,6 +265,7 @@ export function AdminPortalModal({
   };
 
   const handleCancelEdit = (): void => {
+    if (busyUserId !== null) return;
     setEditingUserId(null);
     setEditError(null);
   };
@@ -273,6 +290,7 @@ export function AdminPortalModal({
     setStatusNotice(null);
     try {
       await repo.setUserApprovalStatus(currentUser.appUid, entry.authUid, nextStatus);
+      if (!mountedRef.current || !openRef.current) return;
       setUsers((prev) =>
         prev.map((u) =>
           u.id === entry.id
@@ -290,11 +308,14 @@ export function AdminPortalModal({
           : `${entry.name} reddedildi.`
       );
     } catch (err) {
+      if (!mountedRef.current || !openRef.current) return;
       setGlobalError(
         err instanceof Error && err.message ? err.message : 'Durum güncellenemedi.'
       );
     } finally {
-      setBusyUserId(null);
+      if (mountedRef.current) {
+        setBusyUserId((prev) => (prev === entry.id ? null : prev));
+      }
     }
   };
 
@@ -318,6 +339,7 @@ export function AdminPortalModal({
     setStatusNotice(null);
     try {
       await repo.setUserRole(currentUser.appUid, entry.authUid, nextRole);
+      if (!mountedRef.current || !openRef.current) return;
       setUsers((prev) =>
         prev.map((u) => (u.id === entry.id ? { ...u, role: nextRole } : u))
       );
@@ -327,11 +349,14 @@ export function AdminPortalModal({
           : `${entry.name} yetkisi kaldırıldı.`
       );
     } catch (err) {
+      if (!mountedRef.current || !openRef.current) return;
       setGlobalError(
         err instanceof Error && err.message ? err.message : 'Yetki güncellenemedi.'
       );
     } finally {
-      setBusyUserId(null);
+      if (mountedRef.current) {
+        setBusyUserId((prev) => (prev === entry.id ? null : prev));
+      }
     }
   };
 
@@ -340,7 +365,7 @@ export function AdminPortalModal({
     entry: AdminUserRecord
   ): Promise<void> => {
     event.preventDefault();
-    if (isShadowMode) return;
+    if (isShadowMode || busyUserId !== null) return;
     setEditError(null);
     setGlobalError(null);
     setStatusNotice(null);
@@ -364,6 +389,7 @@ export function AdminPortalModal({
         editDraft,
         orderedUsers
       );
+      if (!mountedRef.current || !openRef.current) return;
       setUsers((prev) =>
         prev.map((u) =>
           u.id === entry.id
@@ -376,17 +402,26 @@ export function AdminPortalModal({
             : u
         )
       );
-      setEditingUserId(null);
-      setEditError(null);
+      setEditingUserId((prev) => (prev === entry.id ? null : prev));
+      if (editingUserIdRef.current === entry.id) {
+        setEditError(null);
+      }
       setStatusNotice(`${validation.normalized.name} güncellendi.`);
     } catch (err) {
-      setEditError(
+      if (!mountedRef.current || !openRef.current) return;
+      const msg =
         err instanceof Error && err.message
           ? err.message
-          : 'Kimlik bilgileri kaydedilemedi.'
-      );
+          : 'Kimlik bilgileri kaydedilemedi.';
+      if (editingUserIdRef.current === entry.id) {
+        setEditError(msg);
+      } else {
+        setGlobalError(msg);
+      }
     } finally {
-      setBusyUserId(null);
+      if (mountedRef.current) {
+        setBusyUserId((prev) => (prev === entry.id ? null : prev));
+      }
     }
   };
 
@@ -631,6 +666,7 @@ export function AdminPortalModal({
                         {activeTab === 'accounts' ? (
                           <button
                             type="button"
+                            disabled={busyUserId !== null}
                             onClick={() =>
                               isEditingThis
                                 ? handleCancelEdit()
@@ -847,6 +883,7 @@ export function AdminPortalModal({
                             </button>
                             <button
                               type="button"
+                              disabled={busyUserId !== null}
                               onClick={handleCancelEdit}
                               className={SMALL_ACTION_BTN_CLASS}
                             >

@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { InfoModal } from '@/components/shell/InfoModal';
 import { evaluatePasswordSecurity } from '@/domain/auth/password-policy';
 import type {
@@ -17,7 +17,15 @@ const LazyAdminPortalModal = dynamic<AdminPortalModalProps>(
 
 const AVATAR_OPTIONS = ['SP', 'AT', 'GZ', 'KL', 'DM'] as const;
 const LEVEL_OPTIONS = ['Başlangıç', 'Orta Seviye', 'İleri Seviye'] as const;
-const GENDER_OPTIONS = ['Erkek', 'Kadın'] as const;
+const GENDER_OPTIONS = ['Belirtilmedi', 'Erkek', 'Kadın'] as const;
+
+function withCurrentOption(base: readonly string[], current: string): string[] {
+  const clean = current.trim();
+  if (!clean || base.includes(clean)) {
+    return [...base];
+  }
+  return [clean, ...base];
+}
 
 const INPUT_CLASS =
   'h-[40px] w-full rounded-lg border border-[rgba(167,139,250,0.18)] bg-[#121024] px-3 text-[13px] text-[#F8FAFC] placeholder:text-[#94A3B8] focus:border-[#8B5CF6] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#8B5CF6]';
@@ -116,7 +124,7 @@ export function ProfileView({
   const [editName, setEditName] = useState('');
   const [editAvatar, setEditAvatar] = useState<string>('SP');
   const [editLevel, setEditLevel] = useState<string>('Orta Seviye');
-  const [editGender, setEditGender] = useState<string>('Erkek');
+  const [editGender, setEditGender] = useState<string>('Belirtilmedi');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
@@ -159,8 +167,8 @@ export function ProfileView({
     if (!user) return;
     setEditName(user.name);
     setEditAvatar(deriveMonogram(user.avatar, user.name));
-    setEditLevel(user.level || 'Orta Seviye');
-    setEditGender(user.gender || 'Erkek');
+    setEditLevel(user.level.trim() || 'Orta Seviye');
+    setEditGender(user.gender.trim() || 'Belirtilmedi');
   }, [user]);
 
   // Sync local device keys cleanly whenever context updates.
@@ -176,6 +184,20 @@ export function ProfileView({
       setAdminOpen(false);
     }
   }, [isAdmin, adminOpen]);
+
+  const handleCloseAdmin = useCallback(() => {
+    setAdminOpen(false);
+  }, []);
+
+  const levelOptions = useMemo(
+    () => withCurrentOption(LEVEL_OPTIONS, user?.level ?? ''),
+    [user?.level]
+  );
+
+  const genderOptions = useMemo(
+    () => withCurrentOption(GENDER_OPTIONS, user?.gender ?? ''),
+    [user?.gender]
+  );
 
   const passwordCheck = useMemo(
     () =>
@@ -343,7 +365,9 @@ export function ProfileView({
           </div>
           <div className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
             <span className="text-[#94A3B8]">Cinsiyet</span>
-            <span className="font-medium text-[#F8FAFC]">{user.gender || 'Erkek'}</span>
+            <span className="font-medium text-[#F8FAFC]">
+              {user.gender.trim() || 'Belirtilmedi'}
+            </span>
           </div>
         </div>
 
@@ -432,7 +456,7 @@ export function ProfileView({
                     }}
                     className={INPUT_CLASS}
                   >
-                    {LEVEL_OPTIONS.map((lvl) => (
+                    {levelOptions.map((lvl) => (
                       <option key={lvl} value={lvl} className="bg-[#121024] text-[#F8FAFC]">
                         {lvl}
                       </option>
@@ -453,7 +477,7 @@ export function ProfileView({
                     }}
                     className={INPUT_CLASS}
                   >
-                    {GENDER_OPTIONS.map((g) => (
+                    {genderOptions.map((g) => (
                       <option key={g} value={g} className="bg-[#121024] text-[#F8FAFC]">
                         {g}
                       </option>
@@ -827,7 +851,7 @@ export function ProfileView({
       {isAdmin && adminOpen ? (
         <ActiveAdminModal
           open={adminOpen}
-          onClose={() => setAdminOpen(false)}
+          onClose={handleCloseAdmin}
           currentUser={user}
           isShadowMode={isShadowMode}
           adminRepo={adminRepo}

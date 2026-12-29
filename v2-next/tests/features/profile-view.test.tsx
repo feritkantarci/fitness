@@ -397,4 +397,54 @@ describe('ProfileView (Room 6)', () => {
     expect(screen.queryByRole('button', { name: 'Yönetici Portalı' })).not.toBeInTheDocument();
     expect(container.textContent ?? '').not.toMatch(PICTOGRAPHIC_RE);
   });
+
+  it('preserves Belirtilmedi gender default for Google sign-ups and unrecognized legacy values in selects', async () => {
+    const googleRepo = createFakeRepository({
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_google',
+        authUid: 'auth_google',
+        username: 'deniz.google',
+        name: 'Deniz Ak',
+        email: 'deniz@gmail.com',
+        role: 'athlete',
+        status: 'approved',
+        level: 'Uzman',
+        gender: 'Belirtilmedi',
+        avatar: 'SP',
+        mustChangePassword: false,
+      })),
+      getUserRoleCached: vi.fn(async () => ({ role: 'athlete' as const, appUid: 'usr_google' })),
+    });
+
+    renderProfile({
+      repository: googleRepo,
+      initialUser: { uid: 'auth_google', email: 'deniz@gmail.com', displayName: 'Deniz Ak' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Deniz Ak' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Belirtilmedi')).toBeInTheDocument();
+    expect(screen.getByText('Uzman')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Profil Ayarları/i }));
+
+    const genderSelect = screen.getByLabelText('Cinsiyet') as HTMLSelectElement;
+    const levelSelect = screen.getByLabelText('Seviye') as HTMLSelectElement;
+    expect(genderSelect.value).toBe('Belirtilmedi');
+    expect(levelSelect.value).toBe('Uzman');
+
+    fireEvent.change(genderSelect, { target: { value: 'Erkek' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Profili Kaydet' }));
+
+    await waitFor(() => {
+      expect(googleRepo.updateOwnProfile).toHaveBeenCalledWith('auth_google', 'usr_google', {
+        name: 'Deniz Ak',
+        avatar: 'SP',
+        level: 'Uzman',
+        gender: 'Erkek',
+      });
+    });
+  });
 });

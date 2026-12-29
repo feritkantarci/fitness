@@ -348,4 +348,120 @@ describe('AdminPortalModal (Rule 17 Compliant)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body.style.overflow).toBe('');
   });
+
+  it('keeps focus inside input and preserves return-focus when parent re-renders with a fresh onClose callback', async () => {
+    const adminRepo = createMockAdminRepo();
+    const opener = document.createElement('button');
+    opener.textContent = 'Portal Açıcı';
+    document.body.appendChild(opener);
+    opener.focus();
+
+    try {
+      const firstOnClose = vi.fn();
+      const { rerender } = render(
+        <AdminPortalModal
+          open={true}
+          onClose={firstOnClose}
+          currentUser={ADMIN_SESSION}
+          isShadowMode={false}
+          adminRepo={adminRepo}
+        />
+      );
+
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(within(dialog).getAllByTestId('admin-user-row')).toHaveLength(4);
+      });
+
+      fireEvent.click(within(dialog).getByRole('tab', { name: 'Hesaplar' }));
+      const baranRow = dialog.querySelector('[data-user-id="usr_baran"]') as HTMLElement;
+      fireEvent.click(within(baranRow).getByRole('button', { name: 'Düzenle' }));
+
+      const emailInput = within(baranRow).getByLabelText('E-posta');
+      emailInput.focus();
+      expect(document.activeElement).toBe(emailInput);
+
+      // Re-render parent with a new inline onClose reference while open.
+      const secondOnClose = vi.fn();
+      rerender(
+        <AdminPortalModal
+          open={true}
+          onClose={secondOnClose}
+          currentUser={ADMIN_SESSION}
+          isShadowMode={false}
+          adminRepo={adminRepo}
+        />
+      );
+
+      // Focus MUST stay on the email input (not stolen back to close button).
+      expect(document.activeElement).toBe(emailInput);
+
+      // Pressing Escape MUST call the latest onClose reference.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(firstOnClose).not.toHaveBeenCalled();
+      expect(secondOnClose).toHaveBeenCalledTimes(1);
+
+      // Closing restores focus back to the original opener outside the modal.
+      rerender(
+        <AdminPortalModal
+          open={false}
+          onClose={secondOnClose}
+          currentUser={ADMIN_SESSION}
+          isShadowMode={false}
+          adminRepo={adminRepo}
+        />
+      );
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
+  it('disables other rows Düzenle buttons while an identity save is in flight and guards completion state', async () => {
+    let resolveSave!: () => void;
+    const pendingSave = new Promise<void>((resolve) => {
+      resolveSave = resolve;
+    });
+    const adminRepo = createMockAdminRepo(createFixtureUsers(), {
+      updateAthleteIdentity: vi.fn(() => pendingSave),
+    });
+
+    render(
+      <AdminPortalModal
+        open={true}
+        onClose={vi.fn()}
+        currentUser={ADMIN_SESSION}
+        isShadowMode={false}
+        adminRepo={adminRepo}
+      />
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getAllByTestId('admin-user-row')).toHaveLength(4);
+    });
+
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Hesaplar' }));
+    const baranRow = dialog.querySelector('[data-user-id="usr_baran"]') as HTMLElement;
+    const zeynepRow = dialog.querySelector('[data-user-id="usr_zeynep"]') as HTMLElement;
+
+    fireEvent.click(within(baranRow).getByRole('button', { name: 'Düzenle' }));
+    fireEvent.change(within(baranRow).getByLabelText('E-posta'), {
+      target: { value: 'baran.guncel@example.com' },
+    });
+    fireEvent.click(within(baranRow).getByRole('button', { name: 'Kaydet' }));
+
+    // While updateAthleteIdentity is in flight, other rows' Düzenle buttons MUST be disabled.
+    const zeynepEditBtn = within(zeynepRow).getByRole('button', { name: 'Düzenle' });
+    expect(zeynepEditBtn).toBeDisabled();
+    expect(within(baranRow).getByRole('button', { name: 'Kaydet' })).toBeDisabled();
+    expect(within(baranRow).getByRole('button', { name: 'Vazgeç' })).toBeDisabled();
+
+    resolveSave();
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText('Düzenlenen Kişi: Baran Kaya')).not.toBeInTheDocument();
+    });
+    expect(within(zeynepRow).getByRole('button', { name: 'Düzenle' })).toBeEnabled();
+  });
 });
