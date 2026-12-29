@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { evaluatePasswordSecurity } from '@/domain/auth/password-policy';
 import { isValidUsernameDocId, toUsernameDocId } from '@/domain/auth/username-codec';
 import { useAuth } from './AuthContext';
@@ -11,6 +11,7 @@ export type LoginViewMode = 'login' | 'register' | 'reset';
 export interface LoginViewProps {
   initialMode?: LoginViewMode;
   onAuthenticated?: () => void;
+  onReturnToMode?: (mode: 'login' | 'register') => void;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -150,6 +151,7 @@ const SECONDARY_BUTTON_CLASS =
 export function LoginView({
   initialMode = 'login',
   onAuthenticated,
+  onReturnToMode,
 }: LoginViewProps): React.ReactElement {
   const {
     status,
@@ -167,6 +169,10 @@ export function LoginView({
   const idPrefix = useId();
   const [mode, setMode] = useState<LoginViewMode>(initialMode);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [localError, setLocalError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -198,13 +204,17 @@ export function LoginView({
     clearAuthError();
   };
 
-  const handleReturnToMode = async (targetMode: LoginViewMode): Promise<void> => {
+  const handleReturnToMode = async (targetMode: 'login' | 'register'): Promise<void> => {
     setSubmitting(true);
     setLocalError(null);
     setInfoMessage(null);
     try {
       await signOut();
-      setMode(targetMode);
+      if (onReturnToMode) {
+        onReturnToMode(targetMode);
+      } else {
+        setMode(targetMode);
+      }
     } finally {
       setSubmitting(false);
     }

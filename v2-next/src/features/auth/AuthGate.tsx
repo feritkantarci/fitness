@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React from 'react';
 import { useAuth } from './AuthContext';
 import { LoginView } from './LoginView';
@@ -12,6 +13,7 @@ export interface AuthGateProps {
 
 export function AuthGate({ children, title = 'Giriş Gerekli' }: AuthGateProps): React.ReactElement {
   const { status } = useAuth();
+  const router = useRouter();
 
   if (status === 'loading') {
     return (
@@ -59,7 +61,13 @@ export function AuthGate({ children, title = 'Giriş Gerekli' }: AuthGateProps):
     status === 'rejected' ||
     status === 'needs_password_upgrade'
   ) {
-    return <LoginView />;
+    return (
+      <LoginView
+        onReturnToMode={(mode) => {
+          router.push(mode === 'register' ? '/login?mode=register' : '/login');
+        }}
+      />
+    );
   }
 
   return <>{children}</>;

@@ -2,7 +2,8 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppShell } from '@/components/shell/AppShell';
 import type { AuthUserIdentity } from '@/data/firebase/auth-repository';
 import {
   AuthProvider,
@@ -11,7 +12,22 @@ import {
 import { AuthGate } from '@/features/auth/AuthGate';
 import { LoginView } from '@/features/auth/LoginView';
 
+const routerPushMock = vi.fn();
+const routerReplaceMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: routerPushMock,
+    replace: routerReplaceMock,
+  }),
+}));
+
 const PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
+
+beforeEach(() => {
+  routerPushMock.mockClear();
+  routerReplaceMock.mockClear();
+});
 
 afterEach(() => {
   cleanup();
@@ -363,5 +379,117 @@ describe('LoginView and AuthGate', () => {
       expect(repository.signInWithCredentials).toHaveBeenCalledWith('sporcu', 'Yanlis!123');
       expect(screen.getByRole('alert')).toHaveTextContent('Kullanıcı adı veya şifre hatalı.');
     });
+  });
+
+  it('signs out and navigates to /login?mode=register when clicking Tekrar Başvur inside AuthGate', async () => {
+    const signOutCurrentUser = vi.fn(async () => {});
+    const rejectedRepo = createFakeRepository({
+      signOutCurrentUser,
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_r2',
+        email: 'red2@example.com',
+        username: 'red2',
+        name: 'Deniz Ak',
+        status: 'rejected',
+      })),
+    });
+
+    renderWithAuth(
+      <AuthGate>
+        <div>Gizli İçerik</div>
+      </AuthGate>,
+      {
+        repository: rejectedRepo,
+        initialUser: { uid: 'fb-r2', email: 'red2@example.com' },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Başvuru Reddedildi' })).toBeInTheDocument();
+    });
+
+    signOutCurrentUser.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Tekrar Başvur' }));
+
+    await waitFor(() => {
+      expect(signOutCurrentUser).toHaveBeenCalledTimes(1);
+      expect(routerPushMock).toHaveBeenCalledWith('/login?mode=register');
+    });
+  });
+
+  it('signs out and navigates to /login when clicking Giriş Ekranına Dön from pending_approval inside AuthGate', async () => {
+    const signOutCurrentUser = vi.fn(async () => {});
+    const pendingRepo = createFakeRepository({
+      signOutCurrentUser,
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_p2',
+        email: 'bekleyen2@example.com',
+        username: 'bekleyen2',
+        name: 'Ece Yılmaz',
+        status: 'pending',
+      })),
+    });
+
+    renderWithAuth(
+      <AuthGate>
+        <div>Gizli İçerik</div>
+      </AuthGate>,
+      {
+        repository: pendingRepo,
+        initialUser: { uid: 'fb-p2', email: 'bekleyen2@example.com' },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Onay Bekleniyor' })).toBeInTheDocument();
+    });
+
+    signOutCurrentUser.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş Ekranına Dön' }));
+
+    await waitFor(() => {
+      expect(signOutCurrentUser).toHaveBeenCalledTimes(1);
+      expect(routerPushMock).toHaveBeenCalledWith('/login');
+    });
+  });
+
+  it('truncates AppShell subtitle cleanly and caps authenticated admin header link at mobile width', async () => {
+    const adminRepo = createFakeRepository({
+      getUserProfileDoc: vi.fn(async () => ({
+        id: 'usr_admin_1',
+        email: 'admin@example.com',
+        username: 'yonetici',
+        name: 'Abdurrahman Uzunisimsoyisim',
+        status: 'approved',
+      })),
+      getUserRoleCached: vi.fn(async () => ({ role: 'admin' as const, appUid: 'usr_admin_1' })),
+    });
+
+    const { container } = renderWithAuth(
+      <AppShell activeTab="library">
+        <div>İçerik</div>
+      </AppShell>,
+      {
+        repository: adminRepo,
+        initialUser: { uid: 'fb-admin-1', email: 'admin@example.com' },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Abdurrahman Uzunisimsoyisim/ })).toBeInTheDocument();
+    });
+
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+    const brand = screen.getByText('ÇELİK KODU');
+    const subtitle = screen.getByText('KÜTÜPHANE • v2');
+    const accountLink = container.querySelector('header [data-header-action="account"]');
+
+    expect(brand.className).toContain('shrink-0');
+    expect(subtitle.className).toContain('min-w-0');
+    expect(subtitle.className).toContain('truncate');
+    expect(accountLink?.className).toContain('max-w-[96px]');
+    expect(screen.getByText('Yönetici')).toHaveClass('sr-only');
+    expect(header?.textContent ?? '').not.toMatch(PICTOGRAPHIC_RE);
   });
 });

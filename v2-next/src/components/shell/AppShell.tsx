@@ -125,11 +125,11 @@ export function AppShell({
           <div className="flex min-w-0 items-baseline gap-2">
             <span
               translate="no"
-              className="whitespace-nowrap text-[15px] font-bold tracking-[0.06em] text-[#F8FAFC]"
+              className="shrink-0 whitespace-nowrap text-[15px] font-bold tracking-[0.06em] text-[#F8FAFC]"
             >
               ÇELİK KODU
             </span>
-            <span className="whitespace-nowrap text-[11px] font-medium text-[#94A3B8]">
+            <span className="min-w-0 truncate whitespace-nowrap text-[11px] font-medium text-[#94A3B8]">
               {activeDef.headerSubtitle}
             </span>
           </div>
@@ -139,7 +139,7 @@ export function AppShell({
               <Link
                 href="/profile"
                 data-header-action="account"
-                className="inline-flex h-[34px] max-w-[108px] items-center gap-1.5 rounded-md border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[12px] font-medium text-[#F8FAFC] transition-colors hover:border-[rgba(167,139,250,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
+                className="inline-flex h-[34px] max-w-[96px] items-center gap-1.5 rounded-md border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[12px] font-medium text-[#F8FAFC] transition-colors hover:border-[rgba(167,139,250,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6]"
               >
                 {isAdmin ? (
                   <>
