@@ -109,13 +109,9 @@ function resolveStatus(rawStatus: unknown): 'approved' | 'pending' | 'rejected' 
   return 'pending';
 }
 
-function resolveRole(
-  roleDoc: Record<string, unknown> | null,
-  profileDoc: Record<string, unknown>
-): 'athlete' | 'admin' {
-  const docRole = roleDoc?.role;
-  if (docRole === 'admin' || docRole === 'athlete') return docRole;
-  return profileDoc.role === 'admin' ? 'admin' : 'athlete';
+function resolveRole(roleDoc: Record<string, unknown> | null): 'athlete' | 'admin' {
+  // Fail closed: only trust server/admin-controlled user_roles for admin elevation.
+  return roleDoc?.role === 'admin' ? 'admin' : 'athlete';
 }
 
 export function resolveGoogleSignInOutcome(
@@ -168,7 +164,7 @@ export function resolveGoogleSignInOutcome(
       appUid,
       authUid,
       email: normalizedEmail,
-      role: resolveRole(params.existingRoleDoc, profile),
+      role: resolveRole(params.existingRoleDoc),
       username,
       name,
     };

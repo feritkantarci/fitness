@@ -147,16 +147,14 @@ describe('auth-repository', () => {
     }
   });
 
-  it('creates firestore.rules-valid pending docs on new Google Sign-In and preserves existingRoleDoc.appUid', async () => {
+  it('creates firestore.rules-valid pending docs on fresh Google Sign-In', async () => {
     const { deps, store } = createFakeAuthDeps({
       signInWithGooglePopup: vi.fn(async () => ({
-        uid: 'fb_google_42',
+        uid: 'fb_google_fresh',
         email: 'mehmet.kaya@example.com',
         displayName: 'Mehmet Kaya',
       })),
     });
-    // Simulate interrupted signup recovery where user_roles already exists with custom appUid
-    store.roles.set('fb_google_42', { role: 'athlete', appUid: 'usr_existing_42' });
     store.usernames.set('mehmet.kaya', { authUid: 'other_uid', appUid: 'usr_other', authEmail: 'ck1:xx' });
 
     const repo = createAuthRepository(deps);
@@ -170,14 +168,109 @@ describe('auth-repository', () => {
     const unameCall = (deps.setUsernameDoc as ReturnType<typeof vi.fn>).mock.calls[0];
 
     expect(roleWritten.role).toBe('athlete');
-    expect(roleWritten.appUid).toBe('usr_existing_42');
-    expect(profileWritten.id).toBe('usr_existing_42');
-    expect(profileWritten.authUid).toBe('fb_google_42');
+    expect(roleWritten.appUid).toBe('usr_fb_google_fresh');
+    expect(profileWritten.id).toBe('usr_fb_google_fresh');
+    expect(profileWritten.authUid).toBe('fb_google_fresh');
     expect(profileWritten.status).toBe('pending');
     expect(profileWritten.role).toBe('athlete');
     expect(unameCall?.[0]).toBe('mehmet.kaya2');
-    expect(unameCall?.[1].appUid).toBe('usr_existing_42');
+    expect(unameCall?.[1].appUid).toBe('usr_fb_google_fresh');
     expect(String(unameCall?.[1].authEmail)).toMatch(/^ck1:/);
+  });
+
+  it('uses outcome.appUid and skips rewriting existing user_roles during Google recovery (including usr_admin guard)', async () => {
+    // Case A: valid existingRoleDoc appUid preserved without overwriting user_roles
+    const recoveryA = createFakeAuthDeps({
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_google_42',
+        email: 'rec42@example.com',
+        displayName: 'Rec User',
+      })),
+    });
+    recoveryA.store.roles.set('fb_google_42', { role: 'athlete', appUid: 'usr_existing_42' });
+    const resA = await createAuthRepository(recoveryA.deps).signInWithGoogle();
+    expect(resA.status).toBe('pending_approval');
+    expect(recoveryA.deps.setUserRoleDoc).not.toHaveBeenCalled();
+    expect(
+      ((recoveryA.deps.setUserProfileDoc as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as Record<string, unknown>).id
+    ).toBe('usr_existing_42');
+
+    // Case B: corrupted/reserved existingRoleDoc.appUid === 'usr_admin' ignored via outcome.appUid
+    const recoveryB = createFakeAuthDeps({
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_google_99',
+        email: 'rec99@example.com',
+        displayName: 'Rec Guarded',
+      })),
+    });
+    recoveryB.store.roles.set('fb_google_99', { role: 'athlete', appUid: 'usr_admin' });
+    const resB = await createAuthRepository(recoveryB.deps).signInWithGoogle();
+    expect(resB.status).toBe('pending_approval');
+    expect(recoveryB.deps.setUserRoleDoc).not.toHaveBeenCalled();
+    const profileB = (recoveryB.deps.setUserProfileDoc as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as Record<
+      string,
+      unknown
+    >;
+    expect(profileB.id).toBe('usr_fb_google_99');
+  });
+
+  it('never elevates profileDoc.role === admin on Google Sign-In when user_roles is missing or athlete', async () => {
+    const { deps, store } = createFakeAuthDeps({
+      signInWithGooglePopup: vi.fn(async () => ({
+        uid: 'fb_spoof',
+        email: 'spoof@example.com',
+        displayName: 'Spoof User',
+      })),
+    });
+    store.profiles.set('fb_spoof', {
+      id: 'usr_fb_spoof',
+      authUid: 'fb_spoof',
+      username: 'spoof',
+      name: 'Spoof User',
+      role: 'admin',
+      status: 'approved',
+    });
+
+    const repo = createAuthRepository(deps);
+    const res = await repo.signInWithGoogle();
+    expect(res.status).toBe('approved');
+    if (res.status === 'approved') {
+      expect(res.role).toBe('athlete');
+    }
+  });
+
+  it('signs out and returns error on transient Firestore read failures during login, Google Sign-In, and password upgrade', async () => {
+    const loginDeps = createFakeAuthDeps({
+      getUserProfileDoc: vi.fn(async () => {
+        throw new Error('offline');
+      }),
+    });
+    const loginRes = await createAuthRepository(loginDeps.deps).signInWithCredentials(
+      'ayse@example.com',
+      'StrongPass9'
+    );
+    expect(loginRes.status).toBe('error');
+    expect(loginDeps.deps.signOut).toHaveBeenCalledTimes(1);
+
+    const googleDeps = createFakeAuthDeps({
+      getUserRoleDoc: vi.fn(async () => {
+        throw new Error('unavailable');
+      }),
+    });
+    const googleRes = await createAuthRepository(googleDeps.deps).signInWithGoogle();
+    expect(googleRes.status).toBe('error');
+    expect(googleDeps.deps.signOut).toHaveBeenCalledTimes(1);
+
+    const upgradeDeps = createFakeAuthDeps({
+      getUserProfileDoc: vi.fn(async () => {
+        throw new Error('timeout');
+      }),
+    });
+    const upgradeRes = await createAuthRepository(upgradeDeps.deps).upgradeCurrentPassword(
+      'Celik!2026NewStrong'
+    );
+    expect(upgradeRes.ok).toBe(false);
+    expect(upgradeDeps.deps.updateCurrentPassword).not.toHaveBeenCalled();
   });
 
   it('returns email_collision without overwriting profile on auth/account-exists-with-different-credential', async () => {
@@ -319,5 +412,45 @@ describe('auth-repository', () => {
     expect(blockedRes.error).toMatch(/Salt-Okunur/i);
     expect(guardedDeps.setUserProfileDoc).not.toHaveBeenCalled();
     expect(guardedDeps.deleteCurrentAuthUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes usernames doc before user_roles/user_profiles and aborts cleanly on username race', async () => {
+    const order: string[] = [];
+    const { deps } = createFakeAuthDeps({
+      setUsernameDoc: vi.fn(async () => {
+        order.push('username');
+      }),
+      setUserRoleDoc: vi.fn(async () => {
+        order.push('role');
+      }),
+      setUserProfileDoc: vi.fn(async () => {
+        order.push('profile');
+      }),
+    });
+    const okRes = await createAuthRepository(deps).registerAthleteApplication({
+      name: 'Deniz Kara',
+      username: 'deniz.kara',
+      email: 'deniz@example.com',
+      password: 'Celik!2026Strong',
+    });
+    expect(okRes).toEqual({ ok: true, status: 'pending' });
+    expect(order[0]).toBe('username');
+    expect(order.slice(1).sort()).toEqual(['profile', 'role']);
+
+    const raceDeps = createFakeAuthDeps({
+      setUsernameDoc: vi.fn(async () => {
+        throw new Error('already-exists');
+      }),
+    });
+    const raceRes = await createAuthRepository(raceDeps.deps).registerAthleteApplication({
+      name: 'Deniz Kara',
+      username: 'deniz.kara',
+      email: 'deniz@example.com',
+      password: 'Celik!2026Strong',
+    });
+    expect(raceRes.ok).toBe(false);
+    expect(raceDeps.deps.setUserRoleDoc).not.toHaveBeenCalled();
+    expect(raceDeps.deps.setUserProfileDoc).not.toHaveBeenCalled();
+    expect(raceDeps.deps.deleteCurrentAuthUser).toHaveBeenCalledTimes(1);
   });
 });

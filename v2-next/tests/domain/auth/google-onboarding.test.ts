@@ -68,6 +68,29 @@ describe('resolveGoogleSignInOutcome', () => {
     if (activeAdmin.status === 'approved') {
       expect(activeAdmin.role).toBe('admin');
     }
+
+    // Fail-closed: profileDoc.role === 'admin' must never elevate without user_roles.role === 'admin'.
+    const spoofedMissingRole = resolveGoogleSignInOutcome({
+      authUid: 'sp1',
+      email: 'spoof@example.com',
+      existingProfile: { id: 'usr_sp1', role: 'admin', status: 'approved', username: 'sp1', name: 'Spoof' },
+      existingRoleDoc: null,
+    });
+    expect(spoofedMissingRole.status).toBe('approved');
+    if (spoofedMissingRole.status === 'approved') {
+      expect(spoofedMissingRole.role).toBe('athlete');
+    }
+
+    const spoofedAthleteRole = resolveGoogleSignInOutcome({
+      authUid: 'sp2',
+      email: 'spoof2@example.com',
+      existingProfile: { id: 'usr_sp2', role: 'admin', status: 'approved', username: 'sp2', name: 'Spoof 2' },
+      existingRoleDoc: { role: 'athlete', appUid: 'usr_sp2' },
+    });
+    expect(spoofedAthleteRole.status).toBe('approved');
+    if (spoofedAthleteRole.status === 'approved') {
+      expect(spoofedAthleteRole.role).toBe('athlete');
+    }
   });
 
   it('returns pending for pending accounts', () => {

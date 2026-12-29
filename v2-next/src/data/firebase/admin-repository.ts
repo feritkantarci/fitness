@@ -13,6 +13,7 @@ import {
   type AdminUserRecord,
 } from '@/domain/auth/user-list-rules';
 import {
+  decodeUsernameAuthEmail,
   encodeUsernameAuthEmail,
   isValidUsernameDocId,
   toUsernameDocId,
@@ -168,22 +169,25 @@ export function createAdminRepository(deps: AdminRepositoryDeps) {
     }
 
     if (status === 'rejected') {
-      if (cleanTargetUid === verified.authUid) {
-        throw new Error('Kendi yönetici hesabınızı reddedemezsiniz.');
-      }
       const [targetRole, targetProfile] = await Promise.all([
         deps.getUserRoleDoc(cleanTargetUid),
         deps.getUserProfileDoc(cleanTargetUid),
       ]);
-      const targetAppUid =
-        (typeof targetRole?.appUid === 'string' && targetRole.appUid.trim()) ||
-        (typeof targetProfile?.id === 'string' && targetProfile.id.trim()) ||
-        null;
-      if (targetAppUid === verified.appUid || targetAppUid === adminAppUid) {
+      const roleAppUid = typeof targetRole?.appUid === 'string' ? targetRole.appUid.trim() : '';
+      const profileAppUid = typeof targetProfile?.id === 'string' ? targetProfile.id.trim() : '';
+      const isSelfTarget =
+        cleanTargetUid === verified.authUid ||
+        (roleAppUid !== '' && (roleAppUid === verified.appUid || roleAppUid === adminAppUid)) ||
+        (profileAppUid !== '' &&
+          (profileAppUid === verified.appUid || profileAppUid === adminAppUid));
+      if (roleAppUid === 'usr_admin' || profileAppUid === 'usr_admin') {
+        throw new Error('Ana yönetici hesabı reddedilemez.');
+      }
+      if (isSelfTarget) {
         throw new Error('Kendi yönetici hesabınızı reddedemezsiniz.');
       }
-      if (targetAppUid === 'usr_admin') {
-        throw new Error('Ana yönetici hesabı reddedilemez.');
+      if (targetRole?.role === 'admin' || targetProfile?.role === 'admin') {
+        throw new Error('Önce yönetici yetkisini kaldırın.');
       }
     }
 
@@ -234,9 +238,21 @@ export function createAdminRepository(deps: AdminRepositoryDeps) {
     }
 
     const existingProfile = await deps.getUserProfileDoc(targetAuthUid);
-    const fallbackAuthEmail =
-      normalizedEmail ||
-      (typeof existingProfile?.fbAuthEmail === 'string' && existingProfile.fbAuthEmail.trim()) ||
+    let oldUsernameAuthEmail = '';
+    if (oldUname && oldUname !== 'admin' && isValidUsernameDocId(oldUname)) {
+      const oldMapping = await deps.getUsernameDoc(oldUname);
+      if (oldMapping && typeof oldMapping.authEmail === 'string') {
+        oldUsernameAuthEmail = decodeUsernameAuthEmail(oldMapping.authEmail);
+      }
+    }
+    const existingFbAuthEmail =
+      typeof existingProfile?.fbAuthEmail === 'string'
+        ? existingProfile.fbAuthEmail.trim().toLowerCase()
+        : '';
+    // Preserve the real Firebase Auth login email; contact email edits must never break username login.
+    const preservedAuthEmail =
+      existingFbAuthEmail ||
+      oldUsernameAuthEmail ||
       `${targetUser.id}@auth.celikkodu.app`;
 
     const nowMs = now();
@@ -244,25 +260,32 @@ export function createAdminRepository(deps: AdminRepositoryDeps) {
       username: newUname,
       name: normalizedName,
       email: normalizedEmail || null,
-      ...(normalizedEmail ? { fbAuthEmail: normalizedEmail } : {}),
       updatedAt: nowMs,
     });
 
-    await deps.setUserProfileDoc(targetAuthUid, profilePatch);
-
+    // Reserve/write new usernames mapping FIRST so a failure never leaves user_profiles out of sync.
     if (newUname !== 'admin' && isValidUsernameDocId(newUname)) {
       const usernamePatch = sanitizePayload({
         authUid: targetAuthUid,
         appUid: targetUser.id,
-        authEmail: encodeUsernameAuthEmail(fallbackAuthEmail),
+        authEmail: encodeUsernameAuthEmail(preservedAuthEmail),
         updatedAt: nowMs,
       });
       await deps.setUsernameDoc(newUname, usernamePatch);
+    }
 
-      // Delete old mapping strictly after the new mapping write succeeds.
-      if (oldUname && oldUname !== newUname && oldUname !== 'admin' && isValidUsernameDocId(oldUname)) {
-        await deps.deleteUsernameDoc(oldUname);
-      }
+    await deps.setUserProfileDoc(targetAuthUid, profilePatch);
+
+    // Delete old mapping strictly after both new username mapping and profile update succeed.
+    if (
+      newUname !== 'admin' &&
+      isValidUsernameDocId(newUname) &&
+      oldUname &&
+      oldUname !== newUname &&
+      oldUname !== 'admin' &&
+      isValidUsernameDocId(oldUname)
+    ) {
+      await deps.deleteUsernameDoc(oldUname);
     }
 
     patchCache(targetAuthUid, (u) => ({
@@ -293,26 +316,30 @@ export function createAdminRepository(deps: AdminRepositoryDeps) {
       deps.getUserRoleDoc(cleanTargetUid),
       deps.getUserProfileDoc(cleanTargetUid),
     ]);
-    const targetAppUid =
-      (typeof targetRoleDoc?.appUid === 'string' && targetRoleDoc.appUid.trim()) ||
-      (typeof targetProfile?.id === 'string' && targetProfile.id.trim()) ||
-      null;
+    const roleAppUid = typeof targetRoleDoc?.appUid === 'string' ? targetRoleDoc.appUid.trim() : '';
+    const profileAppUid = typeof targetProfile?.id === 'string' ? targetProfile.id.trim() : '';
+    const targetAppUid = roleAppUid || profileAppUid || null;
     const targetEmail =
       (typeof targetRoleDoc?.email === 'string' && targetRoleDoc.email.trim().toLowerCase()) ||
       (typeof targetProfile?.email === 'string' && targetProfile.email.trim().toLowerCase()) ||
       null;
 
     if (role !== 'admin') {
-      if (
+      const isSelfTarget =
         cleanTargetUid === verified.authUid ||
-        targetAppUid === verified.appUid ||
-        targetAppUid === adminAppUid
-      ) {
-        throw new Error('Kendi yönetici yetkinizi düşüremezsiniz.');
-      }
-      if (targetAppUid === 'usr_admin') {
+        (roleAppUid !== '' && (roleAppUid === verified.appUid || roleAppUid === adminAppUid)) ||
+        (profileAppUid !== '' &&
+          (profileAppUid === verified.appUid || profileAppUid === adminAppUid));
+      if (roleAppUid === 'usr_admin' || profileAppUid === 'usr_admin') {
         throw new Error('Ana yönetici hesabının yetkisi düşürülemez.');
       }
+      if (isSelfTarget) {
+        throw new Error('Kendi yönetici yetkinizi düşüremezsiniz.');
+      }
+    }
+
+    if (!targetProfile) {
+      throw new Error('Hedef sporcu profili bulunamadı.');
     }
 
     const nowMs = now();

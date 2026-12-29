@@ -4,6 +4,10 @@ import {
   type AdminRepositoryDeps,
 } from '@/data/firebase/admin-repository';
 import type { AdminUserRecord } from '@/domain/auth/user-list-rules';
+import {
+  decodeUsernameAuthEmail,
+  encodeUsernameAuthEmail,
+} from '@/domain/auth/username-codec';
 
 function createFakeAdminDeps(
   overrides: Partial<AdminRepositoryDeps> = {}
@@ -176,10 +180,73 @@ describe('admin-repository', () => {
     expect(String(store.usernames.get('ayse.yilmaz')?.authEmail)).toMatch(/^ck1:/);
   });
 
-  it('does not delete old username doc when creating new username mapping fails', async () => {
+  it('preserves fbAuthEmail and old ck1: login mapping when editing contact email and username', async () => {
+    const { deps, store } = createFakeAdminDeps();
+    const originalLoginEmail = 'usr_ayse@auth.celikkodu.app';
+    store.profiles.set('fb_ayse', {
+      ...store.profiles.get('fb_ayse'),
+      fbAuthEmail: originalLoginEmail,
+      email: 'old.contact@example.com',
+    });
+    store.usernames.set('ayse', {
+      authUid: 'fb_ayse',
+      appUid: 'usr_ayse',
+      authEmail: encodeUsernameAuthEmail(originalLoginEmail),
+    });
+
+    const repo = createAdminRepository(deps);
+    const allUsers = await repo.listAllUsersForAdmin('usr_admin');
+    const ayse = allUsers.find((u) => u.id === 'usr_ayse') as AdminUserRecord;
+
+    await repo.updateAthleteIdentity(
+      'usr_admin',
+      ayse,
+      { username: 'ayse.yilmaz', name: 'Ayşe Yılmaz', email: 'new.contact@gmail.com' },
+      allUsers
+    );
+
+    expect(store.profiles.get('fb_ayse')?.email).toBe('new.contact@gmail.com');
+    expect(store.profiles.get('fb_ayse')?.fbAuthEmail).toBe(originalLoginEmail);
+    expect(
+      decodeUsernameAuthEmail(String(store.usernames.get('ayse.yilmaz')?.authEmail ?? ''))
+    ).toBe(originalLoginEmail);
+
+    // Fallback: when fbAuthEmail is absent on profile, preserve decoded usernames/{oldUname}.authEmail
+    const realLoginEmail = 'real.login@example.com';
+    store.profiles.set('fb_mehmet', {
+      ...store.profiles.get('fb_mehmet'),
+      fbAuthEmail: '',
+      email: 'old.m@example.com',
+    });
+    store.usernames.set('mehmet.kaya', {
+      authUid: 'fb_mehmet',
+      appUid: 'usr_mehmet',
+      authEmail: encodeUsernameAuthEmail(realLoginEmail),
+    });
+    const mehmet = (await repo.listAllUsersForAdmin('usr_admin')).find(
+      (u) => u.id === 'usr_mehmet'
+    ) as AdminUserRecord;
+    await repo.updateAthleteIdentity(
+      'usr_admin',
+      mehmet,
+      { username: 'mehmet.yeni', name: 'Mehmet Kaya', email: 'different.contact@gmail.com' },
+      await repo.listAllUsersForAdmin('usr_admin')
+    );
+    expect(
+      decodeUsernameAuthEmail(String(store.usernames.get('mehmet.yeni')?.authEmail ?? ''))
+    ).toBe(realLoginEmail);
+    expect(store.profiles.get('fb_mehmet')?.fbAuthEmail).toBe('');
+  });
+
+  it('reserves usernames/{newUname} before mutating user_profiles and aborts without touching profile or old username on failure', async () => {
+    const order: string[] = [];
     const { deps, store } = createFakeAdminDeps({
       setUsernameDoc: vi.fn(async () => {
+        order.push('username');
         throw new Error('network failed');
+      }),
+      setUserProfileDoc: vi.fn(async () => {
+        order.push('profile');
       }),
     });
     const repo = createAdminRepository(deps);
@@ -194,8 +261,60 @@ describe('admin-repository', () => {
         allUsers
       )
     ).rejects.toThrow(/network failed/);
+    expect(order).toEqual(['username']);
+    expect(deps.setUserProfileDoc).not.toHaveBeenCalled();
     expect(deps.deleteUsernameDoc).not.toHaveBeenCalled();
     expect(store.usernames.has('ayse')).toBe(true);
+  });
+
+  it('enforces dual usr_admin check, blocks rejecting active co-admins, and blocks setUserRole drift on missing profile', async () => {
+    const { deps, store } = createFakeAdminDeps();
+    // Co-admin account
+    store.roles.set('fb_co_admin', { role: 'admin', appUid: 'usr_co_admin', email: 'co@example.com' });
+    store.profiles.set('fb_co_admin', {
+      id: 'usr_co_admin',
+      authUid: 'fb_co_admin',
+      username: 'coadmin',
+      name: 'Yardımcı Yönetici',
+      role: 'admin',
+      status: 'approved',
+    });
+    // Mismatched usr_admin markers (profile says usr_admin, role says usr_other)
+    store.roles.set('fb_mixed_1', { role: 'athlete', appUid: 'usr_other' });
+    store.profiles.set('fb_mixed_1', {
+      id: 'usr_admin',
+      authUid: 'fb_mixed_1',
+      role: 'athlete',
+      status: 'approved',
+    });
+    // Mismatched usr_admin markers (role says usr_admin, profile says usr_other)
+    store.roles.set('fb_mixed_2', { role: 'athlete', appUid: 'usr_admin' });
+    store.profiles.set('fb_mixed_2', {
+      id: 'usr_other',
+      authUid: 'fb_mixed_2',
+      role: 'athlete',
+      status: 'approved',
+    });
+    // Orphan role without profile doc
+    store.roles.set('fb_no_profile', { role: 'athlete', appUid: 'usr_no_profile' });
+
+    const repo = createAdminRepository(deps);
+
+    await expect(repo.setUserApprovalStatus('usr_admin', 'fb_co_admin', 'rejected')).rejects.toThrow(
+      /yönetici yetkisini kaldırın/i
+    );
+    await expect(repo.setUserRole('usr_admin', 'fb_mixed_1', 'athlete')).rejects.toThrow(/Ana yönetici/i);
+    await expect(repo.setUserRole('usr_admin', 'fb_mixed_2', 'athlete')).rejects.toThrow(/Ana yönetici/i);
+    await expect(repo.setUserApprovalStatus('usr_admin', 'fb_mixed_1', 'rejected')).rejects.toThrow(
+      /Ana yönetici/i
+    );
+    await expect(repo.setUserApprovalStatus('usr_admin', 'fb_mixed_2', 'rejected')).rejects.toThrow(
+      /Ana yönetici/i
+    );
+    await expect(repo.setUserRole('usr_admin', 'fb_no_profile', 'admin')).rejects.toThrow(
+      /profili bulunamadı/i
+    );
+    expect(deps.setUserRoleDoc).not.toHaveBeenCalled();
   });
 
   it('blocks demoting self or usr_admin and rejecting self or usr_admin', async () => {

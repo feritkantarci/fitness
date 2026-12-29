@@ -350,10 +350,22 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       };
     }
 
-    const [profileDoc, roleInfo] = await Promise.all([
-      deps.getUserProfileDoc(user.uid),
-      getUserRoleCached(user.uid),
-    ]);
+    let profileDoc: Record<string, unknown> | null;
+    let roleInfo: UserRoleInfo | null;
+    try {
+      [profileDoc, roleInfo] = await Promise.all([
+        deps.getUserProfileDoc(user.uid),
+        getUserRoleCached(user.uid),
+      ]);
+    } catch (err) {
+      await deps.signOut().catch(() => {});
+      clearRoleCache(user.uid);
+      return {
+        status: 'error',
+        message: 'Hesap bilgileri doğrulanamadı. Lütfen tekrar deneyin.',
+        errorCode: extractErrorCode(err) || undefined,
+      };
+    }
 
     if (!profileDoc) {
       await deps.signOut().catch(() => {});
@@ -482,17 +494,28 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       };
     }
 
-    const [existingProfile, existingRoleDoc] = await Promise.all([
-      deps.getUserProfileDoc(user.uid),
-      deps.getUserRoleDoc(user.uid),
-    ]);
-
+    let existingProfile: Record<string, unknown> | null;
+    let existingRoleDoc: Record<string, unknown> | null;
     let emailBelongsToOtherProfile = false;
-    if (!existingProfile && deps.findProfileByEmail) {
-      const otherProfile = await deps.findProfileByEmail(email).catch(() => null);
-      if (otherProfile && String(otherProfile.authUid ?? '') !== user.uid) {
-        emailBelongsToOtherProfile = true;
+    try {
+      [existingProfile, existingRoleDoc] = await Promise.all([
+        deps.getUserProfileDoc(user.uid),
+        deps.getUserRoleDoc(user.uid),
+      ]);
+      if (!existingProfile && deps.findProfileByEmail) {
+        const otherProfile = await deps.findProfileByEmail(email).catch(() => null);
+        if (otherProfile && String(otherProfile.authUid ?? '') !== user.uid) {
+          emailBelongsToOtherProfile = true;
+        }
       }
+    } catch (err) {
+      await deps.signOut().catch(() => {});
+      clearRoleCache(user.uid);
+      return {
+        status: 'error',
+        message: 'Hesap bilgileri doğrulanamadı. Lütfen tekrar deneyin.',
+        errorCode: extractErrorCode(err) || undefined,
+      };
     }
 
     const outcome = resolveGoogleSignInOutcome({
@@ -531,47 +554,53 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
     }
 
     if (outcome.status === 'approved') {
+      // Fail closed: require user_roles.role === 'admin' for admin privileges.
+      const verifiedRole: 'athlete' | 'admin' =
+        existingRoleDoc?.role === 'admin' ? 'admin' : 'athlete';
       if (existingProfile?.mustChangePassword === true) {
         return {
           status: 'needs_password_upgrade',
           appUid: outcome.appUid,
           authUid: outcome.authUid,
           email: outcome.email,
-          role: outcome.role,
+          role: verifiedRole,
           username: outcome.username,
           name: outcome.name,
           message: 'Devam etmek için geçici şifrenizi yenilemeniz gerekiyor.',
         };
       }
-      return outcome;
+      return {
+        ...outcome,
+        role: verifiedRole,
+      };
     }
 
     // New pending registration via Google Sign-In
     try {
       assertCloudWriteAllowed(outcome.appUid, 'google-register-pending', deps.writeGuardConfig);
       const username = await pickAvailableUsername(outcome.email, outcome.suggestedName);
-      const existingAppUid =
-        typeof existingRoleDoc?.appUid === 'string' && existingRoleDoc.appUid.trim()
-          ? existingRoleDoc.appUid.trim()
-          : null;
+      // Use validated non-usr_admin appUid from resolveGoogleSignInOutcome during recovery.
       const docs = buildNewAthleteFirestoreDocs({
         authUid: outcome.authUid,
-        existingAppUid,
+        existingAppUid: outcome.appUid,
         email: outcome.email,
         name: outcome.suggestedName,
         username,
         nowIso: new Date(now()).toISOString(),
       });
 
-      const writes: Promise<void>[] = [
+      // Reserve username first; skip rewriting user_roles if it already exists on interrupted recovery
+      // so firestore.rules immutability constraints cannot reject the recovery write.
+      await deps.setUsernameDoc(username, sanitizeFirestorePayload(docs.usernameDoc));
+      const followUpWrites: Promise<void>[] = [
         deps.setUserProfileDoc(outcome.authUid, sanitizeFirestorePayload(docs.profileDoc)),
-        deps.setUsernameDoc(username, sanitizeFirestorePayload(docs.usernameDoc)),
       ];
-      // Preserve an existing admin role doc if present during recovery; otherwise write athlete role.
-      if (!existingRoleDoc || existingRoleDoc.role !== 'admin') {
-        writes.push(deps.setUserRoleDoc(outcome.authUid, sanitizeFirestorePayload(docs.roleDoc)));
+      if (!existingRoleDoc) {
+        followUpWrites.push(
+          deps.setUserRoleDoc(outcome.authUid, sanitizeFirestorePayload(docs.roleDoc))
+        );
       }
-      await Promise.all(writes);
+      await Promise.all(followUpWrites);
       clearRoleCache(outcome.authUid);
       await deps.signOut().catch(() => {});
 
@@ -681,10 +710,11 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       const rolePayload = sanitizeFirestorePayload(docs.roleDoc);
       const usernamePayload = sanitizeFirestorePayload(docs.usernameDoc);
 
+      // Reserve usernames/{cleanUsername} FIRST so a race never leaves orphan role/profile docs.
+      await deps.setUsernameDoc(cleanUsername, usernamePayload);
       await Promise.all([
         deps.setUserRoleDoc(createdUser.uid, rolePayload),
         deps.setUserProfileDoc(createdUser.uid, profileWithMeta),
-        deps.setUsernameDoc(cleanUsername, usernamePayload),
       ]);
 
       clearRoleCache(createdUser.uid);
@@ -746,10 +776,19 @@ export function createAuthRepository(deps: AuthRepositoryDeps) {
       return { ok: false, error: secCheck.reason };
     }
 
-    const [profileDoc, roleInfo] = await Promise.all([
-      deps.getUserProfileDoc(currentUser.uid),
-      getUserRoleCached(currentUser.uid),
-    ]);
+    let profileDoc: Record<string, unknown> | null;
+    let roleInfo: UserRoleInfo | null;
+    try {
+      [profileDoc, roleInfo] = await Promise.all([
+        deps.getUserProfileDoc(currentUser.uid),
+        getUserRoleCached(currentUser.uid),
+      ]);
+    } catch {
+      return {
+        ok: false,
+        error: 'Hesap bilgileri doğrulanamadı. Lütfen tekrar deneyin.',
+      };
+    }
     const appUid = pickAppUid(profileDoc, roleInfo, currentUser.uid);
 
     try {
