@@ -2501,7 +2501,7 @@
                         try {
                             const itemsCol = parentDocRef.collection('items');
                             const queryRef = (lastPulledAt > 0 && !opts.fullSubcollectionScan)
-                                ? itemsCol.where('updatedAt', '>', Math.max(0, lastPulledAt - 60000))
+                                ? itemsCol.where('updatedAt', '>', Math.max(0, lastPulledAt - 15 * 60 * 1000))
                                 : itemsCol;
                             const subSnap = await withAuthTimeout(queryRef.get(), 2200, '__FIRESTORE_TIMEOUT__');
                             if (subSnap === '__FIRESTORE_TIMEOUT__') {
@@ -2674,16 +2674,27 @@
                     if (typeof docRef.collection === 'function') {
                         let subPermFailed = false;
                         try {
+                            let hasQueuedWrite = false;
                             for (const item of [...diff.upserts, ...diff.tombstones]) {
-                                await writeAthleteSubDocWithSealHeal('workout_logs', uid, 'items', item.docId, (seal) =>
+                                const writeRes = await writeAthleteSubDocWithSealHeal('workout_logs', uid, 'items', item.docId, (seal) =>
                                     Object.assign({}, item.payload, {
                                         syncSeal: seal,
                                         serverUpdatedAt: firebase.firestore.FieldValue.serverTimestamp()
                                     })
                                 );
-                                knownSigs[item.docId] = item.sig;
+                                if (writeRes === 'queued') {
+                                    hasQueuedWrite = true;
+                                } else {
+                                    knownSigs[item.docId] = item.sig;
+                                }
                             }
                             writeWorkoutCloudItemSigs(uid, knownSigs);
+                            if (hasQueuedWrite) {
+                                try { localStorage.setItem(`celik_kodu_pending_workout_sync_${uid}`, '1'); } catch {}
+                                _cloudSyncLastIssue = 'queued';
+                                updateCloudSyncBadge('offline', 'Eşitleme Bekliyor');
+                                return;
+                            }
                             try { localStorage.setItem(WORKOUT_CLOUD_PULL_AT_PREFIX + uid, String(Date.now())); } catch {}
                             _lastCloudWritePayloadSig[`workout_logs:${uid}`] = cleanJsonStr;
                             localStorage.removeItem(`celik_kodu_pending_workout_sync_${uid}`);
