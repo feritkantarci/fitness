@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExerciseMediaFrame } from '@/components/ExerciseMediaFrame';
 import { InfoModal } from '@/components/shell/InfoModal';
 import { excludedExercisesRepository } from '@/data/catalog/excluded-exercises-repository';
 import { masterCatalogRepository } from '@/data/catalog/master-catalog-repository';
@@ -1571,6 +1572,8 @@ export function GeneratorView({
                   catalog
                 );
                 const cleanName = formatCleanPickerExerciseName(ex) || ex.name;
+                const exDiagram =
+                  ex.diagram ?? catalog.find((item) => item.id === ex.id)?.diagram ?? null;
                 const primaryMuscle =
                   formatMainMusclesText(ex.primaryMuscles) || ex.muscle || 'Genel';
                 const equipText = formatExerciseEquipmentText(ex) || 'Vücut Ağırlığı';
@@ -1583,22 +1586,25 @@ export function GeneratorView({
                     className="border-t border-[rgba(255,255,255,0.06)] py-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-[#94A3B8]">
-                            {idx + 1}.
-                          </span>
-                          <span className="truncate whitespace-nowrap text-[13px] font-semibold text-[#F8FAFC]">
-                            {cleanName}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#94A3B8]">
-                          <span>
-                            {displayTarget.sets} × {displayTarget.repsLabel}
-                          </span>
-                          {ex.blockLabel ? (
-                            <span className="truncate text-[#CBD5E1]">• {ex.blockLabel}</span>
-                          ) : null}
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <ExerciseMediaFrame diagram={exDiagram} alt={cleanName} variant="thumb" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] font-semibold text-[#94A3B8]">
+                              {idx + 1}.
+                            </span>
+                            <span className="truncate whitespace-nowrap text-[13px] font-semibold text-[#F8FAFC]">
+                              {cleanName}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#94A3B8]">
+                            <span>
+                              {displayTarget.sets} × {displayTarget.repsLabel}
+                            </span>
+                            {ex.blockLabel ? (
+                              <span className="truncate text-[#CBD5E1]">• {ex.blockLabel}</span>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -1628,6 +1634,7 @@ export function GeneratorView({
                         data-testid="exercise-inline-drawer"
                         className="mt-2 border-t border-[rgba(255,255,255,0.06)] pt-2 text-[12px] text-[#CBD5E1]"
                       >
+                        <ExerciseMediaFrame diagram={exDiagram} alt={cleanName} variant="preview" />
                         <div className="flex items-center justify-between gap-3 py-0.5">
                           <span className="text-[#94A3B8]">Kas</span>
                           <span className="text-right font-medium text-[#F8FAFC]">
