@@ -19,7 +19,7 @@ for (const ex of exercises) {
     (v) => typeof v === 'string' && v.trim().length > 0 && !/^https?:\/\//i.test(v)
   );
   for (const rel of candidates) {
-    const normalized = rel.replace(/^\.\//, '').replace(/^\//, '');
+    const normalized = rel.split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\//, '');
     const fullPath = path.join(repoRoot, normalized);
     checked += 1;
     if (!fs.existsSync(fullPath)) {
