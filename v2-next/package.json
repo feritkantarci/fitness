@@ -19,7 +19,8 @@
     "verify:phase1": "node scripts/verify-phase1-gate.mjs",
     "verify:phase2": "node scripts/verify-phase2-gate.mjs",
     "verify:phase3": "node scripts/verify-phase3-gate.mjs",
-    "verify:phase4": "node scripts/verify-phase4-gate.mjs"
+    "verify:phase4": "node scripts/verify-phase4-gate.mjs",
+    "verify:phase5": "node scripts/verify-phase5-gate.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
