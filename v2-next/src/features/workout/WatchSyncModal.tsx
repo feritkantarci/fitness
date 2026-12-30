@@ -110,6 +110,11 @@ export function WatchSyncModal({
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        const openDialogs = document.querySelectorAll('[role="dialog"]');
+        const topDialog = openDialogs[openDialogs.length - 1];
+        if (topDialog && boxRef.current && topDialog !== boxRef.current) {
+          return;
+        }
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -353,12 +358,13 @@ export function WatchSyncModal({
                     const maxHr = act.summary?.maxHR ?? act.summary?.heartrateMax;
                     const durSec = Number(act.summary?.duration ?? act.summary?.durationMoving ?? 0);
                     const dateLabel = String(act.date || '').slice(0, 10);
-                    const summaryParts = [
-                      dateLabel,
+                    const telemetryParts = [
                       durSec > 0 ? formatSecondsToHMS(durSec) : '',
                       avgHr ? `Ort ${Math.round(avgHr)} bpm` : '',
                       maxHr ? `Zirve ${Math.round(maxHr)} bpm` : '',
                     ].filter(Boolean);
+                    const summaryParts = [dateLabel, ...telemetryParts].filter(Boolean);
+                    const telemetryText = telemetryParts.join(' • ');
 
                     return (
                       <div
@@ -381,7 +387,6 @@ export function WatchSyncModal({
                           <button
                             type="button"
                             onClick={() => {
-                              const telemetryText = summaryParts.slice(1).join(' • ');
                               onApplyWatchTelemetry(telemetryText, act);
                             }}
                             className="inline-flex h-[30px] shrink-0 items-center justify-center rounded-md border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[11px] font-medium whitespace-nowrap text-[#F8FAFC] hover:border-[rgba(167,139,250,0.38)]"

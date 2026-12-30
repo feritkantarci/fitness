@@ -13,6 +13,7 @@ export const V2_WEEKLY_SCHEDULE_PREFIX = 'v2:weekly_schedule:';
 export const V2_NEXT_WEEKLY_SCHEDULE_PREFIX = 'v2:next_weekly_schedule:';
 export const V2_DATE_SCHEDULE_PREFIX = 'v2:date_schedule:';
 export const V2_LAST_GENERATED_WORKOUT_PREFIX = 'v2:last_generated_workout:';
+export const V2_LAST_GENERATED_WORKOUT_CLEARED_PREFIX = 'v2:last_generated_workout_cleared:';
 
 const V1_WEEKLY_SCHEDULE_PREFIX = 'celik_kodu_weekly_schedule_';
 const V1_NEXT_WEEKLY_SCHEDULE_PREFIX = 'celik_kodu_next_weekly_schedule_';
@@ -22,7 +23,8 @@ const V1_LAST_GENERATED_KEY = 'celik_kodu_last_generated_workout';
 const PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export type StorageLike = Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'setItem'>>;
+export type StorageLike = Pick<Storage, 'getItem'> &
+  Partial<Pick<Storage, 'setItem' | 'removeItem'>>;
 
 export interface ScheduleWorkoutExercise {
   id: string;
@@ -327,15 +329,20 @@ export function createScheduleRepository(deps: ScheduleRepositoryDeps) {
     let lastGeneratedWorkout: Record<string, unknown> | null = null;
     if (storage) {
       const v2LastKey = `${V2_LAST_GENERATED_WORKOUT_PREFIX}${cleanUid}`;
-      const rawLast =
-        storage.getItem(v2LastKey) ??
-        storage.getItem(`${V1_LAST_GENERATED_KEY}_${cleanUid}`) ??
-        storage.getItem(V1_LAST_GENERATED_KEY);
+      const v2LastRaw = storage.getItem(v2LastKey);
+      const isCleared =
+        v2LastRaw === null &&
+        storage.getItem(`${V2_LAST_GENERATED_WORKOUT_CLEARED_PREFIX}${cleanUid}`) === '1';
+      const rawLast = isCleared
+        ? null
+        : (v2LastRaw ??
+          storage.getItem(`${V1_LAST_GENERATED_KEY}_${cleanUid}`) ??
+          storage.getItem(V1_LAST_GENERATED_KEY));
       const parsedLast = safeParseRecord(rawLast);
       if (parsedLast) {
         const { sanitized } = stripForbiddenCloudSecrets(parsedLast);
         lastGeneratedWorkout = dropUndefinedKeys(sanitized);
-        if (storage.getItem(v2LastKey) === null) {
+        if (v2LastRaw === null) {
           writeLocalJson(storage, v2LastKey, lastGeneratedWorkout);
         }
       }
@@ -510,8 +517,29 @@ export function createScheduleRepository(deps: ScheduleRepositoryDeps) {
     const storage = getBrowserStorage(options.storage ?? deps.storage);
     const { sanitized } = stripForbiddenCloudSecrets(workout);
     const clean = dropUndefinedKeys(sanitized);
+    try {
+      storage?.removeItem?.(`${V2_LAST_GENERATED_WORKOUT_CLEARED_PREFIX}${cleanUid}`);
+    } catch {
+      // Ignore storage errors.
+    }
     writeLocalJson(storage, `${V2_LAST_GENERATED_WORKOUT_PREFIX}${cleanUid}`, clean);
     return clean;
+  }
+
+  function clearLastGeneratedWorkoutLocal(
+    appUid: string,
+    options: { storage?: StorageLike | null } = {}
+  ): void {
+    const cleanUid = normalizeUid(appUid);
+    if (!cleanUid) return;
+    const storage = getBrowserStorage(options.storage ?? deps.storage);
+    if (!storage) return;
+    try {
+      storage.removeItem?.(`${V2_LAST_GENERATED_WORKOUT_PREFIX}${cleanUid}`);
+      storage.setItem?.(`${V2_LAST_GENERATED_WORKOUT_CLEARED_PREFIX}${cleanUid}`, '1');
+    } catch {
+      // Ignore storage errors.
+    }
   }
 
   async function fetchAiStatus(): Promise<AiStatusResponse> {
@@ -607,6 +635,7 @@ export function createScheduleRepository(deps: ScheduleRepositoryDeps) {
     saveDateScheduleMap,
     saveDateScheduleEntry,
     saveLastGeneratedWorkoutLocal,
+    clearLastGeneratedWorkoutLocal,
     fetchAiStatus,
     requestAiGenerate,
   };

@@ -14,10 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/shell/AppShell';
 import type { AuthUserIdentity } from '@/data/firebase/auth-repository';
 import type { DeviceKeysStorage } from '@/data/local/device-keys';
-import type {
-  DateScheduleMap,
-  ScheduleStateSnapshot,
-  WeeklyScheduleMap,
+import {
+  createScheduleRepository,
+  V2_LAST_GENERATED_WORKOUT_PREFIX,
+  type DateScheduleMap,
+  type ScheduleStateSnapshot,
+  type WeeklyScheduleMap,
 } from '@/data/generator/schedule-repository';
 import type {
   CompleteWorkoutSessionResult,
@@ -129,6 +131,8 @@ function createFakeWorkoutRepos(options: {
   pullResult?: PullWatchActivitiesResult;
 } = {}) {
   let savedDraft: ActiveWorkoutDraftState | null = options.initialDraft ?? null;
+  let lastGeneratedWorkout: Record<string, unknown> | null =
+    options.lastGeneratedWorkout ?? null;
   const lastWeightsMap = { ...(options.lastWeightsMap ?? {}) };
   const historyLogs = [...(options.historyLogs ?? [])];
   const weeklySchedule: WeeklyScheduleMap = {};
@@ -163,7 +167,7 @@ function createFakeWorkoutRepos(options: {
         weeklySchedule,
         nextWeeklySchedule: {},
         dateSchedule,
-        lastGeneratedWorkout: options.lastGeneratedWorkout ?? null,
+        lastGeneratedWorkout,
       })
     ),
     loadScheduleState: vi.fn(
@@ -171,9 +175,12 @@ function createFakeWorkoutRepos(options: {
         weeklySchedule,
         nextWeeklySchedule: {},
         dateSchedule,
-        lastGeneratedWorkout: options.lastGeneratedWorkout ?? null,
+        lastGeneratedWorkout,
       })
     ),
+    clearLastGeneratedWorkoutLocal: vi.fn(() => {
+      lastGeneratedWorkout = null;
+    }),
   };
 
   const workoutRepo = {
@@ -792,5 +799,116 @@ describe('WorkoutView and WatchSyncModal (Phase 5 Task 5.2)', () => {
     expect(within(watchDialog).getByText('Güç Antrenmanı')).toBeInTheDocument();
     expect(document.body.innerHTML).not.toContain(SECRET_TREDICT_TOKEN);
     expect(PICTOGRAPHIC_RE.test(document.body.textContent || '')).toBe(false);
+
+    // Topmost dialog guard: Escape does not close WatchSyncModal when another dialog is above it
+    const nestedDialog = document.createElement('div');
+    nestedDialog.setAttribute('role', 'dialog');
+    document.body.appendChild(nestedDialog);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Saat Senkronu' })).toBeInTheDocument();
+    document.body.removeChild(nestedDialog);
+
+    // Seansa İşle applies non-date telemetry text cleanly
+    fireEvent.click(within(watchDialog).getByRole('button', { name: 'Seansa İşle' }));
+    expect(screen.queryByRole('dialog', { name: 'Saat Senkronu' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Saat Verisi: 40:00 • Ort 134 bpm • Zirve 162 bpm/)).toBeInTheDocument();
+  });
+
+  it('clears lastGeneratedWorkout on finish so remounting WorkoutView opens Studio Launchpad instead of re-opening finished workout', async () => {
+    setWriteGuardEnv('allowlist', 'usr_ayse');
+
+    // Verify repository-level clearLastGeneratedWorkoutLocal preserves celik_* legacy keys
+    const memStorage = createMemoryStorage({
+      celik_kodu_last_generated_workout: JSON.stringify({ id: 'v1_gen', title: 'V1' }),
+      [`${V2_LAST_GENERATED_WORKOUT_PREFIX}usr_ayse`]: JSON.stringify({
+        id: 'gen_once',
+        title: 'Tek Seferlik',
+      }),
+    });
+    const realScheduleRepo = createScheduleRepository({
+      storage: memStorage,
+      now: () => FROZEN_NOW_MS,
+      getUserStateDoc: async () => null,
+      setUserStateDoc: async () => {},
+    });
+    realScheduleRepo.clearLastGeneratedWorkoutLocal('usr_ayse');
+    expect(memStorage.getItem(`${V2_LAST_GENERATED_WORKOUT_PREFIX}usr_ayse`)).toBeNull();
+    expect(memStorage.getItem('celik_kodu_last_generated_workout')).not.toBeNull();
+    expect(realScheduleRepo.readLocalScheduleState('usr_ayse').lastGeneratedWorkout).toBeNull();
+
+    // Verify WorkoutView finish flow clears lastGeneratedWorkout and remount renders Launchpad
+    const repos = createFakeWorkoutRepos({
+      lastGeneratedWorkout: {
+        id: 'gen_finish_once',
+        title: 'Tek Seferlik Seans',
+        style: 'straight',
+        scheme: { sets: 1, reps: '10', rest: 45 },
+        exercises: [
+          {
+            id: 'db_bench_press',
+            name: 'Dambıl Bench Press',
+            equipment: 'dumbbell',
+            primaryMuscles: ['chest'],
+            targetSets: 1,
+            targetReps: '10',
+          },
+        ],
+      },
+      shadowBlockedOnComplete: false,
+    });
+
+    const { unmount } = renderWorkoutWithSession(
+      <WorkoutView
+        workoutRepo={repos.workoutRepo}
+        scheduleRepo={repos.scheduleRepo}
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        metricsRepo={repos.metricsRepo}
+        nowMs={FROZEN_NOW_MS}
+      />
+    );
+
+    await screen.findByRole('heading', { name: 'Tek Seferlik Seans' });
+    fireEvent.click(screen.getByRole('button', { name: 'Set 1 Tamamla' }));
+
+    const finishTrigger = screen.getByRole('button', { name: 'Antrenmanı Bitir' });
+    finishTrigger.focus();
+    fireEvent.click(finishTrigger);
+    const finishDialog = screen.getByRole('dialog', { name: 'Antrenmanı Tamamla' });
+
+    // Closing FinishWorkoutModal with Escape restores focus to trigger
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Antrenmanı Tamamla' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(finishTrigger);
+
+    // Re-open and confirm finish
+    fireEvent.click(finishTrigger);
+    const reopenedDialog = screen.getByRole('dialog', { name: 'Antrenmanı Tamamla' });
+    fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Kaydet ve Bitir' }));
+
+    await waitFor(() => {
+      expect(repos.scheduleRepo.clearLastGeneratedWorkoutLocal).toHaveBeenCalledWith('usr_ayse');
+      expect(screen.getByText('Antrenman Tamamlandı')).toBeInTheDocument();
+    });
+
+    unmount();
+
+    // Remounting /workout now opens Studio Launchpad instead of re-opening finished workout
+    renderWorkoutWithSession(
+      <WorkoutView
+        workoutRepo={repos.workoutRepo}
+        scheduleRepo={repos.scheduleRepo}
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        metricsRepo={repos.metricsRepo}
+        nowMs={FROZEN_NOW_MS}
+      />
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Antrenman Stüdyosu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kendi Programını Kur' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tek Seferlik Seans' })).not.toBeInTheDocument();
   });
 });

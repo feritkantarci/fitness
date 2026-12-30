@@ -67,6 +67,21 @@ const GUEST_UID = 'guest_preview';
 const RPE_OPTIONS = ['6', '7', '8', '9', '10'] as const;
 const LOCATION_OPTIONS = ['Spor Salonu', 'Ev', 'Açık Hava'] as const;
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getClientRects().length > 0
+  );
+}
+
 async function defaultGetIdToken(): Promise<string | null> {
   try {
     const services = getFirebaseServices();
@@ -276,6 +291,7 @@ function FinishWorkoutModal({
   const titleId = useId();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -294,23 +310,59 @@ function FinishWorkoutModal({
 
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     if (boxRef.current) {
       boxRef.current.scrollTop = 0;
     }
-    closeButtonRef.current?.focus();
+    if (closeButtonRef.current) {
+      closeButtonRef.current.focus();
+    } else {
+      boxRef.current?.focus();
+    }
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        const openDialogs = document.querySelectorAll('[role="dialog"]');
+        const topDialog = openDialogs[openDialogs.length - 1];
+        if (topDialog && boxRef.current && topDialog !== boxRef.current) {
+          return;
+        }
         event.preventDefault();
         onCloseRef.current();
+        return;
+      }
+
+      if (event.key === 'Tab' && boxRef.current) {
+        const focusables = getFocusableElements(boxRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          boxRef.current.focus();
+          return;
+        }
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (!boxRef.current.contains(active) || active === first) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!boxRef.current.contains(active) || active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = prevOverflow;
+      previousFocusRef.current?.focus();
     };
   }, [open]);
 
@@ -488,7 +540,7 @@ export interface WorkoutViewProps {
   >;
   scheduleRepo?: Pick<
     typeof scheduleRepository,
-    'readLocalScheduleState' | 'loadScheduleState'
+    'readLocalScheduleState' | 'loadScheduleState' | 'clearLastGeneratedWorkoutLocal'
   >;
   catalogRepo?: Pick<typeof masterCatalogRepository, 'loadHydratedCatalog'>;
   excludedRepo?: Pick<
@@ -557,6 +609,8 @@ export function WorkoutView({
 
   const catalogRef = useRef(catalog);
   catalogRef.current = catalog;
+  const draftRef = useRef<ActiveWorkoutDraftState | null>(draft);
+  draftRef.current = draft;
 
   const excludedSet = useMemo(() => new Set(excludedIds), [excludedIds]);
 
@@ -695,35 +749,38 @@ export function WorkoutView({
   useEffect(() => {
     if (!draft) return;
     const id = window.setInterval(() => {
+      const prev = draftRef.current;
+      if (!prev) return;
       const currentNow = Date.now();
-      setDraft((prev) => {
-        if (!prev) return prev;
-        setElapsedSeconds(computeElapsedSeconds(prev, currentNow));
-        if (!prev.restTimer.isRunning) {
-          return prev;
-        }
-        const { state: nextTimer, finished } = tickRestTimer(prev.restTimer);
-        if (!finished) {
-          return {
-            ...prev,
-            restTimer: nextTimer,
-          };
-        }
-        const advanced = advanceFocusAfterRest(
-          prev.session,
-          prev.setsData,
-          prev.focusIndex,
-          prev.focusSetIndex
-        );
+      setElapsedSeconds(computeElapsedSeconds(prev, currentNow));
+      if (!prev.restTimer.isRunning) {
+        return;
+      }
+      const { state: nextTimer, finished } = tickRestTimer(prev.restTimer);
+      if (!finished) {
         const updated: ActiveWorkoutDraftState = {
           ...prev,
           restTimer: nextTimer,
-          focusIndex: advanced.focusIndex,
-          focusSetIndex: advanced.focusSetIndex,
         };
-        workoutRepo.saveActiveWorkoutDraft(effectiveUid, updated);
-        return updated;
-      });
+        draftRef.current = updated;
+        setDraft(updated);
+        return;
+      }
+      const advanced = advanceFocusAfterRest(
+        prev.session,
+        prev.setsData,
+        prev.focusIndex,
+        prev.focusSetIndex
+      );
+      const updated: ActiveWorkoutDraftState = {
+        ...prev,
+        restTimer: nextTimer,
+        focusIndex: advanced.focusIndex,
+        focusSetIndex: advanced.focusSetIndex,
+      };
+      draftRef.current = updated;
+      setDraft(updated);
+      workoutRepo.saveActiveWorkoutDraft(effectiveUid, updated);
     }, 1000);
 
     return () => window.clearInterval(id);
@@ -731,12 +788,12 @@ export function WorkoutView({
 
   const persistDraftUpdate = useCallback(
     (updater: (prev: ActiveWorkoutDraftState) => ActiveWorkoutDraftState) => {
-      setDraft((prev) => {
-        if (!prev) return prev;
-        const next = updater(prev);
-        workoutRepo.saveActiveWorkoutDraft(effectiveUid, next);
-        return next;
-      });
+      const current = draftRef.current;
+      if (!current) return;
+      const next = updater(current);
+      draftRef.current = next;
+      setDraft(next);
+      workoutRepo.saveActiveWorkoutDraft(effectiveUid, next);
     },
     [effectiveUid, workoutRepo]
   );
@@ -778,10 +835,12 @@ export function WorkoutView({
 
   const handleClearRecoveredDraft = useCallback(() => {
     workoutRepo.clearActiveWorkoutDraft(effectiveUid);
+    scheduleRepo.clearLastGeneratedWorkoutLocal(effectiveUid);
+    draftRef.current = null;
     setDraft(null);
     setRecoveredDraftBanner(false);
     setSessionTelemetryNote(null);
-  }, [effectiveUid, workoutRepo]);
+  }, [effectiveUid, scheduleRepo, workoutRepo]);
 
   const handleTogglePauseSession = useCallback(() => {
     const ts = nowMs ?? Date.now();
@@ -1014,12 +1073,14 @@ export function WorkoutView({
             }
           }
           workoutRepo.clearActiveWorkoutDraft(effectiveUid);
+          scheduleRepo.clearLastGeneratedWorkoutLocal(effectiveUid);
           const prs = calculateWorkoutPRs(
             localLog.exercises ?? [],
             historyLogs,
             bodyweightKg,
             catalog
           );
+          draftRef.current = null;
           setDraft(null);
           setRecoveredDraftBanner(false);
           setFinishModalOpen(false);
@@ -1045,6 +1106,7 @@ export function WorkoutView({
           },
           { bodyweightKg }
         );
+        scheduleRepo.clearLastGeneratedWorkoutLocal(effectiveUid);
 
         const prs = calculateWorkoutPRs(
           res.log.exercises ?? [],
@@ -1054,6 +1116,7 @@ export function WorkoutView({
         );
 
         setHistoryLogs(res.logs);
+        draftRef.current = null;
         setDraft(null);
         setRecoveredDraftBanner(false);
         setFinishModalOpen(false);
@@ -1083,6 +1146,7 @@ export function WorkoutView({
       isAuthenticated,
       nowMs,
       savingFinish,
+      scheduleRepo,
       sessionTelemetryNote,
       workoutRepo,
     ]
