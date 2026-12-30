@@ -6,6 +6,7 @@ const securityHeaders = getSecurityHeaders({
 });
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['firebase-admin', 'jwks-rsa', 'jose'],
   images: {
     unoptimized: true,
   },

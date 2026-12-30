@@ -260,9 +260,9 @@ function getDefaultPushLock() {
   if (defaultPushLock) return defaultPushLock;
   const fallbackStore = createInMemoryLockStore();
 
-  const resolveConfiguredFirestoreStore = (): DistributedLockStore => {
+  const resolveConfiguredFirestoreStore = async (): Promise<DistributedLockStore> => {
     try {
-      const { db } = getFirebaseAdminServices();
+      const { db } = await getFirebaseAdminServices();
       return createFirestoreLockStore(db);
     } catch {
       throw new BridgeHttpError(
@@ -278,7 +278,7 @@ function getDefaultPushLock() {
       if (!isFirebaseAdminConfigured()) {
         return fallbackStore.tryAcquire(lockKey, ownerId, ttlMs);
       }
-      const firestoreStore = resolveConfiguredFirestoreStore();
+      const firestoreStore = await resolveConfiguredFirestoreStore();
       try {
         return await firestoreStore.tryAcquire(lockKey, ownerId, ttlMs);
       } catch (err) {
@@ -295,7 +295,7 @@ function getDefaultPushLock() {
         await fallbackStore.release(lockKey, ownerId);
         return;
       }
-      const firestoreStore = resolveConfiguredFirestoreStore();
+      const firestoreStore = await resolveConfiguredFirestoreStore();
       try {
         await firestoreStore.release(lockKey, ownerId);
       } catch (err) {

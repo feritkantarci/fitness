@@ -1,13 +1,6 @@
-import {
-  applicationDefault,
-  cert,
-  getApp,
-  getApps,
-  initializeApp,
-  type App,
-} from 'firebase-admin/app';
-import { getAuth, type Auth } from 'firebase-admin/auth';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import type { App } from 'firebase-admin/app';
+import type { Auth } from 'firebase-admin/auth';
+import type { Firestore } from 'firebase-admin/firestore';
 import {
   assertCloudWriteAllowed,
   canUidWriteToCloud,
@@ -62,7 +55,10 @@ function isEmulatorMode(): boolean {
   );
 }
 
-function initFirebaseAdminApp(): App {
+async function initFirebaseAdminApp(): Promise<App> {
+  const { applicationDefault, cert, getApp, getApps, initializeApp } = await import(
+    'firebase-admin/app'
+  );
   if (getApps().length > 0) {
     return getApp();
   }
@@ -94,12 +90,16 @@ function initFirebaseAdminApp(): App {
   return initializeApp({ projectId });
 }
 
-export function getFirebaseAdminServices(): FirebaseAdminServices {
+export async function getFirebaseAdminServices(): Promise<FirebaseAdminServices> {
   if (cachedAdminServices) {
     return cachedAdminServices;
   }
 
-  const app = initFirebaseAdminApp();
+  const [{ getAuth }, { getFirestore }] = await Promise.all([
+    import('firebase-admin/auth'),
+    import('firebase-admin/firestore'),
+  ]);
+  const app = await initFirebaseAdminApp();
   const auth = getAuth(app);
   const db = getFirestore(app);
   cachedAdminServices = { app, auth, db };
@@ -327,7 +327,7 @@ function getDefaultAuthenticator(): (request: Request) => Promise<BridgeAuthResu
 
   defaultAuthenticator = createBridgeAuthenticator({
     async verifyIdToken(idToken: string) {
-      const { auth } = getFirebaseAdminServices();
+      const { auth } = await getFirebaseAdminServices();
       const decoded = await auth.verifyIdToken(idToken);
       return {
         uid: decoded.uid,
@@ -336,12 +336,12 @@ function getDefaultAuthenticator(): (request: Request) => Promise<BridgeAuthResu
       };
     },
     async getUserProfileDoc(authUid: string) {
-      const { db } = getFirebaseAdminServices();
+      const { db } = await getFirebaseAdminServices();
       const snap = await db.collection('user_profiles').doc(authUid).get();
       return snap.exists ? ((snap.data() as Record<string, unknown>) ?? null) : null;
     },
     async getUserRoleDoc(authUid: string) {
-      const { db } = getFirebaseAdminServices();
+      const { db } = await getFirebaseAdminServices();
       const snap = await db.collection('user_roles').doc(authUid).get();
       return snap.exists ? ((snap.data() as Record<string, unknown>) ?? null) : null;
     },
@@ -352,7 +352,7 @@ function getDefaultAuthenticator(): (request: Request) => Promise<BridgeAuthResu
 
 export async function verifyBridgeAuthContext(request: Request): Promise<BridgeAuthResult> {
   try {
-    getFirebaseAdminServices();
+    await getFirebaseAdminServices();
   } catch {
     return {
       ok: false,
