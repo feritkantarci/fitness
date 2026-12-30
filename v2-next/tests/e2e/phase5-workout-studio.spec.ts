@@ -121,11 +121,19 @@ test.describe('Phase 5 Workout & Studio Room', () => {
     await assertCleanLayout(page, '/workout (active session)');
 
     // 3. Complete a set and verify Dinlenme rest timer activates
+    // (In superset mode A1 has 0s transition rest and auto-advances to A2, which starts round rest)
     await activeCard.getByRole('button', { name: 'Set 1 Tamamla' }).click();
     const restRegion = page.getByRole('region', { name: 'Dinlenme Sayacı' });
+    if (!(await restRegion.isVisible())) {
+      await page
+        .locator('[data-testid^="workout-exercise-card-"]')
+        .first()
+        .getByRole('button', { name: 'Set 1 Tamamla' })
+        .click();
+    }
     await expect(restRegion).toBeVisible();
     await expect(restRegion.getByText('Dinlenme', { exact: true })).toBeVisible();
-    await expect(restRegion.getByText(/^00:\d{2}$/)).toBeVisible();
+    await expect(restRegion.getByText(/^\d{2}:\d{2}$/)).toBeVisible();
     await assertCleanLayout(page, '/workout (rest timer active)');
 
     // 4. Open Saat Senkronu modal -> verify disabled in Shadow Mode & close via Escape and ✕
@@ -169,9 +177,9 @@ test.describe('Phase 5 Workout & Studio Room', () => {
     await expect(page.getByText('Salt-Okunur Doğrulama Modu')).toBeVisible();
 
     const storageState = await page.evaluate(() => ({
-      activeDraft: window.localStorage.getItem('v2:active_workout:guest_preview'),
-      clearedFlag: window.localStorage.getItem('v2:active_workout_cleared:guest_preview'),
-      historyRaw: window.localStorage.getItem('v2:history:guest_preview'),
+      activeDraft: window.localStorage.getItem('v2:active_workout:guest'),
+      clearedFlag: window.localStorage.getItem('v2:active_workout_cleared:guest'),
+      historyRaw: window.localStorage.getItem('v2:history:guest'),
     }));
     expect(storageState.activeDraft).toBeNull();
     expect(storageState.clearedFlag).toBe('1');
@@ -256,8 +264,15 @@ test.describe('Phase 5 Workout & Studio Room', () => {
     await activeInfoDialog.getByRole('button', { name: 'Kapat' }).click();
     await expect(activeInfoDialog).toBeHidden();
 
+    // Add first exercise in Studio so a non-empty active workout draft persists locally
+    await page.getByRole('button', { name: 'İlk Hareketi Ekle' }).click();
+    const pickerDialog = page.getByRole('dialog');
+    await expect(pickerDialog).toBeVisible();
+    await pickerDialog.getByRole('button', { name: 'Ekle' }).first().click();
+    await expect(pickerDialog).toBeHidden();
+
     const draftAfterStart = await page.evaluate(() =>
-      window.localStorage.getItem('v2:active_workout:guest_preview')
+      window.localStorage.getItem('v2:active_workout:guest')
     );
     expect(draftAfterStart).toBeTruthy();
 

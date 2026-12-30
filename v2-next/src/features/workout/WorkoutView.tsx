@@ -63,7 +63,7 @@ import {
 } from '@/features/generator/ExercisePickerModal';
 import { WatchSyncModal } from './WatchSyncModal';
 
-const GUEST_UID = 'guest_preview';
+const GUEST_UID = 'guest';
 const RPE_OPTIONS = ['6', '7', '8', '9', '10'] as const;
 const LOCATION_OPTIONS = ['Spor Salonu', 'Ev', 'Açık Hava'] as const;
 
