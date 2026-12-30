@@ -8,6 +8,7 @@ describe('security headers & CSP', () => {
     expect(csp).not.toMatch(/\s\*\s/);
     expect(csp).not.toContain('wasm-unsafe-eval');
     expect(csp).toContain('https://media.fitness.kantarci.io');
+    expect(csp).toContain('https://feritkantarci.github.io');
     expect(csp).toContain('https://firestore.googleapis.com');
     expect(csp).toContain('https://identitytoolkit.googleapis.com');
     expect(csp).toContain('https://accounts.google.com');

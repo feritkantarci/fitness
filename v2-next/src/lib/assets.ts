@@ -1,4 +1,4 @@
-const DEFAULT_ASSET_BASE_URL = 'https://fitness.kantarci.io/assets';
+const DEFAULT_ASSET_BASE_URL = 'https://feritkantarci.github.io/celik-kodu-media/assets';
 const LOCALHOST_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { ExerciseMediaFrame } from '@/components/ExerciseMediaFrame';
 import type { CatalogExercise } from '@/domain/catalog/catalog';
 import {
   normalizeProgramExerciseItem,
@@ -244,9 +245,17 @@ export function ProgramsPanel({
                   className="flex flex-col gap-2 border-t border-[rgba(255,255,255,0.06)] py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-[13px] font-medium text-[#F8FAFC]">
-                      {idx + 1}. {item.name}
-                    </span>
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <ExerciseMediaFrame
+                        exercise={item}
+                        catalog={catalog}
+                        alt={item.name}
+                        variant="thumb"
+                      />
+                      <span className="min-w-0 truncate text-[13px] font-medium text-[#F8FAFC]">
+                        {idx + 1}. {item.name}
+                      </span>
+                    </div>
                     <span className="shrink-0 text-[11px] text-[#94A3B8]">
                       {getUnitTag(item)}
                     </span>

@@ -3,6 +3,7 @@ import { authRepository, type UserRoleInfo } from '@/data/firebase/auth-reposito
 import { getFirebaseServices } from '@/data/firebase/client';
 import {
   applyExerciseOverrides,
+  cleanExerciseMediaPath,
   getBaseExercises,
   LIB_MAIN_MUSCLE_KEY_SET,
   RETIRED_CATALOG_EXERCISE_IDS,
@@ -193,7 +194,11 @@ function sanitizeOverridesMap(raw: unknown): Record<string, ExerciseOverride> {
   return out;
 }
 
-function sanitizeCloudExercisesList(raw: unknown): CatalogExercise[] {
+function sanitizeCloudExercisesList(
+  raw: unknown,
+  cloudOpengymMap?: Record<string, unknown> | null,
+  cloudGuideMap?: Record<string, unknown> | null
+): CatalogExercise[] {
   if (!Array.isArray(raw)) return [];
   const baseById = new Map<string, CatalogExercise>(
     getBaseExercises().map((ex) => [ex.id, ex])
@@ -215,6 +220,51 @@ function sanitizeCloudExercisesList(raw: unknown): CatalogExercise[] {
       ? { ...baseEx, ...sanitized, id: baseEx.id }
       : (sanitized as unknown as CatalogExercise);
 
+    const ogRaw =
+      cloudOpengymMap &&
+      typeof cloudOpengymMap === 'object' &&
+      !Array.isArray(cloudOpengymMap) &&
+      cloudOpengymMap[id] &&
+      typeof cloudOpengymMap[id] === 'object'
+        ? (cloudOpengymMap[id] as Record<string, unknown>)
+        : null;
+    const gmRaw =
+      cloudGuideMap &&
+      typeof cloudGuideMap === 'object' &&
+      !Array.isArray(cloudGuideMap) &&
+      cloudGuideMap[id] &&
+      typeof cloudGuideMap[id] === 'object'
+        ? (cloudGuideMap[id] as Record<string, unknown>)
+        : null;
+
+    const clip =
+      cleanExerciseMediaPath(typeof sanitized.clip === 'string' ? sanitized.clip : null) ||
+      cleanExerciseMediaPath(typeof ogRaw?.clip === 'string' ? ogRaw.clip : null) ||
+      cleanExerciseMediaPath(baseEx?.clip);
+    const sanitizedDiagram = cleanExerciseMediaPath(
+      typeof sanitized.diagram === 'string' ? sanitized.diagram : null
+    );
+    const baseDiagram = cleanExerciseMediaPath(baseEx?.diagram);
+    const guideForm =
+      cleanExerciseMediaPath(typeof sanitized.formImage === 'string' ? sanitized.formImage : null) ||
+      cleanExerciseMediaPath(typeof gmRaw?.form === 'string' ? gmRaw.form : null) ||
+      cleanExerciseMediaPath(baseEx?.formImage);
+    const anatomyImage =
+      cleanExerciseMediaPath(
+        typeof sanitized.anatomyImage === 'string' ? sanitized.anatomyImage : null
+      ) ||
+      cleanExerciseMediaPath(typeof gmRaw?.anatomi === 'string' ? gmRaw.anatomi : null) ||
+      cleanExerciseMediaPath(baseEx?.anatomyImage);
+    const still =
+      cleanExerciseMediaPath(typeof sanitized.still === 'string' ? sanitized.still : null) ||
+      cleanExerciseMediaPath(typeof ogRaw?.still === 'string' ? ogRaw.still : null) ||
+      cleanExerciseMediaPath(baseEx?.still) ||
+      guideForm ||
+      sanitizedDiagram ||
+      baseDiagram;
+    const formImage = guideForm || sanitizedDiagram || baseDiagram || still;
+    const diagram = still || formImage || '';
+
     const primaryMuscles = Array.isArray(mergedRaw.primaryMuscles)
       ? mergedRaw.primaryMuscles.map((m) => String(m))
       : [];
@@ -234,7 +284,11 @@ function sanitizeCloudExercisesList(raw: unknown): CatalogExercise[] {
       mechanic: typeof mergedRaw.mechanic === 'string' ? mergedRaw.mechanic : 'compound',
       muscle: typeof mergedRaw.muscle === 'string' ? mergedRaw.muscle : '',
       cue: typeof mergedRaw.cue === 'string' ? mergedRaw.cue : '',
-      diagram: typeof mergedRaw.diagram === 'string' ? mergedRaw.diagram : '',
+      diagram,
+      ...(clip ? { clip } : {}),
+      ...(still ? { still } : {}),
+      ...(formImage ? { formImage } : {}),
+      ...(anatomyImage ? { anatomyImage } : {}),
       isComplex: Boolean(mergedRaw.isComplex),
       primaryMuscles,
       secondaryMuscles,
@@ -292,12 +346,22 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
       payload.exercises,
       payload.exercisesJson
     );
+    const rawOpengym = parseJsonOrObject<Record<string, unknown>>(
+      payload.opengymCatalog,
+      payload.opengymCatalogJson
+    );
+    const rawGuideMap = parseJsonOrObject<Record<string, unknown>>(
+      payload.exerciseGuideMap,
+      payload.exerciseGuideMapJson
+    );
     const rawOverrides = parseJsonOrObject<Record<string, unknown>>(
       payload.exerciseOverrides,
       payload.exerciseOverridesJson
     );
 
-    const cloudExercises = rawExercises ? sanitizeCloudExercisesList(rawExercises) : undefined;
+    const cloudExercises = rawExercises
+      ? sanitizeCloudExercisesList(rawExercises, rawOpengym, rawGuideMap)
+      : undefined;
     const overrides = sanitizeOverridesMap(rawOverrides);
     const mergedBase = mergeWithBaseCatalog(cloudExercises ?? null);
     const exercises = applyExerciseOverrides(mergedBase, overrides);

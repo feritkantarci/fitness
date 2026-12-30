@@ -911,4 +911,46 @@ describe('WorkoutView and WatchSyncModal (Phase 5 Task 5.2)', () => {
     expect(screen.getByRole('button', { name: 'Kendi Programını Kur' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Tek Seferlik Seans' })).not.toBeInTheDocument();
   });
+
+  it('renders real OpenGym video/media previews (never seq_*.svg) for active workout exercises', async () => {
+    const draft = initializeActiveWorkoutSession(
+      {
+        id: 'sess_media_1',
+        title: 'Medya Testi',
+        scheme: { sets: 3, reps: '12', rest: 60 },
+        exercises: [
+          {
+            id: 'mach_leg_curl',
+            name: 'Leg Curl',
+            equipment: 'machine',
+            primaryMuscles: ['hamstrings'],
+            targetSets: 3,
+            targetReps: '12',
+          },
+        ],
+      },
+      { nowMs: FROZEN_NOW_MS }
+    );
+    const repos = createFakeWorkoutRepos({ initialDraft: draft });
+
+    const { container } = renderWorkoutWithSession(
+      <WorkoutView
+        workoutRepo={repos.workoutRepo}
+        scheduleRepo={repos.scheduleRepo}
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        metricsRepo={repos.metricsRepo}
+        nowMs={FROZEN_NOW_MS}
+      />
+    );
+
+    const card = await screen.findByTestId('workout-exercise-card-mach_leg_curl');
+    const video = card.querySelector('video');
+    expect(video).not.toBeNull();
+    expect(video?.getAttribute('src')).toBe(
+      'https://feritkantarci.github.io/celik-kodu-media/assets/opengym/clips/3195.mp4'
+    );
+    expect(container.innerHTML).not.toContain('diagrams/seq_');
+  });
 });

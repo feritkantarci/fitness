@@ -15,8 +15,10 @@ import {
   RETIRED_EXERCISE_REPLACEMENT_MAP,
   getBaseExercises,
   getExerciseRequiredEquipments,
+  isCancelledSeqDiagram,
   resolveActiveOrReplacementExerciseId,
   resolveCanonicalExercise,
+  resolveExerciseVisualMedia,
   applyExerciseOverrides,
   filterExercises,
   paginateExercises,
@@ -254,5 +256,44 @@ describe('Room 3 Exercise Catalog SSOT & 117/117 Golden Parity', () => {
     expect(getClassicProgramById('celik_kodu_day2')?.id).toBe('celik_kodu_day2');
     expect(getClassicProgramById('legacy_prefix_day1')?.id).toBe('celik_kodu_day1');
     expect(getClassicProgramById('non_existent')).toBeNull();
+  });
+
+  it('excludes all cancelled seq_*.svg diagrams and resolves real pre-Next.js OpenGym clips/stills', () => {
+    const base = getBaseExercises();
+    for (const ex of base) {
+      expect(isCancelledSeqDiagram(ex.diagram), `${ex.id} diagram`).toBe(false);
+      expect(isCancelledSeqDiagram(ex.clip), `${ex.id} clip`).toBe(false);
+      expect(isCancelledSeqDiagram(ex.still), `${ex.id} still`).toBe(false);
+      expect(isCancelledSeqDiagram(ex.formImage), `${ex.id} formImage`).toBe(false);
+      expect(isCancelledSeqDiagram(ex.anatomyImage), `${ex.id} anatomyImage`).toBe(false);
+    }
+
+    const expectedOpenGym: Record<string, { clip: string; still: string }> = {
+      bb_bench_press: {
+        clip: 'assets/opengym/clips/0025.mp4',
+        still: 'assets/opengym/stills/0025.webp',
+      },
+      db_bulgarian_squat: {
+        clip: 'assets/opengym/clips/7590.mp4',
+        still: 'assets/opengym/stills/7590.webp',
+      },
+      db_single_leg_rdl: {
+        clip: 'assets/opengym/clips/1757.mp4',
+        still: 'assets/opengym/stills/1757.webp',
+      },
+      mach_leg_curl: {
+        clip: 'assets/opengym/clips/3195.mp4',
+        still: 'assets/opengym/stills/3195.webp',
+      },
+    };
+
+    for (const [id, expected] of Object.entries(expectedOpenGym)) {
+      const resolved = resolveExerciseVisualMedia({
+        id,
+        diagram: 'assets/diagrams/seq_leg_curl.svg',
+      });
+      expect(resolved.clip, `${id} clip`).toBe(expected.clip);
+      expect(resolved.still, `${id} still`).toBe(expected.still);
+    }
   });
 });

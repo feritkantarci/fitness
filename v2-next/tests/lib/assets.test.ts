@@ -6,11 +6,15 @@ afterEach(() => {
 });
 
 describe('validateAssetBaseUrl', () => {
-  it('defaults to https://fitness.kantarci.io/assets when unset', () => {
+  it('defaults to https://feritkantarci.github.io/celik-kodu-media/assets when unset', () => {
     vi.stubEnv('NEXT_PUBLIC_ASSET_BASE_URL', '');
-    expect(validateAssetBaseUrl()).toBe('https://fitness.kantarci.io/assets');
-    expect(validateAssetBaseUrl(undefined)).toBe('https://fitness.kantarci.io/assets');
-    expect(validateAssetBaseUrl('   ')).toBe('https://fitness.kantarci.io/assets');
+    expect(validateAssetBaseUrl()).toBe('https://feritkantarci.github.io/celik-kodu-media/assets');
+    expect(validateAssetBaseUrl(undefined)).toBe(
+      'https://feritkantarci.github.io/celik-kodu-media/assets'
+    );
+    expect(validateAssetBaseUrl('   ')).toBe(
+      'https://feritkantarci.github.io/celik-kodu-media/assets'
+    );
   });
 
   it('reads NEXT_PUBLIC_ASSET_BASE_URL when raw argument is omitted', () => {
@@ -100,7 +104,7 @@ describe('resolveAssetUrl', () => {
   it('uses NEXT_PUBLIC_ASSET_BASE_URL or default when baseUrlOverride is omitted', () => {
     vi.stubEnv('NEXT_PUBLIC_ASSET_BASE_URL', '');
     expect(resolveAssetUrl('exercises/db_press.webp')).toBe(
-      'https://fitness.kantarci.io/assets/exercises/db_press.webp'
+      'https://feritkantarci.github.io/celik-kodu-media/assets/exercises/db_press.webp'
     );
 
     vi.stubEnv('NEXT_PUBLIC_ASSET_BASE_URL', 'https://cdn.fitness.kantarci.io/media/');

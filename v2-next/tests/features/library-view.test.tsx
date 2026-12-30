@@ -449,14 +449,28 @@ describe('LibraryView (Room 3)', () => {
     expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(document.body.style.overflow).toBe('hidden');
 
-    const img = dialog.querySelector('img');
-    if (img) {
-      expect(img.getAttribute('src')).toMatch(/^https:\/\/fitness\.kantarci\.io\/assets\//);
-      fireEvent.error(img);
-      await waitFor(() => {
-        expect(dialog.querySelector('img')).not.toBeInTheDocument();
-      });
+    const video = dialog.querySelector('video');
+    if (video) {
+      expect(video.getAttribute('src')).toMatch(
+        /^https:\/\/feritkantarci\.github\.io\/celik-kodu-media\/assets\//
+      );
+      fireEvent.error(video);
     }
+
+    await waitFor(() => {
+      const img = dialog.querySelector('img');
+      if (img) {
+        expect(img.getAttribute('src')).toMatch(
+          /^https:\/\/feritkantarci\.github\.io\/celik-kodu-media\/assets\//
+        );
+        fireEvent.error(img);
+      }
+    });
+
+    await waitFor(() => {
+      expect(dialog.querySelector('video')).not.toBeInTheDocument();
+      expect(dialog.querySelector('img')).not.toBeInTheDocument();
+    });
 
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {

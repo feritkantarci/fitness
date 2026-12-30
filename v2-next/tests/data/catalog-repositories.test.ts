@@ -201,6 +201,39 @@ describe('masterCatalogRepository', () => {
     expect(getBaseExercises().length).toBe(baseBefore);
   });
 
+  it('strips cancelled seq_*.svg diagrams from cloud exercisesJson and preserves real OpenGym media', async () => {
+    const poisoned = getBaseExercises().map((ex) => ({
+      ...ex,
+      diagram:
+        ex.id === 'db_single_leg_rdl'
+          ? ''
+          : ex.id === 'mach_leg_curl'
+            ? 'assets/diagrams/seq_leg_curl.svg'
+            : 'assets/diagrams/seq_floor_press.svg',
+    }));
+
+    const { deps } = createFakeMasterDeps({
+      getMasterCatalogDoc: vi.fn(async () => ({
+        version: 421,
+        updatedAt: 1_760_000_000_000,
+        exercisesJson: JSON.stringify(poisoned),
+      })),
+    });
+
+    const repo = createMasterCatalogRepository(deps);
+    const hydrated = await repo.loadHydratedCatalog();
+
+    const rdl = hydrated.exercises.find((e) => e.id === 'db_single_leg_rdl');
+    const legCurl = hydrated.exercises.find((e) => e.id === 'mach_leg_curl');
+
+    expect(rdl?.clip).toBe('assets/opengym/clips/1757.mp4');
+    expect(rdl?.still).toBe('assets/opengym/stills/1757.webp');
+    expect(rdl?.diagram).toBe('assets/opengym/stills/1757.webp');
+    expect(legCurl?.clip).toBe('assets/opengym/clips/3195.mp4');
+    expect(legCurl?.still).toBe('assets/opengym/stills/3195.webp');
+    expect(legCurl?.diagram).not.toContain('seq_');
+  });
+
   it('rejects non-admin and non-allowlisted UIDs from publishing to app_system/master_catalog', async () => {
     const nonAdmin = createFakeMasterDeps({
       getCurrentAuthUser: vi.fn(() => ({ uid: 'fb_athlete', email: 'a@example.com' })),

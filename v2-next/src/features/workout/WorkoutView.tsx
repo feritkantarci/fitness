@@ -1216,7 +1216,6 @@ export function WorkoutView({
     const isBw = isExerciseBodyweight(ex, catalog);
     const unitLabel = getWorkoutMetricUnitLabel(ex, catalog);
     const cleanName = formatCleanPickerExerciseName(ex) || ex.name;
-    const exDiagram = catalog.find((item) => item.id === ex.id)?.diagram ?? null;
     const lastPerf = getLastExercisePerformance(ex, historyLogs, catalog);
     const unitFullLabel = isCardio
       ? 'Dakika (dk)'
@@ -1283,7 +1282,7 @@ export function WorkoutView({
           </div>
         </div>
 
-        <ExerciseMediaFrame diagram={exDiagram} alt={cleanName} variant="preview" />
+        <ExerciseMediaFrame exercise={ex} catalog={catalog} alt={cleanName} variant="preview" />
 
         <div className="flex items-center justify-between gap-2 pb-2.5 text-[12px] text-[#94A3B8]">
           <span className="truncate whitespace-nowrap">

@@ -45,6 +45,10 @@ export interface CatalogExercise {
   muscle: string;
   cue: string;
   diagram: string;
+  clip?: string;
+  still?: string;
+  formImage?: string;
+  anatomyImage?: string;
   isComplex: boolean;
   isCardioMinutes?: boolean;
   isTimeBased?: boolean;
@@ -181,6 +185,85 @@ const BASE_EXERCISES_SSOT: readonly CatalogExercise[] = Object.freeze(
     .filter((ex) => ex && ex.id && !RETIRED_EXERCISE_SET.has(ex.id))
     .map((ex) => deepFreezeExercise(cloneExercise(ex)))
 );
+
+const CANCELLED_SEQ_DIAGRAM_RE = /(?:^|\/)diagrams\/seq_[^/?#]+\.svg(?:[?#].*)?$/i;
+
+export function isCancelledSeqDiagram(path?: string | null): boolean {
+  if (typeof path !== 'string') return false;
+  return CANCELLED_SEQ_DIAGRAM_RE.test(path.trim());
+}
+
+export function cleanExerciseMediaPath(path?: string | null): string {
+  if (typeof path !== 'string') return '';
+  const trimmed = path.trim();
+  if (!trimmed || CANCELLED_SEQ_DIAGRAM_RE.test(trimmed)) return '';
+  return trimmed;
+}
+
+export interface ResolvedExerciseVisualMedia {
+  clip: string | null;
+  still: string | null;
+  formImage: string | null;
+  anatomyImage: string | null;
+}
+
+export type ExerciseVisualMediaInput =
+  | Partial<CatalogExercise>
+  | {
+      id?: string;
+      exId?: string;
+      diagram?: string | null;
+      clip?: string | null;
+      still?: string | null;
+      formImage?: string | null;
+      anatomyImage?: string | null;
+    }
+  | null
+  | undefined;
+
+export function resolveExerciseVisualMedia(
+  exInput?: ExerciseVisualMediaInput,
+  catalog?: readonly CatalogExercise[]
+): ResolvedExerciseVisualMedia {
+  if (!exInput || typeof exInput !== 'object') {
+    return { clip: null, still: null, formImage: null, anatomyImage: null };
+  }
+
+  const rawId = String(exInput.id || ('exId' in exInput ? exInput.exId : '') || '').trim();
+  const lookupCatalog = catalog && catalog.length > 0 ? catalog : BASE_EXERCISES_SSOT;
+  const catalogMatch = rawId ? lookupCatalog.find((item) => item.id === rawId) : undefined;
+
+  const clip =
+    cleanExerciseMediaPath(exInput.clip) ||
+    cleanExerciseMediaPath(catalogMatch?.clip) ||
+    null;
+
+  const cleanDiagram =
+    cleanExerciseMediaPath(exInput.diagram) ||
+    cleanExerciseMediaPath(catalogMatch?.diagram);
+
+  const still =
+    cleanExerciseMediaPath(exInput.still) ||
+    cleanExerciseMediaPath(catalogMatch?.still) ||
+    cleanExerciseMediaPath(exInput.formImage) ||
+    cleanExerciseMediaPath(catalogMatch?.formImage) ||
+    cleanDiagram ||
+    null;
+
+  const formImage =
+    cleanExerciseMediaPath(exInput.formImage) ||
+    cleanExerciseMediaPath(catalogMatch?.formImage) ||
+    cleanDiagram ||
+    still ||
+    null;
+
+  const anatomyImage =
+    cleanExerciseMediaPath(exInput.anatomyImage) ||
+    cleanExerciseMediaPath(catalogMatch?.anatomyImage) ||
+    null;
+
+  return { clip, still, formImage, anatomyImage };
+}
 
 export function getBaseExercises(): readonly CatalogExercise[] {
   return BASE_EXERCISES_SSOT;

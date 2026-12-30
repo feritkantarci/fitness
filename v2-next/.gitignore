@@ -6,3 +6,6 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 .vercel
+.env*
+!.env.example
+AGENTS.md

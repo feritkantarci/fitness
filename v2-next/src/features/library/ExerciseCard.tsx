@@ -2,8 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  cleanExerciseMediaPath,
   formatExerciseEquipmentText,
   formatMainMusclesText,
+  resolveExerciseVisualMedia,
   type CatalogExercise,
 } from '@/domain/catalog/catalog';
 import { getExerciseMetricMode } from '@/domain/catalog/unit-classifier';
@@ -20,8 +22,9 @@ export interface ExerciseCardProps {
 }
 
 export function resolveSafeExerciseMediaUrl(diagram?: string): string | null {
-  const raw = typeof diagram === 'string' ? diagram.trim() : '';
+  const raw = cleanExerciseMediaPath(diagram);
   if (!raw) return null;
+  if (/^https:\/\//i.test(raw)) return raw;
   try {
     return resolveAssetUrl(raw);
   } catch {
@@ -67,7 +70,10 @@ export function ExerciseCard({
   onToggleExclude,
   onOpenAdminEdit,
 }: ExerciseCardProps): React.ReactElement {
-  const mediaUrl = resolveSafeExerciseMediaUrl(exercise.diagram);
+  const resolvedMedia = resolveExerciseVisualMedia(exercise);
+  const mediaUrl = resolveSafeExerciseMediaUrl(
+    resolvedMedia.still ?? resolvedMedia.formImage ?? undefined
+  );
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {

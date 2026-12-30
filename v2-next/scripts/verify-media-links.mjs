@@ -11,14 +11,30 @@ const catalogPath = path.join(v2Root, 'src/domain/catalog/catalog-data.generated
 const raw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
 const exercises = Array.isArray(raw.exercises) ? raw.exercises : [];
 
+const CANCELLED_SEQ_RE = /(?:^|\/)diagrams\/seq_[^/?#]+\.svg(?:[?#].*)?$/i;
+
 const missing = [];
+const cancelled = [];
 let checked = 0;
 
 for (const ex of exercises) {
-  const candidates = [ex.diagram, ex.media, ex.gif, ex.video].filter(
+  const candidates = [
+    ex.diagram,
+    ex.clip,
+    ex.still,
+    ex.formImage,
+    ex.anatomyImage,
+    ex.media,
+    ex.gif,
+    ex.video,
+  ].filter(
     (v) => typeof v === 'string' && v.trim().length > 0 && !/^https?:\/\//i.test(v)
   );
   for (const rel of candidates) {
+    if (CANCELLED_SEQ_RE.test(rel.trim())) {
+      cancelled.push({ id: ex.id, path: rel.trim() });
+      continue;
+    }
     const normalized = rel.split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\//, '');
     const fullPath = path.join(repoRoot, normalized);
     checked += 1;
@@ -26,6 +42,14 @@ for (const ex of exercises) {
       missing.push({ id: ex.id, path: normalized });
     }
   }
+}
+
+if (cancelled.length > 0) {
+  console.error(`[media-links] FAIL: ${cancelled.length} cancelled seq_*.svg reference(s):`);
+  for (const c of cancelled.slice(0, 20)) {
+    console.error(`  - ${c.id}: ${c.path}`);
+  }
+  process.exit(1);
 }
 
 if (missing.length > 0) {

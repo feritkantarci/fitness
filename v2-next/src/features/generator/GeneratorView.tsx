@@ -1572,8 +1572,6 @@ export function GeneratorView({
                   catalog
                 );
                 const cleanName = formatCleanPickerExerciseName(ex) || ex.name;
-                const exDiagram =
-                  ex.diagram ?? catalog.find((item) => item.id === ex.id)?.diagram ?? null;
                 const primaryMuscle =
                   formatMainMusclesText(ex.primaryMuscles) || ex.muscle || 'Genel';
                 const equipText = formatExerciseEquipmentText(ex) || 'Vücut Ağırlığı';
@@ -1587,7 +1585,7 @@ export function GeneratorView({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <ExerciseMediaFrame diagram={exDiagram} alt={cleanName} variant="thumb" />
+                        <ExerciseMediaFrame exercise={ex} catalog={catalog} alt={cleanName} variant="thumb" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="text-[11px] font-semibold text-[#94A3B8]">
@@ -1634,7 +1632,7 @@ export function GeneratorView({
                         data-testid="exercise-inline-drawer"
                         className="mt-2 border-t border-[rgba(255,255,255,0.06)] pt-2 text-[12px] text-[#CBD5E1]"
                       >
-                        <ExerciseMediaFrame diagram={exDiagram} alt={cleanName} variant="preview" />
+                        <ExerciseMediaFrame exercise={ex} catalog={catalog} alt={cleanName} variant="preview" />
                         <div className="flex items-center justify-between gap-3 py-0.5">
                           <span className="text-[#94A3B8]">Kas</span>
                           <span className="text-right font-medium text-[#F8FAFC]">

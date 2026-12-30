@@ -26,6 +26,7 @@ const V1_MODULES = [
   'js/chiefs/shared-core.js',
   'js/chiefs/profile-chief.js',
   'js/chiefs/library-chief.js',
+  'js/chiefs/generator-chief.js',
 ];
 
 function canonicalize(value, seen = new WeakSet()) {
@@ -221,12 +222,67 @@ function extractCatalogPayload() {
   const ctx = createV1ExtractSandbox();
   const raw = vm.runInContext(
     `(() => {
+      const CANCELLED_SEQ_RE = /(?:^|\\/)diagrams\\/seq_[^/?#]+\\.svg(?:[?#].*)?$/i;
+      const cleanVisualPath = (val) => {
+        if (typeof val !== 'string') return '';
+        const trimmed = val.trim();
+        if (!trimmed || CANCELLED_SEQ_RE.test(trimmed)) return '';
+        return trimmed;
+      };
+      const PRE_NEXT_SUPPLEMENT = {
+        bw_classic_pushup: {
+          clip: 'assets/opengym/clips/0662.mp4',
+          still: 'assets/opengym/stills/0662.webp',
+          form: 'assets/guides/guide_bw_pushup_form.jpg',
+          anatomi: 'assets/guides/guide_bw_pushup_anatomi.jpg',
+        },
+        bw_hip_bridge: {
+          clip: 'assets/opengym/clips/3013.mp4',
+          still: 'assets/opengym/stills/3013.webp',
+          form: 'assets/guides/guide_bw_glute_bridge_form.jpg',
+          anatomi: 'assets/guides/guide_bw_glute_bridge_anatomi.jpg',
+        },
+        rb_biceps_curl: {
+          still: 'assets/exercises/rb_bicep_curl.gif',
+          form: 'assets/exercises/rb_bicep_curl.gif',
+        },
+        db_biceps_curl: {
+          still: 'assets/guides/guide_db_biceps_curl_form.jpg',
+          form: 'assets/guides/guide_db_biceps_curl_form.jpg',
+          anatomi: 'assets/guides/guide_db_biceps_curl_anatomi.jpg',
+        },
+      };
+      const ogCatalog = (typeof window !== 'undefined' && window.OPENGYM_GLOBAL_CATALOG) ? window.OPENGYM_GLOBAL_CATALOG : {};
+      const guideMap = (typeof window !== 'undefined' && window.exerciseGuideMap) ? window.exerciseGuideMap : {};
+
       const retiredSet = new Set(Array.isArray(RETIRED_CATALOG_EXERCISE_IDS) ? RETIRED_CATALOG_EXERCISE_IDS : []);
       const exercises = (Array.isArray(EXERCISES_DB) ? EXERCISES_DB : [])
         .filter((ex) => ex && ex.id && !retiredSet.has(ex.id))
         .map((ex) => {
           const copy = JSON.parse(JSON.stringify(ex));
           delete copy._cachedSearchHaystack;
+
+          const og = ogCatalog[copy.id] || null;
+          const gm = guideMap[copy.id] || null;
+          const supp = PRE_NEXT_SUPPLEMENT[copy.id] || null;
+
+          const clip = cleanVisualPath((og && og.clip) || (supp && supp.clip));
+          const rawDiagram = cleanVisualPath(copy.diagram);
+          const guideForm = cleanVisualPath((gm && gm.form) || (supp && supp.form));
+          const guideAnatomi = cleanVisualPath((gm && gm.anatomi) || (supp && supp.anatomi));
+          const still = cleanVisualPath((og && og.still) || (supp && supp.still)) || guideForm || rawDiagram;
+          const formImage = guideForm || rawDiagram || still;
+
+          copy.diagram = still || formImage || '';
+          if (clip) copy.clip = clip;
+          else delete copy.clip;
+          if (still) copy.still = still;
+          else delete copy.still;
+          if (formImage) copy.formImage = formImage;
+          else delete copy.formImage;
+          if (guideAnatomi) copy.anatomyImage = guideAnatomi;
+          else delete copy.anatomyImage;
+
           return copy;
         })
         .sort((a, b) => String(a.id).localeCompare(String(b.id)));

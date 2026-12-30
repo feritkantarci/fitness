@@ -15,6 +15,7 @@ import {
   formatMainMusclesText,
   getExerciseRequiredEquipments,
   normalizeMainMuscleList,
+  resolveExerciseVisualMedia,
   type CatalogExercise,
   type EquipmentKey,
 } from '@/domain/catalog/catalog';
@@ -103,8 +104,17 @@ function PickerFallbackIcon(): React.ReactElement {
   );
 }
 
-function PickerThumbnail({ diagram, alt }: { diagram?: string; alt: string }): React.ReactElement {
-  const url = resolveSafePickerAssetUrl(diagram);
+function PickerThumbnail({
+  exercise,
+  catalog,
+  alt,
+}: {
+  exercise: CatalogExercise;
+  catalog: readonly CatalogExercise[];
+  alt: string;
+}): React.ReactElement {
+  const media = resolveExerciseVisualMedia(exercise, catalog);
+  const url = resolveSafePickerAssetUrl(media.still ?? media.formImage ?? undefined);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -557,7 +567,7 @@ export function ExercisePickerModal({
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <PickerThumbnail diagram={ex.diagram} alt={cleanName} />
+                      <PickerThumbnail exercise={ex} catalog={catalog} alt={cleanName} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate whitespace-nowrap text-[13px] font-semibold text-[#F8FAFC]">
                           {cleanName}

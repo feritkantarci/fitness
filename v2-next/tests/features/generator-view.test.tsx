@@ -576,4 +576,43 @@ describe('GeneratorView and ExercisePickerModal (Phase 4.2)', () => {
     expect(container.innerHTML).not.toContain(secretIdToken);
     expect(container.textContent).not.toMatch(PICTOGRAPHIC_RE);
   });
+
+  it('renders real OpenGym thumbnails and video previews (never seq_*.svg) for generated exercises', async () => {
+    const repos = createFakeGeneratorRepos({});
+    const { container } = renderWithSession(
+      <GeneratorView
+        scheduleRepo={repos.scheduleRepo}
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        nowMs={FROZEN_NOW_MS}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Program Oluştur' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Program Oluştur' }));
+    const output = await screen.findByTestId('generated-workout-output');
+
+    const rows = within(output).getAllByTestId('generated-exercise-row');
+    expect(rows.length).toBeGreaterThan(0);
+
+    const firstRow = rows[0]!;
+    const thumbImg = firstRow.querySelector('img');
+    expect(thumbImg?.getAttribute('src')).toMatch(
+      /^https:\/\/feritkantarci\.github\.io\/celik-kodu-media\/assets\//
+    );
+    expect(container.innerHTML).not.toContain('diagrams/seq_');
+
+    fireEvent.click(within(firstRow).getByRole('button', { name: 'Detay' }));
+    const drawer = await within(firstRow).findByTestId('exercise-inline-drawer');
+    const previewVideo = drawer.querySelector('video');
+    if (previewVideo) {
+      expect(previewVideo.getAttribute('src')).toMatch(
+        /^https:\/\/feritkantarci\.github\.io\/celik-kodu-media\/assets\/opengym\/clips\/.*\.mp4$/
+      );
+    }
+    expect(drawer.innerHTML).not.toContain('diagrams/seq_');
+  });
 });

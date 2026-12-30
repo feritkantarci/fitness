@@ -2,16 +2,13 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ExerciseMediaFrame } from '@/components/ExerciseMediaFrame';
 import {
   formatExerciseEquipmentText,
   formatMainMusclesText,
   type CatalogExercise,
 } from '@/domain/catalog/catalog';
 import { getExerciseMetricMode } from '@/domain/catalog/unit-classifier';
-import {
-  MonochromeExerciseFallbackIcon,
-  resolveSafeExerciseMediaUrl,
-} from './ExerciseCard';
 
 export interface ExerciseDetailModalProps {
   exercise: CatalogExercise | null;
@@ -53,13 +50,6 @@ export function ExerciseDetailModal({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-
-  const mediaUrl = resolveSafeExerciseMediaUrl(exercise?.diagram);
-  const [imgFailed, setImgFailed] = useState(false);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [mediaUrl, exercise?.id]);
 
   useEffect(() => {
     if (!exercise) return;
@@ -170,21 +160,7 @@ export function ExerciseDetailModal({
         </div>
 
         <div className="px-4 py-3">
-          <div className="flex h-[180px] w-full items-center justify-center rounded-lg bg-[#121024] p-2">
-            {mediaUrl && !imgFailed ? (
-              <img
-                src={mediaUrl}
-                alt={exercise.name}
-                onError={() => setImgFailed(true)}
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-2 text-[#94A3B8]">
-                <MonochromeExerciseFallbackIcon size={36} />
-                <span className="text-[12px]">Görsel önizleme bulunmuyor</span>
-              </div>
-            )}
-          </div>
+          <ExerciseMediaFrame exercise={exercise} alt={exercise.name} variant="detail" />
 
           <div className="mt-3 flex flex-col text-[12px]">
             <div className="flex items-center justify-between gap-4 border-t border-[rgba(255,255,255,0.06)] py-2">
