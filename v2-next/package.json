@@ -21,6 +21,7 @@
     "verify:phase3": "node scripts/verify-phase3-gate.mjs",
     "verify:phase4": "node scripts/verify-phase4-gate.mjs",
     "verify:phase5": "node scripts/verify-phase5-gate.mjs",
+    "verify:all": "node scripts/verify-all-phases.mjs",
     "verify:media": "node scripts/verify-media-links.mjs",
     "verify:all": "node scripts/verify-all-phases.mjs"
   },
