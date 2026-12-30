@@ -65,12 +65,21 @@ function fail(step, message) {
   process.exit(1);
 }
 
-function runCmd(cmd, args, cwd, label) {
+function envWithoutLocalProxy() {
+  const next = { ...process.env };
+  delete next.HTTP_PROXY;
+  delete next.HTTPS_PROXY;
+  delete next.http_proxy;
+  delete next.https_proxy;
+  return next;
+}
+
+function runCmd(cmd, args, cwd, label, customEnv) {
   console.log(`[phase5-gate] RUN ${label}: ${cmd} ${args.join(' ')}`);
   const res = spawnSync(cmd, args, {
     cwd,
     stdio: 'inherit',
-    env: process.env,
+    env: customEnv ?? process.env,
   });
   if (res.error) {
     fail(label, res.error.message);
@@ -314,12 +323,14 @@ function main() {
     V2_ROOT,
     'workout-suites'
   );
-  runCmd('npm', ['run', 'test:e2e'], V2_ROOT, 'test:e2e');
+  const e2eEnv = envWithoutLocalProxy();
+  runCmd('npm', ['run', 'test:e2e'], V2_ROOT, 'test:e2e', e2eEnv);
   runCmd(
     'npm',
     ['exec', '--', 'playwright', 'test', 'tests/e2e/phase5-workout-studio.spec.ts'],
     V2_ROOT,
-    'phase5-e2e'
+    'phase5-e2e',
+    e2eEnv
   );
 
   console.log('[phase5-gate] ALL PHASE 5 GATES PASSED');
