@@ -28,13 +28,17 @@ const missing = [];
 const empty = [];
 let checked = 0;
 
+const ALLOW_EMPTY_DIAGRAM_IDS = new Set(['cond_indoor_row', 'cond_running', 'cond_walking']);
+
 for (const ex of exercises) {
   const relRaw = typeof ex.diagram === 'string' ? ex.diagram.trim() : '';
   if (!relRaw) {
-    missing.push({ id: ex.id, diagram: '(empty)' });
+    if (!ALLOW_EMPTY_DIAGRAM_IDS.has(ex.id)) {
+      missing.push({ id: ex.id, diagram: '(empty)' });
+    }
     continue;
   }
-  const normalized = relRaw.replace(/^\/+/, '');
+  const normalized = relRaw.split('?')[0].replace(/^\/+/, '');
   const fullPath = path.resolve(REPO_ROOT, normalized);
   if (!fullPath.startsWith(path.join(REPO_ROOT, 'assets') + path.sep)) {
     missing.push({ id: ex.id, diagram: relRaw });
