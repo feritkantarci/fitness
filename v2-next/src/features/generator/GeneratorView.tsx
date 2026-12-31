@@ -16,7 +16,12 @@ import {
 import { historyRepository } from '@/data/history/history-repository';
 import {
   assignAcademicBlockStructure,
+  DURATION_EXCLUDED_CARDIO_IDS,
   estimateWorkoutMainDurationSec,
+  getExerciseAnatomy,
+  getExerciseMovementFamily,
+  isExerciseEquipmentAvailable,
+  isExerciseFunctionalCategory,
   normalizeLegacyWorkoutStyle,
   resolveExerciseDisplayTarget,
   type BiomechExerciseLike,
@@ -32,8 +37,9 @@ import {
   type CatalogExercise,
   type EquipmentKey,
 } from '@/domain/catalog/catalog';
-import { isExerciseFunctionalCategory } from '@/domain/biomechanics/biomechanics-engine';
+import { normSearchText } from '@/domain/catalog/unit-classifier';
 import {
+  AI_DOCTRINES,
   AI_WEEKLY_TEMPLATES,
   buildValidatedAiWorkoutFromSelection,
   generateWeeklyPlan,
@@ -42,10 +48,13 @@ import {
   getRecentAndScheduledMuscleContext,
   parseUserWishConstraints,
   toLocalYmdString,
+  type AiDoctrineKey,
   type AiRawSelectionResult,
   type GeneratedWeeklyPlan,
   type GeneratedWorkout,
   type GenerateWeeklyPlanInput,
+  type LatestCompletedSessionContext,
+  type ParsedWishConstraints,
   type WeeklyTemplateKey,
   type WorkoutGoal,
 } from '@/domain/generator/generator-engine';
@@ -103,6 +112,19 @@ const GOAL_OPTIONS: ReadonlyArray<{ value: WorkoutGoal; label: string }> = [
   { value: 'hypertrophy', label: 'Kas Gelişimi' },
   { value: 'strength', label: 'Kuvvet' },
   { value: 'endurance', label: 'Kondisyon' },
+];
+
+const DOCTRINE_OPTIONS: ReadonlyArray<{ value: AiDoctrineKey; label: string }> = (
+  Object.keys(AI_DOCTRINES) as AiDoctrineKey[]
+).map((key) => ({ value: key, label: AI_DOCTRINES[key].name }));
+
+type PrecheckFatigueOption = 'none' | 'legs' | 'upper' | 'back';
+
+const PRECHECK_FATIGUE_OPTIONS: ReadonlyArray<{ value: PrecheckFatigueOption; label: string }> = [
+  { value: 'none', label: 'Dinlenmiş' },
+  { value: 'legs', label: 'Bacak Yorgun' },
+  { value: 'upper', label: 'Üst Yorgun' },
+  { value: 'back', label: 'Sırt Yorgun' },
 ];
 
 const WEEKLY_TEMPLATE_OPTIONS: ReadonlyArray<{ key: WeeklyTemplateKey; label: string }> = [
@@ -225,38 +247,97 @@ function parseAiCoachTurnResponse(
 function buildCompactCatalogLines(
   catalog: readonly CatalogExercise[],
   equipments: readonly string[],
-  excludedSet: ReadonlySet<string>
+  excludedSet: ReadonlySet<string>,
+  opts: {
+    wishParsed?: ParsedWishConstraints | null;
+    bannedExerciseIds?: ReadonlySet<string> | null;
+    blockedSubKeys31?: ReadonlySet<string> | null;
+    cooldown3dIds?: ReadonlySet<string> | null;
+    functionalOnly?: boolean;
+  } = {}
 ): string {
-  const eqSet = new Set(equipments);
-  const lines: string[] = [];
+  const wishParsed = opts.wishParsed ?? null;
+  const bannedIds = opts.bannedExerciseIds ?? null;
+  const blockedSub31 = opts.blockedSubKeys31 ?? null;
+  const cooldown3d = opts.cooldown3dIds ?? null;
+  const functionalOnly = Boolean(opts.functionalOnly);
+  const allowCardio = Boolean(wishParsed?.wantsExplicitCardio);
+  const excludedKeywords = (wishParsed?.excludedKeywords ?? [])
+    .map((kw) => normSearchText(kw))
+    .filter((kw) => kw.length >= 2);
+  const wishExcludedIds = wishParsed?.excludedIds ?? null;
+
+  const baseCandidates: CatalogExercise[] = [];
   for (const ex of catalog) {
-    if (!ex?.id || excludedSet.has(ex.id)) continue;
-    if (eqSet.size > 0 && ex.equipment && !eqSet.has(ex.equipment) && ex.equipment !== 'bodyweight') {
-      continue;
+    if (!ex?.id) continue;
+    if (excludedSet.has(ex.id)) continue;
+    if (bannedIds?.has(ex.id)) continue;
+    if (wishExcludedIds?.has(ex.id)) continue;
+    if (functionalOnly && !isExerciseFunctionalCategory(ex, catalog)) continue;
+    if (!allowCardio && DURATION_EXCLUDED_CARDIO_IDS.has(ex.id)) continue;
+    if (!isExerciseEquipmentAvailable(ex, equipments)) continue;
+    if (excludedKeywords.length > 0) {
+      const nameNorm = normSearchText(ex.name || '');
+      const idNorm = normSearchText(ex.id || '');
+      const famNorm = normSearchText(getExerciseMovementFamily(ex));
+      if (
+        excludedKeywords.some(
+          (kw) => nameNorm.includes(kw) || idNorm.includes(kw) || famNorm.includes(kw)
+        )
+      ) {
+        continue;
+      }
     }
+    baseCandidates.push(ex);
+  }
+
+  let filtered = baseCandidates;
+  if (blockedSub31 && blockedSub31.size > 0) {
+    const freshBySub31 = baseCandidates.filter((ex) => {
+      const anat = getExerciseAnatomy(ex, catalog);
+      const pKeys = Array.isArray(anat.primarySubKeys) ? anat.primarySubKeys : [];
+      return !pKeys.some((pk) => blockedSub31.has(pk));
+    });
+    if (freshBySub31.length >= 6) {
+      filtered = freshBySub31;
+    }
+  }
+
+  // Push 72h cooldown exercises to the end so fresh exercises are prioritized first.
+  const ordered = cooldown3d && cooldown3d.size > 0
+    ? [
+        ...filtered.filter((ex) => !cooldown3d.has(ex.id)),
+        ...filtered.filter((ex) => cooldown3d.has(ex.id)),
+      ]
+    : filtered;
+
+  const lines: string[] = [];
+  for (const ex of ordered) {
     const kind = isExerciseFunctionalCategory(ex, catalog)
       ? 'fonksiyonel'
       : ex.mechanic === 'isolation'
         ? 'izole'
         : 'bileşik';
     lines.push(`${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${ex.equipment || 'bodyweight'}`);
-    if (lines.length >= 160) break;
+    if (lines.length >= 180) break;
   }
   return lines.join('\n');
 }
 
 function buildAiCoachPrompt(params: {
   messages: readonly AiMessageItem[];
+  splits: readonly string[];
   style: WorkoutStyle;
   duration: string;
   equipments: readonly string[];
   fatiguedMuscles48h: readonly string[];
+  lastCompleted: LatestCompletedSessionContext | null;
   catalogLines: string;
   forceGenerate: boolean;
   questionCount: number;
   maxQuestions: number;
 }): string {
-  const durLabel = params.duration === 'unlimited' ? 'Süresiz' : `${params.duration} dk`;
+  const durLabel = params.duration === 'unlimited' ? 'Sınırsız (~50-65 dk ideal)' : `${params.duration} dakika`;
   const eqLabels = params.equipments.map((k) => EQUIPMENT_DISPLAY_NAMES[k] || k).join(', ');
   const fatiguedLabel =
     params.fatiguedMuscles48h.length > 0 ? params.fatiguedMuscles48h.join(', ') : 'Yok';
@@ -264,20 +345,35 @@ function buildAiCoachPrompt(params: {
     .map((m) => `${m.role === 'user' ? 'Kullanıcı' : 'Koç'}: ${m.text}`)
     .join('\n');
 
+  const prevSessionBlock = params.lastCompleted
+    ? `\nÖNCEKİ TAMAMLANAN ANTRENMAN (${params.lastCompleted.title}, ${params.lastCompleted.hoursAgo} saat önce):
+- Çalışan Kaslar: ${params.lastCompleted.workedMuscleLabels.join(', ') || 'Yok'}
+- ÇALIŞMAYAN / EKSİK KALAN KASLAR: ${params.lastCompleted.unworkedMuscleLabels.join(', ') || 'Yok'}
+- YASAKLI HAREKETLER (Kesinlikle tekrar seçme): ${params.lastCompleted.exerciseNames.slice(0, 12).join(', ')}\n`
+    : '';
+
   const rule =
     params.forceGenerate || params.questionCount >= params.maxQuestions
       ? 'KESİNLİKLE soru sorma; "action":"generate" döndür.'
       : 'İstek netse doğrudan "action":"generate" döndür; kritik belirsizlik varsa tek kısa Türkçe soru ("action":"ask") sor.';
 
   return `${rule}
-Süre: ${durLabel} | Set Düzeni: ${params.style} | Ekipman: ${eqLabels} | Son 48s yorgun: ${fatiguedLabel}
-Konuşma:
+HEDEF BÖLGE: ${params.splits.join(', ')}
+SET DÜZENİ: ${params.style}
+HEDEF SÜRE: ${durLabel}
+EKİPMAN: ${eqLabels}
+SON 48 SAATTE YORGUN KASLAR: ${fatiguedLabel}${prevSessionBlock}
+KONUŞMA:
 ${transcript}
 
-Katalog (id|ad|kas|tür|ekipman):
+KATALOG (id|ad|kas|tür|ekipman):
 ${params.catalogLines}
 
-Yalnızca JSON döndür: {"action":"generate","title":"Kısa Başlık","coachNote":"Kısa not","exercises":[{"id":"katalog_id","targetSets":3,"targetReps":"10-12","restSec":60}]}`;
+KURALLAR:
+1. YALNIZCA yukarıdaki katalogda yer alan gerçek "id" değerlerini seç.
+2. Kullanıcı aksini veya tekrarı açıkça istemediği sürece bugün/dün çalışan kasları ve önceki tamamlanan antrenmandaki hareketleri KESİNLİKLE seçme; ana gövdeyi dinlenmiş kaslardan kur.
+3. Kullanıcının belirttiği sayı, oran, kas odağı, ekipman, sakatlık veya hareket türü kısıtlarına birebir uy; açıkça istenen bölgeye en az 2 hareket ayır.
+4. Sadece JSON döndür: {"action":"generate","title":"Kısa Başlık","coachNote":"Kısa not","exercises":[{"id":"katalog_id","targetSets":3,"targetReps":"10-12","restSec":60}]}`;
 }
 
 async function defaultGetAiIdToken(): Promise<string | null> {
@@ -367,6 +463,9 @@ export function GeneratorView({
   ]);
   const [selectedStyle, setSelectedStyle] = useState<WorkoutStyle>('superset');
   const [selectedGoal, setSelectedGoal] = useState<WorkoutGoal>('hypertrophy');
+  const [selectedDoctrine, setSelectedDoctrine] = useState<AiDoctrineKey>('bb_hybrid');
+  const [functionalOnly, setFunctionalOnly] = useState(false);
+  const [precheckFatigue, setPrecheckFatigue] = useState<PrecheckFatigueOption>('none');
   const [weeklyTemplateKey, setWeeklyTemplateKey] =
     useState<WeeklyTemplateKey>('upper_lower_full');
 
@@ -384,6 +483,7 @@ export function GeneratorView({
   const [weeklyPlan, setWeeklyPlan] = useState<GeneratedWeeklyPlan | null>(null);
   const [expandedExerciseIndex, setExpandedExerciseIndex] = useState<number | null>(null);
   const [swappedOutIds, setSwappedOutIds] = useState<string[]>([]);
+  const [recentGeneratedIds, setRecentGeneratedIds] = useState<string[]>([]);
   const [pickerState, setPickerState] = useState<{
     open: boolean;
     mode: 'replace' | 'add';
@@ -433,6 +533,7 @@ export function GeneratorView({
     setAiMessages([]);
     setAiStatus('idle');
     setAiQuestionCount(0);
+    setRecentGeneratedIds([]);
 
     const localExcl = excludedRepo.readExcludedIds(effectiveUid);
     setExcludedIds(localExcl);
@@ -546,8 +647,12 @@ export function GeneratorView({
       equipments: selectedEquipments,
       style: selectedStyle,
       goal: selectedGoal,
+      doctrine: selectedDoctrine,
+      functionalOnly,
+      precheckFatigue,
       duration: selectedDuration,
       excludedIds: excludedSet,
+      recentGeneratedIds,
       history: historyLogs,
       weeklySchedule,
       dateSchedule,
@@ -555,6 +660,15 @@ export function GeneratorView({
       nowMs,
       random,
     });
+
+    const newlyGeneratedIds = workout.exercises
+      .map((ex) => ex.id)
+      .filter((id): id is string => Boolean(id));
+    if (newlyGeneratedIds.length > 0) {
+      setRecentGeneratedIds((prev) =>
+        Array.from(new Set([...newlyGeneratedIds, ...prev])).slice(0, 24)
+      );
+    }
 
     setGeneratedWorkout(workout);
     scheduleRepo.saveLastGeneratedWorkoutLocal(
@@ -566,10 +680,14 @@ export function GeneratorView({
     dateSchedule,
     effectiveUid,
     excludedSet,
+    functionalOnly,
     historyLogs,
     nowMs,
+    precheckFatigue,
     random,
+    recentGeneratedIds,
     scheduleRepo,
+    selectedDoctrine,
     selectedDuration,
     selectedEquipments,
     selectedGoal,
@@ -586,6 +704,8 @@ export function GeneratorView({
 
     const plan = generateWeeklyWorkoutPlan({
       templateKey: weeklyTemplateKey,
+      doctrine: selectedDoctrine,
+      precheckFatigue,
       equipments: selectedEquipments,
       excludedIds: excludedSet,
       style: selectedStyle,
@@ -603,7 +723,9 @@ export function GeneratorView({
     excludedSet,
     historyLogs,
     nowMs,
+    precheckFatigue,
     random,
+    selectedDoctrine,
     selectedDuration,
     selectedEquipments,
     selectedGoal,
@@ -864,6 +986,7 @@ export function GeneratorView({
         .map((m) => m.text)
         .join(' | ');
       const refNow = nowMs ?? Date.now();
+      const wishParsed = parseUserWishConstraints(combinedWish, catalog, null);
       const activeWeeklyCtx = getRecentAndScheduledMuscleContext({
         history: historyLogs,
         referenceTimeMs: refNow,
@@ -871,17 +994,34 @@ export function GeneratorView({
         dateSchedule,
         catalog,
       });
+      const lastCompleted = !wishParsed.wantsRepeatPrevWorkout
+        ? getLatestCompletedStrengthSessionContext(historyLogs, refNow, catalog)
+        : null;
+      const blockedSubKeys31 =
+        !wishParsed.wantsRepeatPrevWorkout &&
+        activeWeeklyCtx.adjacentPrevDaySubKeys31 instanceof Set
+          ? activeWeeklyCtx.adjacentPrevDaySubKeys31
+          : new Set<string>();
       const catalogLines = buildCompactCatalogLines(
         catalog,
         selectedEquipments,
-        excludedSet
+        excludedSet,
+        {
+          wishParsed,
+          bannedExerciseIds: lastCompleted ? lastCompleted.exerciseIds : null,
+          blockedSubKeys31,
+          cooldown3dIds: activeWeeklyCtx.cooldown3dIds,
+          functionalOnly,
+        }
       );
       const prompt = buildAiCoachPrompt({
         messages: nextMessages,
+        splits: selectedSplits,
         style: selectedStyle,
         duration: selectedDuration,
         equipments: selectedEquipments,
         fatiguedMuscles48h: activeWeeklyCtx.fatiguedMuscles48h,
+        lastCompleted,
         catalogLines,
         forceGenerate,
         questionCount: aiQuestionCount,
@@ -970,13 +1110,6 @@ export function GeneratorView({
 
       const isUnlimited = selectedDuration === 'unlimited';
       const reqDur = isUnlimited ? 0 : Number.parseInt(selectedDuration, 10) || 45;
-      const wishParsed = parseUserWishConstraints(combinedWish, catalog, null);
-      const lastCompleted = getLatestCompletedStrengthSessionContext(
-        historyLogs,
-        refNow,
-        catalog
-      );
-      void lastCompleted;
 
       const validated = buildValidatedAiWorkoutFromSelection(parsedTurn, {
         style: selectedStyle,
@@ -986,6 +1119,7 @@ export function GeneratorView({
         splits: selectedSplits,
         equipments: selectedEquipments,
         excludedIds: excludedSet,
+        functionalOnly,
         wishParsed,
         catalog,
         history: historyLogs,
@@ -1338,6 +1472,75 @@ export function GeneratorView({
             </div>
           </div>
 
+          {/* 5. Doctrine & Functional Priority */}
+          <div className="grid grid-cols-2 items-end gap-2.5">
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="gen-doctrine-select"
+                className="text-[12px] font-medium text-[#CBD5E1]"
+              >
+                Yaklaşım
+              </label>
+              <select
+                id="gen-doctrine-select"
+                value={selectedDoctrine}
+                onChange={(e) => setSelectedDoctrine(e.target.value as AiDoctrineKey)}
+                disabled={functionalOnly}
+                className="h-[38px] w-full rounded-lg border border-[rgba(167,139,250,0.18)] bg-[#121024] px-2.5 text-[12px] text-[#F8FAFC] focus:border-[#8B5CF6] focus:outline-none disabled:opacity-50"
+              >
+                {DOCTRINE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              aria-pressed={functionalOnly}
+              onClick={() => setFunctionalOnly((v) => !v)}
+              className={`h-[38px] w-full rounded-lg border px-2 text-[12px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] ${
+                functionalOnly
+                  ? 'border-[#8B5CF6] bg-[#6D28D9] text-[#FFFFFF]'
+                  : 'border-[rgba(167,139,250,0.18)] bg-[#121024] text-[#CBD5E1] hover:border-[rgba(167,139,250,0.38)]'
+              }`}
+            >
+              %100 Fonksiyonel
+            </button>
+          </div>
+
+          {/* 6. Daily Fatigue Pre-check */}
+          {classicScope === 'single' ? (
+            <div className="flex flex-col gap-2 border-t border-[rgba(255,255,255,0.06)] pt-3">
+              <span className="text-[12px] font-semibold text-[#CBD5E1]">Yorgunluk Ön Kontrolü</span>
+              <div
+                role="group"
+                aria-label="Yorgunluk Ön Kontrolü"
+                className="grid grid-cols-4 gap-1.5"
+              >
+                {PRECHECK_FATIGUE_OPTIONS.map((opt) => {
+                  const active = precheckFatigue === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPrecheckFatigue(opt.value)}
+                      className={`h-[32px] rounded-lg border px-1 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] ${
+                        active
+                          ? 'border-[#8B5CF6] bg-[#6D28D9] text-[#FFFFFF]'
+                          : 'border-[rgba(167,139,250,0.18)] bg-[#121024] text-[#CBD5E1] hover:border-[rgba(167,139,250,0.38)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <button
             type="button"
             onClick={
@@ -1368,6 +1571,22 @@ export function GeneratorView({
               {selectedDuration === 'unlimited' ? 'Süresiz' : `${selectedDuration} dk`} •{' '}
               {selectedEquipments.length} ekipman
             </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[#94A3B8]">Hareket Önceliği</span>
+            <button
+              type="button"
+              aria-pressed={functionalOnly}
+              onClick={() => setFunctionalOnly((v) => !v)}
+              className={`h-[30px] rounded-full border px-3 text-[11px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B5CF6] ${
+                functionalOnly
+                  ? 'border-[#8B5CF6] bg-[#6D28D9] text-[#FFFFFF]'
+                  : 'border-[rgba(167,139,250,0.18)] bg-[#121024] text-[#CBD5E1] hover:border-[rgba(167,139,250,0.38)]'
+              }`}
+            >
+              %100 Fonksiyonel
+            </button>
           </div>
 
           {!hasAiConnection ? (

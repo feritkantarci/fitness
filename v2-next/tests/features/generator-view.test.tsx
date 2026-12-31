@@ -615,4 +615,155 @@ describe('GeneratorView and ExercisePickerModal (Phase 4.2)', () => {
     }
     expect(drawer.innerHTML).not.toContain('diagrams/seq_');
   });
+
+  it('filters previous session exercises and adjacent-day 31 sub-muscles out of AI Coach prompt catalog', async () => {
+    const yesterdayMs = FROZEN_NOW_MS - 24 * 60 * 60 * 1000;
+    const yesterdayIso = new Date(yesterdayMs).toISOString().slice(0, 10);
+    let capturedPrompt = '';
+
+    const repos = createFakeGeneratorRepos({
+      aiStatus: { ok: true, configured: true, status: 200 },
+      history: [
+        {
+          id: 'log_prev_1',
+          date: yesterdayIso,
+          timestamp: yesterdayMs,
+          title: 'Dünkü Göğüs Bacak Seansı',
+          exercises: [
+            {
+              id: 'db_bench_press',
+              name: 'Dumbbell Bench Press',
+              sets: [{ weight: 20, reps: 10 }],
+            },
+            {
+              id: 'db_goblet_squat',
+              name: 'Dumbbell Goblet Squat',
+              sets: [{ weight: 24, reps: 12 }],
+            },
+          ],
+        },
+      ],
+      aiGenerateImpl: async ({ prompt }) => {
+        capturedPrompt = prompt;
+        return {
+          ok: true,
+          model: 'gemini-3.5-flash-lite',
+          source: 'central_ai_bridge',
+          text: JSON.stringify({
+            action: 'generate',
+            title: 'Taze Sırt ve Karın',
+            coachNote: 'Dün çalışmayan bölgeler seçildi.',
+            exercises: [
+              { id: 'db_chest_supported_row', targetSets: 3, targetReps: '10', restSec: 60 },
+              { id: 'bw_dead_bug', targetSets: 3, targetReps: '12', restSec: 45 },
+              { id: 'db_saw_row', targetSets: 3, targetReps: '10', restSec: 60 },
+              { id: 'bw_plank', targetSets: 3, targetReps: '30', restSec: 45 },
+            ],
+          }),
+        };
+      },
+    });
+
+    renderWithSession(
+      <GeneratorView
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        scheduleRepo={repos.scheduleRepo}
+        nowMs={FROZEN_NOW_MS}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Yapay Zekâ Koçu' }));
+    await waitFor(() => {
+      expect(screen.getByText('Yapay Zekâ Aktif')).toBeInTheDocument();
+    });
+
+    const promptInput = screen.getByLabelText('Koça mesajın');
+    fireEvent.change(promptInput, { target: { value: 'Bugün eksik kaslarıma göre program kur' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Koçla Program Oluştur' }));
+
+    await screen.findByTestId('generated-workout-output');
+
+    expect(capturedPrompt).toContain('HEDEF BÖLGE:');
+    expect(capturedPrompt).toContain('ÖNCEKİ TAMAMLANAN ANTRENMAN');
+    expect(capturedPrompt).toContain('Dünkü Göğüs Bacak Seansı');
+    expect(capturedPrompt).toContain('YASAKLI HAREKETLER');
+
+    const catalogSection = capturedPrompt.split('KATALOG (id|ad|kas|tür|ekipman):')[1]?.split('KURALLAR:')[0] ?? '';
+    expect(catalogSection).not.toContain('\ndb_bench_press|');
+    expect(catalogSection).not.toContain('\ndb_goblet_squat|');
+    expect(catalogSection).not.toMatch(/^db_bench_press\|/);
+    expect(catalogSection).not.toMatch(/^db_goblet_squat\|/);
+  });
+
+  it('avoids repeating the exact same exercises across consecutive classic generations via recentGeneratedIds', async () => {
+    const repos = createFakeGeneratorRepos();
+
+    renderWithSession(
+      <GeneratorView
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        scheduleRepo={repos.scheduleRepo}
+        nowMs={FROZEN_NOW_MS}
+        random={() => 0}
+      />
+    );
+
+    const generateBtn = screen.getByRole('button', { name: 'Program Oluştur' });
+    fireEvent.click(generateBtn);
+
+    const firstOutput = await screen.findByTestId('generated-workout-output');
+    const firstIds = within(firstOutput)
+      .getAllByTestId('generated-exercise-row')
+      .map((row) => row.getAttribute('data-exercise-id') || '');
+    expect(firstIds.length).toBeGreaterThan(0);
+
+    fireEvent.click(generateBtn);
+    const secondOutput = await screen.findByTestId('generated-workout-output');
+    const secondIds = within(secondOutput)
+      .getAllByTestId('generated-exercise-row')
+      .map((row) => row.getAttribute('data-exercise-id') || '');
+    expect(secondIds.length).toBeGreaterThan(0);
+
+    const freshInSecond = secondIds.filter((id) => id && !firstIds.includes(id));
+    expect(freshInSecond.length).toBeGreaterThan(0);
+  });
+
+  it('wires doctrine, functional-only toggle, and fatigue precheck controls cleanly with zero emojis', async () => {
+    const repos = createFakeGeneratorRepos();
+
+    renderWithSession(
+      <GeneratorView
+        catalogRepo={repos.catalogRepo}
+        excludedRepo={repos.excludedRepo}
+        historyRepo={repos.historyRepo}
+        scheduleRepo={repos.scheduleRepo}
+        nowMs={FROZEN_NOW_MS}
+        random={() => 0.25}
+      />
+    );
+
+    const doctrineSelect = screen.getByLabelText('Yaklaşım') as HTMLSelectElement;
+    expect(doctrineSelect.value).toBe('bb_hybrid');
+    fireEvent.change(doctrineSelect, { target: { value: 'func_pure' } });
+    expect(doctrineSelect.value).toBe('func_pure');
+
+    const fatigueGroup = screen.getByRole('group', { name: 'Yorgunluk Ön Kontrolü' });
+    fireEvent.click(within(fatigueGroup).getByRole('button', { name: 'Bacak Yorgun' }));
+    expect(
+      within(fatigueGroup).getByRole('button', { name: 'Bacak Yorgun' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const funcBtn = screen.getByRole('button', { name: '%100 Fonksiyonel' });
+    fireEvent.click(funcBtn);
+    expect(funcBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(doctrineSelect).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Program Oluştur' }));
+    const output = await screen.findByTestId('generated-workout-output');
+    expect(within(output).getAllByTestId('generated-exercise-row').length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(PICTOGRAPHIC_RE);
+  });
 });
