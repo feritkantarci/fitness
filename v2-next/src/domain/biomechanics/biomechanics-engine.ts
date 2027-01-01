@@ -278,7 +278,7 @@ export const OPENGYM_MEDIA_ID_MAP: Readonly<Record<string, string>> = Object.fre
   db_farmers_walk: '2917',
   db_russian_twist: '3449',
   db_snatch: '3888',
-  db_swing: '0549',
+  db_swing: '3368',
   db_alt_dumbbell_swing: 'db_alt_dumbbell_swing',
   db_front_squat_knee_drive: 'db_front_squat_knee_drive',
   db_reverse_lunge_overhead_arc: 'db_reverse_lunge_overhead_arc',
@@ -319,7 +319,7 @@ export const OPENGYM_MEDIA_ID_MAP: Readonly<Record<string, string>> = Object.fre
   mach_calf_raise: '3018',
   mach_cable_woodchopper: '11251',
   bw_pushup: '0662',
-  bw_decline_pushup: '0662',
+  bw_decline_pushup: '0279',
   bw_diamond_pushup: '0283',
   bw_dips: '0251',
   bw_bench_dips: '1399',
@@ -349,7 +349,7 @@ export const OPENGYM_MEDIA_ID_MAP: Readonly<Record<string, string>> = Object.fre
   bb_hang_power_clean: '5704',
   bb_push_press: '1540',
   bb_zercher_squat: '5670',
-  bb_landmine_squat_press: '1540',
+  bb_landmine_squat_press: '2976',
   db_standing_calf_raise: '0417',
   db_lying_leg_curl: '6161',
   bw_plank: '0463',
@@ -400,6 +400,26 @@ export const OPENGYM_MEDIA_ID_MAP: Readonly<Record<string, string>> = Object.fre
   db_jackknife_toe_reach: 'db_jackknife_toe_reach',
   half_kneeling_plate_press: 'half_kneeling_plate_press',
   kneeling_plate_twist: 'kneeling_plate_twist',
+  bw_classic_pushup: '0662',
+  bw_hip_bridge: '3013',
+  db_plate_squat_halo: 'db_plate_squat_halo',
+  cond_indoor_row: '1161',
+  cond_walking: '2258',
+  cond_running: '0685',
+  mb_monster_walk: 'mb_monster_walk',
+  mb_banded_squat: '1004',
+  mb_external_rotation: '2151',
+  mb_clamshell: '2150',
+  rb_seated_row: '3896',
+  db_glute_bridge_chest_press: '7994',
+  mach_decline_chest_press: '1300',
+  bw_incline_pushup: '5637',
+  bw_superman_pull: '4939',
+  bw_prone_y_raise: '8546',
+  rb_face_pull: '5607',
+  rb_biceps_curl: '4063',
+  db_biceps_curl: '0294',
+  db_triceps_kickback: '0333',
 });
 
 export const EXERCISE_MOVEMENT_FAMILY_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -1287,7 +1307,7 @@ export function getExerciseBiomechOrderProfile(
 
   let stationGroup: BiomechStationGroup = 'free_db_kb';
   if (eq === 'machine') stationGroup = 'machine';
-  else if (eq === 'barbell') stationGroup = 'barbell';
+  else if (eq === 'barbell' || getExerciseRequiredEquipments(ex).includes('barbell')) stationGroup = 'barbell';
   else if (/pullup|chinup|hanging_knee|hanging_leg|bw_dips/.test(idLow)) stationGroup = 'rack_bar';
   else if (eq === 'resistance_band' || eq === 'mini_band') stationGroup = 'band';
   else if (eq === 'bodyweight') stationGroup = 'floor_bw';

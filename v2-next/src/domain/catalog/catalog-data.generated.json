@@ -4,6 +4,7 @@
     "bench",
     "kettlebell",
     "barbell",
+    "plate",
     "pullup_bar",
     "dips_bar",
     "machine",
@@ -16,18 +17,22 @@
     "bb_close_grip_bench",
     "bb_hip_thrust",
     "bb_incline_bench",
+    "bb_overhead_press",
     "bw_bench_dips",
     "bw_decline_pushup",
+    "bw_incline_pushup",
+    "db_arnold_press",
     "db_bench_press",
     "db_bulgarian_squat",
-    "db_chest_supported_row",
     "db_incline_curl",
     "db_incline_press",
     "db_lying_leg_curl",
     "db_overhead_press",
     "db_pullover",
+    "db_russian_twist",
     "db_saw_row",
     "db_skullcrusher",
+    "db_triceps_kickback",
     "step_up_press"
   ],
   "classicPrograms": [
@@ -101,7 +106,7 @@
     "bw_dips"
   ],
   "equipmentDisplayNames": {
-    "barbell": "Bar & Plaka",
+    "barbell": "Bar",
     "bench": "Sehpa",
     "bodyweight": "Vücut Ağırlığı",
     "dips_bar": "Dips Barı",
@@ -109,6 +114,7 @@
     "kettlebell": "Kettlebell",
     "machine": "Makine / Kablo",
     "mini_band": "Kısa Bant (Mini Band)",
+    "plate": "Plaka",
     "pullup_bar": "Barfiks Barı",
     "resistance_band": "Uzun Direnç Bandı"
   },
@@ -232,7 +238,6 @@
       "weightKey": "pull"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_biceps_curl_anatomi.jpg",
       "biomechanicalProof": "Düz barla avuç içleri tam yukarı bakarak iki elle ağır kaldırmak, özellikle kolun ön/iç dolgunluğunu veren biceps iç ve dış kısmına en yüksek yükü bindirir.",
       "category": "pull",
       "clip": "assets/opengym/clips/0031.mp4",
@@ -242,7 +247,7 @@
       "fitCategory": "curl",
       "fitName": "barbell_biceps_curl",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_biceps_curl_form.jpg",
+      "formImage": "assets/opengym/stills/0031.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "BICEPS"
@@ -415,7 +420,6 @@
       "weightKey": "pull"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_incline_press_anatomi.jpg",
       "biomechanicalProof": "Yukarı eğimli sehpada barı üst göğse indirip itmek, göğsün üst kısmını (köprücük kemiği altını) ve ön omuzları ana hedef yapar.",
       "category": "push",
       "clip": "assets/opengym/clips/0047.mp4",
@@ -425,7 +429,7 @@
       "fitCategory": "bench_press",
       "fitName": "incline_barbell_bench_press",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_incline_press_form.jpg",
+      "formImage": "assets/opengym/stills/0047.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "CHEST"
@@ -475,14 +479,14 @@
     {
       "biomechanicalProof": "Barın ucunu göğüste tutup çömelmek ön bacak ve kalçayı, kalkarken ileri-yukarı doğru itmek ise ön omuz ve üst göğsü omuzları zorlamadan çalıştırır.",
       "category": "push",
-      "clip": "assets/opengym/clips/1540.mp4",
+      "clip": "assets/opengym/clips/2976.mp4",
       "cue": "Barın ucunu göğüs hizasında iki elle tut. Derin squat yap, kalkış momentumuyla barı 45 derecelik açıyla ileri ve yukarı presle.",
-      "diagram": "assets/opengym/stills/1540.webp",
+      "diagram": "assets/opengym/stills/2976.webp",
       "equipment": "barbell",
       "fitCategory": "shoulder_press",
       "fitName": "barbell_front_squat_to_push_press",
       "fitNote": "Landmine",
-      "formImage": "assets/guides/guide_bb_landmine_squat_press_form.png",
+      "formImage": "assets/opengym/stills/2976.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -533,7 +537,7 @@
         "core"
       ],
       "secondarySubMuscles": "Ana Kalça, Arka Kol Dış Baş, Arka Kol Alt Baş, Derin İç Karın",
-      "still": "assets/opengym/stills/1540.webp",
+      "still": "assets/opengym/stills/2976.webp",
       "tags": [
         "full_body",
         "legs",
@@ -544,17 +548,16 @@
       "weightKey": "press"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_overhead_press_anatomi.jpg",
       "biomechanicalProof": "Ayakta düz barı baş üstüne ağır şekilde itmek ön ve yan omuzları büyütürken, barı dengede tutmak için karın, alt bel ve üst sırtı taş gibi sıkar.",
       "category": "push",
       "clip": "assets/opengym/clips/0091.mp4",
-      "cue": "Barı köprücük kemiğinde tut, başını hafif geriye çekip barı yukarı iterken başını barın altından öne sok.",
+      "cue": "Sehpada dik otur; barı köprücük kemiğinde tut, başını hafif geriye çekip barı baş üstüne dikey it.",
       "diagram": "assets/opengym/stills/0091.webp",
       "equipment": "barbell",
       "fitCategory": "shoulder_press",
       "fitName": "overhead_barbell_press",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_overhead_press_form.jpg",
+      "formImage": "assets/opengym/stills/0091.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "SHOULDERS"
@@ -665,7 +668,6 @@
       "weightKey": "press"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_rdl_anatomi.jpg",
       "biomechanicalProof": "Ağır barı bacaklara sürterek kalçayı geriye itmek, arka bacak kaslarının tamamında ve ana kalça kasında en yüksek gerilimi üretir.",
       "category": "legs_hinge",
       "clip": "assets/opengym/clips/0085.mp4",
@@ -675,7 +677,7 @@
       "fitCategory": "deadlift",
       "fitName": "romanian_deadlift",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_rdl_form.jpg",
+      "formImage": "assets/opengym/stills/0085.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "HAMSTRINGS",
@@ -1156,17 +1158,16 @@
       "weightKey": ""
     },
     {
-      "anatomyImage": "assets/guides/guide_bw_pushup_anatomi.jpg",
       "biomechanicalProof": "Ayakları sehpaya koyup eller yerde şınav çekmek, vücut açısını yukarı eğimli (incline) prese çevirir ve yükü üst göğüs ile ön omuza bindirir.",
       "category": "push",
-      "clip": "assets/opengym/clips/0662.mp4",
+      "clip": "assets/opengym/clips/0279.mp4",
       "cue": "Ayakları sehpa veya kutu üzerine koy, vücut eğimini koruyarak üst göğüs odaklı şınav çek.",
-      "diagram": "assets/opengym/stills/0662.webp",
+      "diagram": "assets/opengym/stills/0279.webp",
       "equipment": "bodyweight",
       "fitCategory": "push_up",
       "fitName": "decline_push_up",
       "fitNote": "",
-      "formImage": "assets/guides/guide_bw_pushup_form.jpg",
+      "formImage": "assets/opengym/stills/0279.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "CHEST",
@@ -1208,7 +1209,7 @@
         "core"
       ],
       "secondarySubMuscles": "Orta Göğüs, Ön Omuz, Arka Kol Dış Baş, Arka Kol Alt Baş, Derin İç Karın",
-      "still": "assets/opengym/stills/0662.webp",
+      "still": "assets/opengym/stills/0279.webp",
       "tags": [
         "upper_push"
       ],
@@ -1624,13 +1625,15 @@
     {
       "biomechanicalProof": "Gövde açısını yükseltmek eklem ve omuz yükünü azaltarak başlangıç seviyesinde göğüs itişini güvenli kılar.",
       "category": "push",
-      "cue": "Elleri sağlam bir yükseltiye koy, beli çukurlaştırmadan göğsü kenara indirip it.",
-      "diagram": "",
+      "clip": "assets/opengym/clips/5637.mp4",
+      "cue": "Elleri sağlam bir sehpaya koy, beli çukurlaştırmadan göğsü sehpaya indirip it.",
+      "diagram": "assets/opengym/stills/5637.webp",
       "difficulty": "beginner",
       "equipment": "bodyweight",
       "fitCategory": "push_up",
       "fitName": "incline_push_up",
       "fitNote": "",
+      "formImage": "assets/opengym/stills/5637.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "CHEST"
@@ -1670,6 +1673,7 @@
         "shoulders"
       ],
       "secondarySubMuscles": "Ön Omuz, Arka Kol Dış Baş",
+      "still": "assets/opengym/stills/5637.webp",
       "tags": [
         "full_body",
         "upper_push",
@@ -2044,13 +2048,15 @@
     {
       "biomechanicalProof": "Düşük eklem stresiyle alt trapez ve arka omuzu izole ederek postür dengesini güçlendirir.",
       "category": "pull",
+      "clip": "assets/opengym/clips/8546.mp4",
       "cue": "Başparmaklar tavana dönük şekilde kolları Y ve T açılarında yukarı kaldırıp kürek kemiklerini birleştir.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/8546.webp",
       "difficulty": "beginner",
       "equipment": "bodyweight",
       "fitCategory": "shoulder_raise",
       "fitName": "prone_y_raise",
       "fitNote": "Yüzüstü Y-T Sırt Açışı",
+      "formImage": "assets/opengym/stills/8546.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "MIDDLE_BACK",
@@ -2090,6 +2096,7 @@
         "traps"
       ],
       "secondarySubMuscles": "Üst Sırt & Trapez",
+      "still": "assets/opengym/stills/8546.webp",
       "tags": [
         "full_body",
         "upper_pull",
@@ -2335,13 +2342,15 @@
     {
       "biomechanicalProof": "Ekipmansız ortamda yerçekimine karşı skapular retraksiyon ile orta sırt ve kanat kaslarını çalıştırır.",
       "category": "pull",
+      "clip": "assets/opengym/clips/4939.mp4",
       "cue": "Yüzüstü uzan, göğsü yerden hafifçe kaldırıp dirsekleri kaburgaya doğru çekerek kürek kemiklerini sık.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/4939.webp",
       "difficulty": "beginner",
       "equipment": "bodyweight",
       "fitCategory": "back_extension",
       "fitName": "superman",
       "fitNote": "Yüzüstü Sırt Çekiş",
+      "formImage": "assets/opengym/stills/4939.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "LATS",
@@ -2382,6 +2391,7 @@
         "glutes"
       ],
       "secondarySubMuscles": "Arka Omuz, Ana Kalça",
+      "still": "assets/opengym/stills/4939.webp",
       "tags": [
         "full_body",
         "upper_pull",
@@ -2392,12 +2402,14 @@
     {
       "biomechanicalProof": "Kürek ergometresinde itiş fazının %60'ı bacak ve kalça itişinden, %20'si gövde menteşesinden, %20'si ise kanat, orta sırt ve kol çekişinden üretilir.",
       "category": "conditioning",
+      "clip": "assets/opengym/clips/1161.mp4",
       "cue": "İtişi önce bacaklarla başlat, ardından gövdeyi hafif geriye yaslayıp kolları alt kaburgaya çek; dönüşte önce kolları uzat sonra dizleri bük.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/1161.webp",
       "equipment": "machine",
       "fitCategory": "row",
       "fitName": "indoor_row",
       "fitNote": "Indoor Row",
+      "formImage": "assets/opengym/stills/1161.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "LATS",
@@ -2446,6 +2458,7 @@
         "core"
       ],
       "secondarySubMuscles": "Arka Omuz, Pazı Dış Baş, Ön Kol & Dış Pazı, Arka Bacak, Ön Karın",
+      "still": "assets/opengym/stills/1161.webp",
       "tags": [
         "full_body",
         "conditioning",
@@ -2459,12 +2472,14 @@
     {
       "biomechanicalProof": "Koşu sırasında yere temas ve itiş fazı kalf, arka bacak ve kalçayı yüksek elastik gerilimle yüklerken, tek ayak üzerindeki denge fazı yan kalça ve core kaslarını çalıştırır.",
       "category": "conditioning",
+      "clip": "assets/opengym/clips/0685.mp4",
       "cue": "Gövdeyi ayak bileğinden hafif öne eğ, adımlarını ağırlık merkezinin tam altına indir; yüksek kadans ve elastik ayak bileği yaylanmasıyla koş.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/0685.webp",
       "equipment": "bodyweight",
       "fitCategory": "run",
       "fitName": "run",
       "fitNote": "Running / Treadmill",
+      "formImage": "assets/opengym/stills/0685.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -2511,6 +2526,7 @@
         "core"
       ],
       "secondarySubMuscles": "Orta Ön Bacak, Yan Kalça, Ön Kaval & Bilek, Derin İç Karın",
+      "still": "assets/opengym/stills/0685.webp",
       "tags": [
         "legs",
         "conditioning",
@@ -2524,12 +2540,14 @@
     {
       "biomechanicalProof": "Tempolu ve eğimli yürüyüş; her adımda ayak bileği itişiyle kalfları, diz ve kalça açılımıyla ön bacak ile kalça kaslarını aerobik dayanıklılık altında çalıştırır.",
       "category": "conditioning",
+      "clip": "assets/opengym/clips/2258.mp4",
       "cue": "Göğsü dik tut, bakışlar ileride olsun; topuktan parmak ucuna yuvarlanan adımlarla ve doğal kol salınımıyla ritmik tempoyu koru.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/2258.webp",
       "equipment": "bodyweight",
       "fitCategory": "run",
       "fitName": "walk",
       "fitNote": "Walking",
+      "formImage": "assets/opengym/stills/2258.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -2576,6 +2594,7 @@
         "core"
       ],
       "secondarySubMuscles": "Yan Kalça, Ön Kaval & Bilek, Arka Bacak, Derin İç Karın",
+      "still": "assets/opengym/stills/2258.webp",
       "tags": [
         "legs",
         "conditioning",
@@ -2710,7 +2729,7 @@
       "biomechanicalProof": "Avuç içleri sana bakarken başlayıp yukarı iterken dışa çevirmek, hareketin başında ön omzu, yukarı çıkarken ise yan omzu kesintisiz çalıştırır.",
       "category": "push",
       "clip": "assets/opengym/clips/2137.mp4",
-      "cue": "Avuçlar yüzüne bakarak başla, preslerken bilekleri 180° çevirip baş üstüne kilitle.",
+      "cue": "Sehpada dik otur; avuçlar yüzüne bakarak başla, preslerken bilekleri 180° çevirip baş üstüne kilitle.",
       "diagram": "assets/opengym/stills/2137.webp",
       "equipment": "dumbbell",
       "fitCategory": "shoulder_press",
@@ -2882,17 +2901,17 @@
       "weightKey": "press"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_biceps_curl_anatomi.jpg",
       "biomechanicalProof": "Avuç içleri yukarı dönük (supine) büküş pazının her iki başını doğrudan ve izole çalıştırır.",
       "category": "pull",
+      "clip": "assets/opengym/clips/0294.mp4",
       "cue": "Dirsekleri bel yanında sabitle, belden savurma yapmadan dambılları kontrollü yukarı bük.",
-      "diagram": "assets/guides/guide_db_biceps_curl_form.jpg",
+      "diagram": "assets/opengym/stills/0294.webp",
       "difficulty": "beginner",
       "equipment": "dumbbell",
       "fitCategory": "curl",
       "fitName": "dumbbell_biceps_curl",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_biceps_curl_form.jpg",
+      "formImage": "assets/opengym/stills/0294.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "BICEPS"
@@ -2930,7 +2949,7 @@
         "forearms"
       ],
       "secondarySubMuscles": "Ön Kol & Dış Pazı",
-      "still": "assets/guides/guide_db_biceps_curl_form.jpg",
+      "still": "assets/opengym/stills/0294.webp",
       "tags": [
         "upper_pull",
         "upper"
@@ -2994,17 +3013,16 @@
       "weightKey": "squat"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_chest_supported_row_anatomi.jpg",
-      "biomechanicalProof": "Göğsü sehpaya dayamak belden hız almayı tamamen keser; kürek kemiklerini arkada birbirine sıkıştırarak çekmek orta sırt kalınlığını doğrudan vurur.",
+      "biomechanicalProof": "Gövdeyi 45° menteşede sabit tutup iki dambılı aynı anda kalçaya çekmek orta sırt ve kanat kalınlığını doğrudan geliştirir.",
       "category": "pull",
       "clip": "assets/opengym/clips/0293.mp4",
-      "cue": "Göğsü 30-45° eğimli sehpaya yasla, belden hiç momentum almadan sadece kürek kemiklerini sıkarak çek.",
+      "cue": "Dizler hafif bükülü, gövde 45° öne eğik; belden hız almadan dirsekleri geriye ve yukarı çekerek kürek kemiklerini sık.",
       "diagram": "assets/opengym/stills/0293.webp",
       "equipment": "dumbbell",
       "fitCategory": "row",
       "fitName": "chest_supported_dumbbell_row",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_chest_supported_row_form.jpg",
+      "formImage": "assets/opengym/stills/0293.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "LATS",
@@ -3019,21 +3037,21 @@
       "isComplex": false,
       "mechanic": "compound",
       "muscle": "Orta Sırt, Kanatlar",
-      "name": "Göğüs Destekli Row",
+      "name": "Eğilerek Dambıl Row",
       "positions": [
         {
           "badge": "setup",
-          "desc": "30-45 derece eğimli sehpaya göğsünü tamamen yapıştır. Ayaklar yerde sağlam, kollar dambıllarla dikey sarkar.",
-          "phase": "1. Sehpaya Yaslanma"
+          "desc": "Dizler hafif bükülü, kalçadan 45° öne eğil ve sırtı düz kilitle. İki eldeki dambıllar omuz altında dikey sarkar.",
+          "phase": "1. 45° Menteşe Kurulumu"
         },
         {
           "badge": "action",
-          "desc": "Beli hiç oynatmadan dirsekleri geriye ve yukarı doğru çekerek kürek kemiklerini birbirine yaklaştır.",
-          "phase": "2. Bel Yüksüz Sırt Çekişi"
+          "desc": "Beli hiç oynatmadan dirsekleri geriye ve kalça cebine doğru çekerek kürek kemiklerini birbirine yaklaştır.",
+          "phase": "2. Sırt Çekişi"
         },
         {
           "badge": "finish",
-          "desc": "Tepe noktada orta sırt ve kanat kaslarını tam sıkıştır. Dambılları yavaşça serbest bırak.",
+          "desc": "Tepe noktada orta sırt ve kanat kaslarını 1 sn sıkıştır. Dambılları kontrollü biçimde başlangıca indir.",
           "phase": "3. Üst Sırt Kilit"
         }
       ],
@@ -3308,13 +3326,14 @@
     {
       "biomechanicalProof": "Yerde kalça köprüsü kurulduğunda gövde aşağı eğimli açıya geçer; dambılları alt göğüs hizasına indirip itmek sehpa olmadan alt göğüs liflerini doğrudan hedefler.",
       "category": "push",
+      "clip": "assets/opengym/clips/7994.mp4",
       "cue": "Kalçayı yukarıda sabitleyip gövdeyi aşağı eğimli açıya getir; dambılları alt göğüs hizasından it.",
-      "diagram": "assets/exercises/db_glute_bridge_chest_press.gif",
+      "diagram": "assets/opengym/stills/7994.webp",
       "equipment": "dumbbell",
       "fitCategory": "bench_press",
       "fitName": "dumbbell_floor_press",
       "fitNote": "Kalça Köprüsü Dambıl Presi [id:db_glute_bridge_chest_press]",
-      "formImage": "assets/exercises/db_glute_bridge_chest_press.gif",
+      "formImage": "assets/opengym/stills/7994.webp",
       "garminPrimaryMuscles": [
         "CHEST"
       ],
@@ -3355,7 +3374,7 @@
         "glutes"
       ],
       "secondarySubMuscles": "Orta Göğüs, Ön Omuz, Ana Kalça",
-      "still": "assets/exercises/db_glute_bridge_chest_press.gif",
+      "still": "assets/opengym/stills/7994.webp",
       "tags": [
         "full_body",
         "upper_push",
@@ -3829,13 +3848,14 @@
     {
       "biomechanicalProof": "Geniş duruşlu squat ile baş çevresi halo dönüşünü birleştirmek alt vücut gücünü, omuz mobilitesini ve anti-rotasyon gövde stabilitesini tek akışta çalıştırır.",
       "category": "legs",
+      "clip": "assets/opengym/clips/db_plate_squat_halo.mp4",
       "cue": "Plakayı iki yanından tutup geniş duruşla derin çömel, kalkışta gövdeyi sabit tutarak plakayı başının etrafında sağa ve sola döndür.",
-      "diagram": "assets/diagrams/plate_squat_halo.webp",
-      "equipment": "dumbbell",
+      "diagram": "assets/opengym/stills/db_plate_squat_halo.jpg",
+      "equipment": "plate",
       "fitCategory": "squat",
       "fitName": "",
       "fitNote": "Plaka Squat & Halo [id:db_plate_squat_halo]",
-      "formImage": "assets/diagrams/plate_squat_halo.webp",
+      "formImage": "assets/opengym/stills/db_plate_squat_halo.jpg",
       "garminMatchType": "unmapped_noted",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -3882,7 +3902,7 @@
         "biceps"
       ],
       "secondarySubMuscles": "Ön Karın, Yan Karın, Derin İç Karın, Üst Sırt & Trapez, Orta Sırt, Ön Kol & Bilek",
-      "still": "assets/diagrams/plate_squat_halo.webp",
+      "still": "assets/opengym/stills/db_plate_squat_halo.jpg",
       "tags": [
         "full_body",
         "legs",
@@ -4527,7 +4547,7 @@
       "biomechanicalProof": "Yerde gövde hafif geriye yatıkken ağırlığı sağa sola döndürmek, belin yanlarındaki dönüş kaslarını (yan karın) doğrudan çalıştırır.",
       "category": "core",
       "clip": "assets/opengym/clips/3449.mp4",
-      "cue": "Yere otur, gövdeyi 45° yatır, ayakları kaldır. Dambılı sağ ve sol kalça yanına kontrollü döndür.",
+      "cue": "Sehpada veya minderde ayakları sabitleyip gövdeyi 45° yatır; dambılı sağ ve sol kalça yanına kontrollü döndür.",
       "diagram": "assets/opengym/stills/3449.webp",
       "equipment": "dumbbell",
       "fitCategory": "core",
@@ -4947,9 +4967,9 @@
       "anatomyImage": "assets/guides/guide_db_swing_anatomi.jpg",
       "biomechanicalProof": "Dambılı bacak arasından kalçayı ileri patlatarak savurmak, ana kalça kasını ve arka bacakları güçlü çalıştırırken en üst noktada karın ve beli kilitler.",
       "category": "legs_hinge",
-      "clip": "assets/opengym/clips/0549.mp4",
+      "clip": "assets/opengym/clips/3368.mp4",
       "cue": "Dambılın ucundan iki elle tut, squat yapma! Kalçayı geriye menteşele ve kalça vuruşuyla göğüs hizasına fırlat.",
-      "diagram": "assets/opengym/stills/0549.webp",
+      "diagram": "assets/opengym/stills/3368.webp",
       "equipment": "dumbbell",
       "fitCategory": "hip_swing",
       "fitName": "single_arm_dumbbell_swing",
@@ -4996,7 +5016,7 @@
         "core"
       ],
       "secondarySubMuscles": "Alt Sırt & Bel, Derin İç Karın, Ön Kol & Dış Pazı",
-      "still": "assets/opengym/stills/0549.webp",
+      "still": "assets/opengym/stills/3368.webp",
       "tags": [
         "full_body",
         "legs",
@@ -5079,13 +5099,15 @@
     {
       "biomechanicalProof": "Üst kol gövde arkasında sabitken dirseği tam düzleştirmek arka kolun uzun ve dış başını zirve gerilimde çalıştırır.",
       "category": "push",
-      "cue": "Gövdeyi öne eğ, üst kolu yere paralel sabitle ve yalnızca ön kolu geriye doğru düzleştir.",
-      "diagram": "",
+      "clip": "assets/opengym/clips/0333.mp4",
+      "cue": "Bir el ve dizle sehpadan destek al, üst kolu yere paralel sabitle ve yalnızca ön kolu geriye doğru düzleştir.",
+      "diagram": "assets/opengym/stills/0333.webp",
       "difficulty": "beginner",
       "equipment": "dumbbell",
       "fitCategory": "triceps_extension",
       "fitName": "dumbbell_kickback",
       "fitNote": "",
+      "formImage": "assets/opengym/stills/0333.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "TRICEPS"
@@ -5123,6 +5145,7 @@
         "shoulders"
       ],
       "secondarySubMuscles": "Arka Omuz",
+      "still": "assets/opengym/stills/0333.webp",
       "tags": [
         "upper_push",
         "upper"
@@ -5243,17 +5266,16 @@
       "weightKey": "squat"
     },
     {
-      "anatomyImage": "assets/guides/guide_half_kneeling_plate_chop_anatomi.jpg",
-      "biomechanicalProof": "Tek diz yerde durmak bacaklardan hız almayı engeller; plakayı çapraz savurup durdurmak sadece yan karın ve derin kor kaslarının gücüyle yapılır.",
+      "biomechanicalProof": "Tek diz yerde durmak bacaklardan hız almayı engeller; dambılı çapraz savurup durdurmak yan karın ve derin kor kaslarını doğrudan çalıştırır.",
       "category": "core",
       "clip": "assets/opengym/clips/4572.mp4",
-      "cue": "Yarım diz üstü duruş al (bir diz yerde, diğer bacak 90° önde). Plakayı yerde olan dizinin kalça yanından başlatıp iki elle çapraz şekilde zıt omzun üstüne doğru fırlatır gibi savur, gövdeyi ve yan karnı sıkarak kilitle.",
+      "cue": "Yarım diz üstü duruş al (bir diz yerde, diğer bacak 90° önde). Tek dambılı iki ucundan tutup yerde olan dizinin kalça yanından zıt omzunun üstüne doğru çapraz kaldır ve yan karnı sıkarak kilitle.",
       "diagram": "assets/opengym/stills/4572.webp",
-      "equipment": "barbell",
+      "equipment": "dumbbell",
       "fitCategory": "chop",
       "fitName": "half_kneeling_rotational_chop",
       "fitNote": "",
-      "formImage": "assets/guides/guide_half_kneeling_plate_chop_form.jpg",
+      "formImage": "assets/opengym/stills/4572.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "OBLIQUES"
@@ -5265,21 +5287,21 @@
       "isComplex": true,
       "mechanic": "compound",
       "muscle": "Yan Karın, Derin İç Karın",
-      "name": "Diz Üstü Plaka Oduncu",
+      "name": "Diz Üstü Dambıl Oduncu",
       "positions": [
         {
           "badge": "setup",
-          "desc": "Bir dizin üzerinde dik dur, diğer ayak 90 derece bükülü olarak önde sağlam bassın (yarım diz üstü). Plakayı iki elle direksiyon gibi tutarak yerde olan dizinin kalça yanına doğru indir.",
+          "desc": "Bir dizin üzerinde dik dur, diğer ayak 90° önde sağlam bassın. Tek dambılı iki ucundan tutarak yerde olan dizinin kalça yanına indir.",
           "phase": "1. Yarım Diz Üstü Kurulum (Alt Çapraz)"
         },
         {
           "badge": "action",
-          "desc": "Kalçayı sabit tutarak yalnızca üst gövdeyi döndür; kolları dirsekten hafif gergin tutarak plakayı göğüs önünden zıt omza doğru çapraz bir hat boyunca yukarı çek.",
+          "desc": "Kalçayı sabit tutarak yalnızca üst gövdeyi döndür; dambılı göğüs önünden zıt omza doğru çapraz bir hat boyunca yukarı çek.",
           "phase": "2. Çapraz Torasik Rotasyon"
         },
         {
           "badge": "finish",
-          "desc": "Plaka zıt omuz hizasının yukarısına ulaştığında yan karın kaslarını taş gibi sık, 1 saniye bekle ve yavaşça başladığın kalça yanına indir.",
+          "desc": "Dambıl zıt omuz hizasına ulaştığında yan karın kaslarını 1 sn sık ve yavaşça başladığın kalça yanına indir.",
           "phase": "3. Zirve Çapraz Kilit"
         }
       ],
@@ -5308,7 +5330,7 @@
       "clip": "assets/opengym/clips/half_kneeling_plate_press.mp4?v=8",
       "cue": "İki dizin üzerinde başla; bir ayağını 90 derece öne adım atarak yarım diz üstüne geçerken plakayı başının üzerine it, tekrar iki diz üstüne dönüp diğer bacakla tekrarla.",
       "diagram": "assets/opengym/stills/half_kneeling_plate_press.webp?v=8",
-      "equipment": "barbell",
+      "equipment": "plate",
       "fitCategory": "shoulder_press",
       "fitName": "half_kneeling_plate_press",
       "fitNote": "Dizden Adımlı Plaka Pres",
@@ -5437,7 +5459,6 @@
       "weightKey": "hinge"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_snatch_anatomi.jpg",
       "biomechanicalProof": "Kettlebell'i bacak arasından tek hamlede baş üstüne fırlatıp kilitlemek; alt vücutta kalça ve arka bacağı, üstte ise sırt, omuz ve karın kaslarını çalıştırır.",
       "category": "pull",
       "clip": "assets/opengym/clips/0529.mp4",
@@ -5447,7 +5468,7 @@
       "fitCategory": "olympic_lift",
       "fitName": "single_arm_kettlebell_snatch",
       "fitNote": "Yarım",
-      "formImage": "assets/guides/guide_db_snatch_form.jpg",
+      "formImage": "assets/opengym/stills/0529.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "GLUTES",
@@ -5686,7 +5707,6 @@
       "weightKey": "hinge"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_thruster_anatomi.jpg",
       "biomechanicalProof": "Kettlebell'lerle derin çömelip kalkarken baş üstüne pres yapmak; ön bacak, kalça ve omuz kaslarını yüksek nabızla çalıştırır.",
       "category": "push",
       "clip": "assets/opengym/clips/0538.mp4",
@@ -5696,7 +5716,7 @@
       "fitCategory": "squat",
       "fitName": "dumbbell_thrusters",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_thruster_form.jpg",
+      "formImage": "assets/opengym/stills/0538.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -5883,17 +5903,16 @@
       "weightKey": "press"
     },
     {
-      "anatomyImage": "assets/guides/guide_kneeling_plate_front_raise_anatomi.jpg",
-      "biomechanicalProof": "İki diz üstünde durmak belden hız almayı keser; plakayı önden yüz hizasına kaldırmak doğrudan ön omuz ve üst göğsü çalıştırır.",
+      "biomechanicalProof": "Gövdeyi sallamadan dambılları önden omuz hizasına kaldırmak ön omuz ve üst göğsü izole biçimde çalıştırır.",
       "category": "push",
       "clip": "assets/opengym/clips/0310.mp4",
-      "cue": "Dizler üzerinde dik dur, ağırlık plakasını iki elle kollarını bükmeden tut. Bacaklardan hiç savurmadan sadece omuz gücüyle omuz hizasına (paralel) kadar kaldır ve kontrollü indir.",
+      "cue": "Ayakta dik dur, iki dambılı bacak önünde tut. Bacaklardan hiç savurmadan sadece ön omuz gücüyle omuz hizasına kaldır ve kontrollü indir.",
       "diagram": "assets/opengym/stills/0310.webp",
-      "equipment": "barbell",
+      "equipment": "dumbbell",
       "fitCategory": "shoulder_press",
-      "fitName": "weight_plate_front_raise",
-      "fitNote": "Diz Üstü",
-      "formImage": "assets/guides/guide_kneeling_plate_front_raise_form.jpg",
+      "fitName": "dumbbell_front_raise",
+      "fitNote": "Ayakta Dambıl",
+      "formImage": "assets/opengym/stills/0310.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "SHOULDERS",
@@ -5906,21 +5925,21 @@
       "isComplex": false,
       "mechanic": "isolation",
       "muscle": "Ön Omuz",
-      "name": "Diz Üstü Plaka Ön Omuz Kaldırış",
+      "name": "Dambıl Ön Omuz Kaldırış",
       "positions": [
         {
           "badge": "setup",
-          "desc": "Dizlerinin üzerine dik otur/dur. Gövdeyi dik tut, kalçayı ve karnı sık. Ağırlık plakasını iki elle uylukların önünde kollar düz sarkıtarak kavra.",
-          "phase": "1. Diz Üstü Dik Kurulum"
+          "desc": "Ayakta dik dur, karın ve kalça sıkı. İki eldeki dambılları uylukların önünde kollar düz sarkıtarak kavra.",
+          "phase": "1. Ayakta Dik Kurulum"
         },
         {
           "badge": "action",
-          "desc": "Kolları dirsekten bükmeden, gövdeyi geriye savurmadan plakayı kontrollü şekilde öne ve yukarı doğru kaldır.",
-          "phase": "2. Düz Kol Kaldırışı"
+          "desc": "Dirsekleri kilitlemeden hafif kırık tut, gövdeyi geriye savurmadan dambılları öne ve yukarı kaldır.",
+          "phase": "2. Kontrollü Ön Kaldırış"
         },
         {
           "badge": "finish",
-          "desc": "Plaka tam omuz hizasına (yere paralel) geldiğinde 1 saniye bekle, ön omuzlarını sık. Ardından 3 saniyede yavaşça başlangıca indir.",
+          "desc": "Dambıllar omuz hizasına (yere paralel) geldiğinde 1 saniye bekle, ön omuzu sık ve yavaşça başlangıca indir.",
           "phase": "3. Omuz Hizası Zirve & Kontrol"
         }
       ],
@@ -5946,7 +5965,7 @@
       "clip": "assets/opengym/clips/kneeling_plate_twist.mp4?v=8",
       "cue": "İki dizin üzerinde plakayı göğüs önünde tutup bir yana dön; merkeze gelince sırayla ayaklarını basıp alçak çömelmeye kalk, tekrar iki dize inip diğer yöne tekrarla.",
       "diagram": "assets/opengym/stills/kneeling_plate_twist.webp?v=8",
-      "equipment": "barbell",
+      "equipment": "plate",
       "fitCategory": "twist",
       "fitName": "kneeling_plate_twist",
       "fitNote": "Dizden Çömelmeli Plaka Dönüş",
@@ -6004,17 +6023,16 @@
       "weightKey": ""
     },
     {
-      "anatomyImage": "assets/guides/guide_lunge_with_twist_anatomi.jpg",
       "biomechanicalProof": "Öne adım atıp çömelirken gövdeyi öndeki bacak yönüne çevirmek; alt vücutta ön bacak ve kalçayı, üst vücutta ise yan karın kaslarını çalıştırır.",
       "category": "legs_quad",
       "clip": "assets/opengym/clips/5069.mp4",
-      "cue": "Öne derin lunge adımı at. İnişte elindeki plakayı öndeki bacağının yönüne doğru gövdeden çevir, toparlanırken merkeze dön.",
+      "cue": "Kettlebell'i göğüs önünde iki elle tut; öne lunge adımı atarken gövdeyi öndeki bacağın yönüne kontrollü döndür, toparlanırken merkeze dön.",
       "diagram": "assets/opengym/stills/5069.webp",
-      "equipment": "barbell",
+      "equipment": "kettlebell",
       "fitCategory": "lunge",
       "fitName": "reverse_lunge_with_twist_and_overhead_reach",
       "fitNote": "Lunge+Twist",
-      "formImage": "assets/guides/guide_lunge_with_twist_form.jpg",
+      "formImage": "assets/opengym/stills/5069.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -6029,11 +6047,11 @@
       "isComplex": false,
       "mechanic": "compound",
       "muscle": "İç Ön Bacak, Dış Ön Bacak, Ana Kalça",
-      "name": "Lunge + Gövde Rotasyonu",
+      "name": "Kettlebell Lunge & Rotasyon",
       "positions": [
         {
           "badge": "setup",
-          "desc": "Ayakta dik dur, ağırlık plakasını göğüs önünde iki elle tut.",
+          "desc": "Ayakta dik dur, kettlebell'i boynuzlarından iki elle göğüs önünde tut.",
           "phase": "1. Dik Başlangıç"
         },
         {
@@ -6065,7 +6083,6 @@
       "weightKey": "squat"
     },
     {
-      "anatomyImage": "assets/guides/guide_db_biceps_curl_anatomi.jpg",
       "biomechanicalProof": "Kablo makarası hareketin en altında da en üstünde de yükü hiç boşaltmadığı için bicepsin iç ve dış kısmında kesintisiz yanma ve gerilim sağlar.",
       "category": "pull",
       "clip": "assets/opengym/clips/1607.mp4",
@@ -6075,7 +6092,7 @@
       "fitCategory": "curl",
       "fitName": "cable_biceps_curl",
       "fitNote": "",
-      "formImage": "assets/guides/guide_db_biceps_curl_form.jpg",
+      "formImage": "assets/opengym/stills/1607.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "BICEPS"
@@ -6296,13 +6313,14 @@
     {
       "biomechanicalProof": "Makine rayının sabit aşağı açılı itiş yolu, denge ihtiyacını ortadan kaldırarak alt göğse yüksek mekanik gerilim yükler.",
       "category": "push",
+      "clip": "assets/opengym/clips/1300.mp4",
       "cue": "Koltuğu tutacaklar alt göğüs hizasına gelecek şekilde ayarla ve omuzları geride tutarak ileri it.",
-      "diagram": "assets/exercises/mach_decline_chest_press.gif",
+      "diagram": "assets/opengym/stills/1300.webp",
       "equipment": "machine",
       "fitCategory": "bench_press",
       "fitName": "leverage_decline_chest_press",
       "fitNote": "Makinede Aşağı İtiş [id:mach_decline_chest_press]",
-      "formImage": "assets/exercises/mach_decline_chest_press.gif",
+      "formImage": "assets/opengym/stills/1300.webp",
       "garminPrimaryMuscles": [
         "CHEST"
       ],
@@ -6342,7 +6360,7 @@
         "shoulders"
       ],
       "secondarySubMuscles": "Orta Göğüs, Ön Omuz",
-      "still": "assets/exercises/mach_decline_chest_press.gif",
+      "still": "assets/opengym/stills/1300.webp",
       "tags": [
         "full_body",
         "upper_push",
@@ -6684,13 +6702,14 @@
     },
     {
       "category": "legs_quad",
+      "clip": "assets/opengym/clips/1004.mp4",
       "cue": "Mini bandı dizlerin üzerine tak, çömelirken dizlerini banda karşı dışa doğru iterek hizayı koru.",
-      "diagram": "assets/exercises/mb_banded_squat.gif",
+      "diagram": "assets/opengym/stills/1004.webp",
       "equipment": "mini_band",
       "fitCategory": "squat",
       "fitName": "squat",
       "fitNote": "Mini Band Squat",
-      "formImage": "assets/exercises/mb_banded_squat.gif",
+      "formImage": "assets/opengym/stills/1004.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -6726,7 +6745,7 @@
         "core"
       ],
       "secondarySubMuscles": "Derin İç Karın",
-      "still": "assets/exercises/mb_banded_squat.gif",
+      "still": "assets/opengym/stills/1004.webp",
       "tags": [
         "legs",
         "quads",
@@ -6736,13 +6755,14 @@
     },
     {
       "category": "legs_hinge",
+      "clip": "assets/opengym/clips/2150.mp4",
       "cue": "Yan yatıp dizleri 45° bük; ayak tabanlarını birleşik tutarak üstteki dizi banda karşı tavana aç.",
-      "diagram": "assets/exercises/mb_clamshell.gif",
+      "diagram": "assets/opengym/stills/2150.webp",
       "equipment": "mini_band",
       "fitCategory": "hip_raise",
       "fitName": "clamshell",
       "fitNote": "Mini Band Clamshell",
-      "formImage": "assets/exercises/mb_clamshell.gif",
+      "formImage": "assets/opengym/stills/2150.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "GLUTES"
@@ -6776,7 +6796,7 @@
         "core"
       ],
       "secondarySubMuscles": "Derin İç Karın",
-      "still": "assets/exercises/mb_clamshell.gif",
+      "still": "assets/opengym/stills/2150.webp",
       "tags": [
         "glutes",
         "mini_band",
@@ -6786,13 +6806,14 @@
     },
     {
       "category": "pull",
+      "clip": "assets/opengym/clips/2151.mp4",
       "cue": "Dirsekleri 90° büküp kaburgaya sabitle; mini bandı ön kollarla dışa doğru açıp omuz dış rotatorlarını sık.",
-      "diagram": "assets/exercises/mb_external_rotation.gif",
+      "diagram": "assets/opengym/stills/2151.webp",
       "equipment": "mini_band",
       "fitCategory": "shoulder_raise",
       "fitName": "external_rotation",
       "fitNote": "Mini Band External Rotation",
-      "formImage": "assets/exercises/mb_external_rotation.gif",
+      "formImage": "assets/opengym/stills/2151.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "SHOULDERS"
@@ -6824,7 +6845,7 @@
       "searchAliases": "Mini Bant Omuz Dış Rotasyon",
       "secondaryMuscles": [],
       "secondarySubMuscles": "Orta Sırt",
-      "still": "assets/exercises/mb_external_rotation.gif",
+      "still": "assets/opengym/stills/2151.webp",
       "tags": [
         "shoulders",
         "rear_delt",
@@ -6835,13 +6856,14 @@
     },
     {
       "category": "legs_hinge",
+      "clip": "assets/opengym/clips/mb_monster_walk.mp4",
       "cue": "Mini bandı dizlerin veya bileklerin etrafına geçir, yarım squat pozisyonunda gerginliği bozmadan yana adımla.",
-      "diagram": "assets/exercises/mb_monster_walk.gif",
+      "diagram": "assets/opengym/stills/mb_monster_walk.jpg",
       "equipment": "mini_band",
       "fitCategory": "squat",
       "fitName": "lateral_band_walk",
       "fitNote": "Mini Band Monster Walk",
-      "formImage": "assets/exercises/mb_monster_walk.gif",
+      "formImage": "assets/opengym/stills/mb_monster_walk.jpg",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "GLUTES",
@@ -6877,7 +6899,7 @@
         "core"
       ],
       "secondarySubMuscles": "Derin İç Karın",
-      "still": "assets/exercises/mb_monster_walk.gif",
+      "still": "assets/opengym/stills/mb_monster_walk.jpg",
       "tags": [
         "legs",
         "glutes",
@@ -6890,14 +6912,15 @@
     {
       "biomechanicalProof": "Bant gerilimi hareketin tepe noktasında direnci artırarak ön kol ve pazıyı sürekli gerilim altında tutar.",
       "category": "pull",
+      "clip": "assets/opengym/clips/4063.mp4",
       "cue": "Bandın ortasına bas, dirsekleri gövde yanında kilitleyip avuçlar yukarı bakacak şekilde bük.",
-      "diagram": "assets/exercises/rb_bicep_curl.gif",
+      "diagram": "assets/opengym/stills/4063.webp",
       "difficulty": "beginner",
       "equipment": "resistance_band",
       "fitCategory": "curl",
       "fitName": "band_biceps_curl",
       "fitNote": "Direnç Bandı Biceps Curl",
-      "formImage": "assets/exercises/rb_bicep_curl.gif",
+      "formImage": "assets/opengym/stills/4063.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "BICEPS"
@@ -6935,7 +6958,7 @@
         "forearms"
       ],
       "secondarySubMuscles": "Ön Kol & Dış Pazı",
-      "still": "assets/exercises/rb_bicep_curl.gif",
+      "still": "assets/opengym/stills/4063.webp",
       "tags": [
         "upper_pull",
         "upper"
@@ -6945,13 +6968,15 @@
     {
       "biomechanicalProof": "Direnç bandıyla dış rotasyon ve yatay çekişi birleştirerek omuz sağlığını ve postürü korur.",
       "category": "pull",
+      "clip": "assets/opengym/clips/5607.mp4",
       "cue": "Bandı göz hizasına sabitle, dirsekleri yukarıda tutarak bandı alnına doğru çek ve dışa döndür.",
-      "diagram": "",
+      "diagram": "assets/opengym/stills/5607.webp",
       "difficulty": "beginner",
       "equipment": "resistance_band",
       "fitCategory": "row",
       "fitName": "band_face_pull",
       "fitNote": "Direnç Bandı Face Pull",
+      "formImage": "assets/opengym/stills/5607.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "SHOULDERS",
@@ -6991,6 +7016,7 @@
         "biceps"
       ],
       "secondarySubMuscles": "Pazı Dış Baş",
+      "still": "assets/opengym/stills/5607.webp",
       "tags": [
         "full_body",
         "upper_pull",
@@ -7000,13 +7026,14 @@
     },
     {
       "category": "pull",
+      "clip": "assets/opengym/clips/3896.mp4",
       "cue": "Yerde oturup bandı ayak tabanlarından geçir; sırtı dik tutup dirsekleri geriye çekerek kürek kemiklerini sık.",
-      "diagram": "assets/exercises/rb_seated_row.gif",
+      "diagram": "assets/opengym/stills/3896.webp",
       "equipment": "resistance_band",
       "fitCategory": "row",
       "fitName": "seated_row",
       "fitNote": "Resistance Band Seated Row",
-      "formImage": "assets/exercises/rb_seated_row.gif",
+      "formImage": "assets/opengym/stills/3896.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "BACK",
@@ -7043,7 +7070,7 @@
         "shoulders"
       ],
       "secondarySubMuscles": "Pazu (Biceps), Arka Omuz",
-      "still": "assets/exercises/rb_seated_row.gif",
+      "still": "assets/opengym/stills/3896.webp",
       "tags": [
         "pull",
         "back",
@@ -7052,17 +7079,16 @@
       "weightKey": ""
     },
     {
-      "anatomyImage": "assets/guides/guide_step_up_press_anatomi.jpg",
       "biomechanicalProof": "Yüksek kutuya tek ayakla çıkarken ön bacak ve ana/yan kalça tüm vücudu yukarı kaldırır; tepede ağırlığı baş üstüne itmek ön ve yan omzu çalıştırır.",
       "category": "legs_quad",
       "clip": "assets/opengym/clips/4185.mp4",
-      "cue": "Kutuya tek ayakla çıkarken ön topuktan güç al, tepe noktada doğrulurken zıt elindeki dambılı baş üstüne presle.",
+      "cue": "Plakayı iki yanından göğüs hizasında tut; sehpaya tek ayakla çıkarken ön topuktan güç al, tepe noktada plakayı baş üstüne presle.",
       "diagram": "assets/opengym/stills/4185.webp",
-      "equipment": "dumbbell",
+      "equipment": "plate",
       "fitCategory": "shoulder_press",
       "fitName": "single_arm_step_up_and_press",
       "fitNote": "Kombine",
-      "formImage": "assets/guides/guide_step_up_press_form.jpg",
+      "formImage": "assets/opengym/stills/4185.webp",
       "garminMatchType": "exact_verified",
       "garminPrimaryMuscles": [
         "QUADS",
@@ -7080,21 +7106,21 @@
       "isComplex": false,
       "mechanic": "compound",
       "muscle": "İç Ön Bacak, Dış Ön Bacak, Ana Kalça",
-      "name": "Step-Up + Omuz Presi",
+      "name": "Plaka Step-Up & Omuz Presi",
       "positions": [
         {
           "badge": "setup",
-          "desc": "Bir ayak kutunun üzerinde sağlam, zıt eldeki dambıl omuz hizasında hazır.",
-          "phase": "1. Kutuda Kurulum"
+          "desc": "Bir ayak sehpa/kutu üzerinde sağlam, ağırlık plakası iki elle göğüs hizasında hazır.",
+          "phase": "1. Sehpada Kurulum"
         },
         {
           "badge": "action",
-          "desc": "Kutudaki topuktan güç alarak yukarı yüksel, aynı anda dambılı baş üstüne güçlüce presle.",
-          "phase": "2. Yükseliş & Pres"
+          "desc": "Sehpadaki topuktan güç alarak yukarı yüksel, aynı anda plakayı baş üstüne güçlüce presle.",
+          "phase": "2. Yükseliş & Plaka Presi"
         },
         {
           "badge": "finish",
-          "desc": "Kutunun üzerinde dik kilitlen, ardından yavaşça başlangıç pozisyonuna in.",
+          "desc": "Sehpanın üzerinde dik kilitlen, plakayı göğse indirip kontrollü başlangıca in.",
           "phase": "3. Kilit ve Kontrollü İniş"
         }
       ],
@@ -7197,9 +7223,10 @@
   },
   "plateOverrideIds": [
     "bear_crawl_pull_through",
-    "half_kneeling_plate_chop",
-    "kneeling_plate_front_raise",
-    "lunge_with_twist"
+    "db_plate_squat_halo",
+    "half_kneeling_plate_press",
+    "kneeling_plate_twist",
+    "step_up_press"
   ],
   "pullupBarRequiredIds": [
     "bw_chinup",

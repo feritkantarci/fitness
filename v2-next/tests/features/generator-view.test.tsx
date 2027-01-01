@@ -301,10 +301,12 @@ describe('GeneratorView and ExercisePickerModal (Phase 4.2)', () => {
         'true'
       );
     }
-    expect(screen.getByRole('button', { name: 'Bar & Plaka' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
+    for (const offEq of ['Bar', 'Plaka']) {
+      expect(screen.getByRole('button', { name: offEq })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+    }
 
     // Style & goal selects with defaults
     const styleSelect = screen.getByLabelText('Set Düzeni') as HTMLSelectElement;

@@ -14,6 +14,7 @@ import {
   formatExerciseEquipmentText,
   formatMainMusclesText,
   getExerciseRequiredEquipments,
+  matchesExerciseEquipmentFilter,
   normalizeMainMuscleList,
   resolveExerciseVisualMedia,
   type CatalogExercise,
@@ -28,7 +29,7 @@ export const PICKER_SHORT_EXERCISE_NAMES: Readonly<Record<string, string>> = Obj
   db_walking_lunge: 'Yürüyerek Lunge',
   db_farmers_walk: 'Çiftçi Yürüyüşü',
   cross_body_carry: 'Çapraz Dambıl Taşıma',
-  half_kneeling_plate_chop: 'Diz Üstü Plaka Oduncu',
+  half_kneeling_plate_chop: 'Diz Üstü Dambıl Oduncu',
   db_pullover_to_halo: 'Dambıl Pullover ve Halo',
   db_rear_delt_fly: 'Eğilerek Arka Omuz Açış',
   bw_jumping_jack: 'Yıldız Sıçrama',
@@ -277,8 +278,7 @@ export function ExercisePickerModal({
       : [];
 
     const matchesEquipment = (ex: CatalogExercise): boolean => {
-      if (equipmentFilter === 'all') return true;
-      return getExerciseRequiredEquipments(ex).includes(equipmentFilter);
+      return matchesExerciseEquipmentFilter(ex, equipmentFilter);
     };
 
     const matchesSearch = (ex: CatalogExercise): boolean => {

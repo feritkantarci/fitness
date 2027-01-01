@@ -210,7 +210,7 @@ export function isExerciseCardioMinutes(
 
     const combined = `${id} ${name}`;
     const isResistanceOrDyn =
-      /(barbell|dambil|dumbbell|kettlebell|kablo|cable|mach_|db_|bb_|kb_|mb_|rb_|mini.?band|resistance.?band|bant|monster|gorilla|pendlay|saw|renegade|inverted|bent|supported|farmers|lunge)/.test(
+      /(barbell|plate|plaka|dambil|dumbbell|kettlebell|kablo|cable|mach_|db_|bb_|kb_|mb_|rb_|mini.?band|resistance.?band|bant|monster|gorilla|pendlay|saw|renegade|inverted|bent|supported|farmers|lunge)/.test(
         combined
       );
     if (

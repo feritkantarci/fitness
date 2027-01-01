@@ -25,6 +25,7 @@ import {
 
 export const MASTER_CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const V2_MASTER_CATALOG_CACHE_KEY = 'v2:master_catalog_cache_v1';
+export const BUNDLED_CATALOG_MIN_VERSION = 392;
 
 const PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const RETIRED_ID_SET = new Set<string>(RETIRED_CATALOG_EXERCISE_IDS);
@@ -33,6 +34,7 @@ const VALID_EQUIPMENTS = new Set([
   'bench',
   'kettlebell',
   'barbell',
+  'plate',
   'pullup_bar',
   'dips_bar',
   'machine',
@@ -160,6 +162,9 @@ function sanitizeOverrideEntry(raw: unknown): ExerciseOverride | null {
       .map((eq) => String(eq ?? '').trim())
       .filter((eq) => VALID_EQUIPMENTS.has(eq));
     if (clean.length > 0) out.requiredEquipments = [...new Set(clean)];
+  }
+  if (sanitized.equipSchemaV2 === true) {
+    out.equipSchemaV2 = true;
   }
   if (
     sanitized.libraryGroup === 'fitness' ||
@@ -359,19 +364,26 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
       payload.exerciseOverridesJson
     );
 
-    const cloudExercises = rawExercises
+    const rawVersionNum = Number(payload.version || 0);
+    const versionNum = Number.isFinite(rawVersionNum) ? rawVersionNum : 0;
+    const isLegacyPayload = versionNum > 0 && versionNum < BUNDLED_CATALOG_MIN_VERSION;
+    const baseIds = new Set(getBaseExercises().map((ex) => ex.id));
+
+    let cloudExercises = rawExercises
       ? sanitizeCloudExercisesList(rawExercises, rawOpengym, rawGuideMap)
       : undefined;
+    if (isLegacyPayload && cloudExercises) {
+      cloudExercises = cloudExercises.filter((ex) => !baseIds.has(ex.id));
+    }
     const overrides = sanitizeOverridesMap(rawOverrides);
     const mergedBase = mergeWithBaseCatalog(cloudExercises ?? null);
     const exercises = applyExerciseOverrides(mergedBase, overrides);
-    const versionNum = Number(payload.version || 0);
     const updatedAtNum = Number(payload.updatedAt || now());
 
     return {
       exercises,
       overrides,
-      version: Number.isFinite(versionNum) ? versionNum : 0,
+      version: versionNum,
       updatedAt: Number.isFinite(updatedAtNum) ? updatedAtNum : now(),
       ...(cloudExercises ? { cloudExercises } : {}),
     };
@@ -389,7 +401,13 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
       cached.checkedAt > 0 &&
       now() - cached.checkedAt < MASTER_CATALOG_CACHE_TTL_MS
     ) {
-      const mergedBase = mergeWithBaseCatalog(cached.exercises ?? null);
+      const isLegacyCache = cached.version > 0 && cached.version < BUNDLED_CATALOG_MIN_VERSION;
+      const baseIds = isLegacyCache ? new Set(getBaseExercises().map((ex) => ex.id)) : null;
+      const cachedExercises =
+        isLegacyCache && cached.exercises && baseIds
+          ? cached.exercises.filter((ex) => !baseIds.has(ex.id))
+          : cached.exercises ?? null;
+      const mergedBase = mergeWithBaseCatalog(cachedExercises);
       const exercises = applyExerciseOverrides(mergedBase, cached.overrides);
       return {
         exercises,
@@ -424,7 +442,13 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
     }
 
     if (cached) {
-      const mergedBase = mergeWithBaseCatalog(cached.exercises ?? null);
+      const isLegacyCache = cached.version > 0 && cached.version < BUNDLED_CATALOG_MIN_VERSION;
+      const baseIds = isLegacyCache ? new Set(getBaseExercises().map((ex) => ex.id)) : null;
+      const cachedExercises =
+        isLegacyCache && cached.exercises && baseIds
+          ? cached.exercises.filter((ex) => !baseIds.has(ex.id))
+          : cached.exercises ?? null;
+      const mergedBase = mergeWithBaseCatalog(cachedExercises);
       return {
         exercises: applyExerciseOverrides(mergedBase, cached.overrides),
         overrides: cached.overrides,
@@ -465,6 +489,7 @@ export function createMasterCatalogRepository(deps: MasterCatalogRepositoryDeps)
 
     const cleanedOverride = sanitizeOverrideEntry({
       ...(override as Record<string, unknown>),
+      equipSchemaV2: true,
       adminEditedAt:
         typeof override.adminEditedAt === 'number' && Number.isFinite(override.adminEditedAt)
           ? override.adminEditedAt

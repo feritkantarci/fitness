@@ -6516,7 +6516,7 @@
             "category": "conditioning",
             "cue": "İtişi önce bacaklarla başlat, ardından gövdeyi hafif geriye yaslayıp kolları alt kaburgaya çek; dönüşte önce kolları uzat sonra dizleri bük.",
             "customRest": 45,
-            "diagram": "",
+            "diagram": "assets/opengym/stills/1161.webp",
             "equipment": "machine",
             "fitCategory": "row",
             "fitName": "indoor_row",
@@ -7570,7 +7570,7 @@
         "isTimeBased": false,
         "mechanic": "compound",
         "metricMode": "reps",
-        "name": "Göğüs Destekli Row",
+        "name": "Eğilerek Dambıl Row",
         "primaryMuscles": [
           "back"
         ],
@@ -7812,7 +7812,7 @@
       },
       {
         "category": "legs",
-        "equipment": "dumbbell",
+        "equipment": "plate",
         "id": "db_plate_squat_halo",
         "isBodyweight": false,
         "isCardioMinutes": false,
@@ -8238,14 +8238,14 @@
       },
       {
         "category": "core",
-        "equipment": "barbell",
+        "equipment": "dumbbell",
         "id": "half_kneeling_plate_chop",
         "isBodyweight": false,
         "isCardioMinutes": false,
         "isTimeBased": false,
         "mechanic": "compound",
         "metricMode": "reps",
-        "name": "Diz Üstü Plaka Oduncu",
+        "name": "Diz Üstü Dambıl Oduncu",
         "primaryMuscles": [
           "core"
         ],
@@ -8256,7 +8256,7 @@
       },
       {
         "category": "push",
-        "equipment": "barbell",
+        "equipment": "plate",
         "id": "half_kneeling_plate_press",
         "isBodyweight": false,
         "isCardioMinutes": false,
@@ -8429,14 +8429,14 @@
       },
       {
         "category": "push",
-        "equipment": "barbell",
+        "equipment": "dumbbell",
         "id": "kneeling_plate_front_raise",
         "isBodyweight": false,
         "isCardioMinutes": false,
         "isTimeBased": false,
         "mechanic": "isolation",
         "metricMode": "reps",
-        "name": "Diz Üstü Plaka Ön Omuz Kaldırış",
+        "name": "Dambıl Ön Omuz Kaldırış",
         "primaryMuscles": [
           "shoulders"
         ],
@@ -8447,7 +8447,7 @@
       },
       {
         "category": "core",
-        "equipment": "barbell",
+        "equipment": "plate",
         "id": "kneeling_plate_twist",
         "isBodyweight": false,
         "isCardioMinutes": false,
@@ -8466,14 +8466,14 @@
       },
       {
         "category": "legs_quad",
-        "equipment": "barbell",
+        "equipment": "kettlebell",
         "id": "lunge_with_twist",
         "isBodyweight": false,
         "isCardioMinutes": false,
         "isTimeBased": false,
         "mechanic": "compound",
         "metricMode": "reps",
-        "name": "Lunge + Gövde Rotasyonu",
+        "name": "Kettlebell Lunge & Rotasyon",
         "primaryMuscles": [
           "core",
           "glutes",
@@ -8790,14 +8790,14 @@
       },
       {
         "category": "legs_quad",
-        "equipment": "dumbbell",
+        "equipment": "plate",
         "id": "step_up_press",
         "isBodyweight": false,
         "isCardioMinutes": false,
         "isTimeBased": false,
         "mechanic": "compound",
         "metricMode": "reps",
-        "name": "Step-Up + Omuz Presi",
+        "name": "Plaka Step-Up & Omuz Presi",
         "primaryMuscles": [
           "glutes",
           "quads",
@@ -8950,6 +8950,7 @@
         "kettlebell",
         "machine",
         "mini_band",
+        "plate",
         "pullup_bar",
         "resistance_band"
       ],
@@ -9070,7 +9071,7 @@
       "style": "superset"
     },
     {
-      "blockCount": 8,
+      "blockCount": 9,
       "doctrine": "bb_hybrid",
       "equipments": [
         "bodyweight",
@@ -9080,8 +9081,9 @@
         "db_bench_press"
       ],
       "exerciseIds": [
-        "db_rotational_gorilla_row",
+        "db_chest_supported_row",
         "bw_classic_pushup",
+        "bw_diamond_pushup",
         "db_reverse_lunge",
         "db_single_leg_rdl",
         "db_lateral_raise",
@@ -9094,13 +9096,13 @@
           "blockLabel": "A1",
           "blockType": "superset",
           "equipment": "dumbbell",
-          "id": "db_rotational_gorilla_row",
+          "id": "db_chest_supported_row",
           "isBodyweight": false,
           "metricMode": "reps",
           "supersetGroupId": "A",
           "targetReps": "12",
           "targetSets": 3,
-          "tier": 1
+          "tier": 2
         },
         {
           "blockLabel": "A2",
@@ -9117,6 +9119,18 @@
         {
           "blockLabel": "1",
           "blockType": "straight",
+          "equipment": "bodyweight",
+          "id": "bw_diamond_pushup",
+          "isBodyweight": true,
+          "metricMode": "reps",
+          "supersetGroupId": null,
+          "targetReps": "12",
+          "targetSets": 3,
+          "tier": 2
+        },
+        {
+          "blockLabel": "2",
+          "blockType": "straight",
           "equipment": "dumbbell",
           "id": "db_reverse_lunge",
           "isBodyweight": false,
@@ -9127,7 +9141,7 @@
           "tier": 2
         },
         {
-          "blockLabel": "2",
+          "blockLabel": "3",
           "blockType": "straight",
           "equipment": "dumbbell",
           "id": "db_single_leg_rdl",
@@ -9163,7 +9177,7 @@
           "tier": 3
         },
         {
-          "blockLabel": "3",
+          "blockLabel": "4",
           "blockType": "straight",
           "equipment": "dumbbell",
           "id": "db_biceps_curl",
@@ -9175,7 +9189,7 @@
           "tier": 3
         },
         {
-          "blockLabel": "4",
+          "blockLabel": "5",
           "blockType": "straight",
           "equipment": "bodyweight",
           "id": "bw_mountain_climber",
@@ -9204,43 +9218,43 @@
       ],
       "excludedIds": [],
       "exerciseIds": [
+        "db_glute_bridge_chest_press",
         "bw_hip_bridge",
-        "db_arnold_press",
         "db_single_leg_rdl",
-        "db_triceps_overhead",
-        "kb_halo",
         "db_biceps_curl",
+        "kb_halo",
+        "db_standing_calf_raise",
         "bw_bicycle_crunch",
         "bw_heel_touches",
         "bw_plank"
       ],
       "exercises": [
         {
-          "blockLabel": "1",
-          "blockType": "straight",
+          "blockLabel": "A1",
+          "blockType": "superset",
+          "equipment": "dumbbell",
+          "id": "db_glute_bridge_chest_press",
+          "isBodyweight": false,
+          "metricMode": "reps",
+          "supersetGroupId": "A",
+          "targetReps": "12",
+          "targetSets": 3,
+          "tier": 2
+        },
+        {
+          "blockLabel": "A2",
+          "blockType": "superset",
           "equipment": "bodyweight",
           "id": "bw_hip_bridge",
           "isBodyweight": true,
           "metricMode": "reps",
-          "supersetGroupId": null,
+          "supersetGroupId": "A",
           "targetReps": "12",
           "targetSets": 3,
           "tier": 2
         },
         {
-          "blockLabel": "2",
-          "blockType": "straight",
-          "equipment": "dumbbell",
-          "id": "db_arnold_press",
-          "isBodyweight": false,
-          "metricMode": "reps",
-          "supersetGroupId": null,
-          "targetReps": "12",
-          "targetSets": 3,
-          "tier": 2
-        },
-        {
-          "blockLabel": "3",
+          "blockLabel": "1",
           "blockType": "straight",
           "equipment": "dumbbell",
           "id": "db_single_leg_rdl",
@@ -9252,34 +9266,34 @@
           "tier": 2
         },
         {
-          "blockLabel": "A1",
+          "blockLabel": "B1",
           "blockType": "superset",
           "equipment": "dumbbell",
-          "id": "db_triceps_overhead",
+          "id": "db_biceps_curl",
           "isBodyweight": false,
           "metricMode": "reps",
-          "supersetGroupId": "A",
+          "supersetGroupId": "B",
           "targetReps": "12",
           "targetSets": 3,
           "tier": 3
         },
         {
-          "blockLabel": "A2",
+          "blockLabel": "B2",
           "blockType": "superset",
           "equipment": "kettlebell",
           "id": "kb_halo",
           "isBodyweight": false,
           "metricMode": "reps",
-          "supersetGroupId": "A",
+          "supersetGroupId": "B",
           "targetReps": "12",
           "targetSets": 3,
           "tier": 3
         },
         {
-          "blockLabel": "4",
+          "blockLabel": "2",
           "blockType": "straight",
           "equipment": "dumbbell",
-          "id": "db_biceps_curl",
+          "id": "db_standing_calf_raise",
           "isBodyweight": false,
           "metricMode": "reps",
           "supersetGroupId": null,
@@ -9288,7 +9302,7 @@
           "tier": 3
         },
         {
-          "blockLabel": "5",
+          "blockLabel": "3",
           "blockType": "straight",
           "equipment": "bodyweight",
           "id": "bw_bicycle_crunch",
@@ -9300,7 +9314,7 @@
           "tier": 4
         },
         {
-          "blockLabel": "6",
+          "blockLabel": "4",
           "blockType": "straight",
           "equipment": "bodyweight",
           "id": "bw_heel_touches",
@@ -9312,7 +9326,7 @@
           "tier": 4
         },
         {
-          "blockLabel": "7",
+          "blockLabel": "5",
           "blockType": "straight",
           "equipment": "bodyweight",
           "id": "bw_plank",
@@ -9341,11 +9355,11 @@
       ],
       "excludedIds": [],
       "exerciseIds": [
-        "db_rotational_gorilla_row",
         "db_goblet_squat",
+        "db_chest_supported_row",
         "bw_classic_pushup",
         "db_walking_lunge",
-        "bw_plank",
+        "half_kneeling_plate_chop",
         "bw_high_knees",
         "bw_burpee"
       ],
@@ -9354,19 +9368,19 @@
           "blockLabel": "DK 1",
           "blockType": "paced",
           "equipment": "dumbbell",
-          "id": "db_rotational_gorilla_row",
+          "id": "db_goblet_squat",
           "isBodyweight": false,
           "metricMode": "reps",
           "supersetGroupId": null,
           "targetReps": "10 - 12",
           "targetSets": 4,
-          "tier": 1
+          "tier": 2
         },
         {
           "blockLabel": "DK 2",
           "blockType": "paced",
           "equipment": "dumbbell",
-          "id": "db_goblet_squat",
+          "id": "db_chest_supported_row",
           "isBodyweight": false,
           "metricMode": "reps",
           "supersetGroupId": null,
@@ -9401,12 +9415,12 @@
         {
           "blockLabel": "DK 5",
           "blockType": "paced",
-          "equipment": "bodyweight",
-          "id": "bw_plank",
-          "isBodyweight": true,
-          "metricMode": "time_sec",
+          "equipment": "dumbbell",
+          "id": "half_kneeling_plate_chop",
+          "isBodyweight": false,
+          "metricMode": "reps",
           "supersetGroupId": null,
-          "targetReps": "30 sn",
+          "targetReps": "10 - 12",
           "targetSets": 4,
           "tier": 4
         },

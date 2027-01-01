@@ -4831,7 +4831,8 @@ export function generateWorkout(input: GenerateWorkoutInput = {}): GeneratedWork
     applySafePriorityOrder(chosenExercises, fatiguedSubKeys48h);
   }
   const orderedExercises = enforceUniversalBiomechanicalOrder(chosenExercises, style, db);
-  const structuredExercises = assignAcademicBlockStructure(orderedExercises, style, scheme, {}, db);
+  const firstPassStructured = assignAcademicBlockStructure(orderedExercises, style, scheme, {}, db);
+  const structuredExercises = assignAcademicBlockStructure(firstPassStructured, style, scheme, {}, db);
   const estDurationResult = estimateWorkoutMainDurationSec(structuredExercises, style, scheme, {}, db);
   const finalWorkoutDurationMin = isUnlimitedDuration ? estDurationResult.totalMinutes : requestedDurationMin;
   const isHighIntensityOverload = Boolean(

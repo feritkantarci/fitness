@@ -234,6 +234,42 @@ describe('masterCatalogRepository', () => {
     expect(legCurl?.diagram).not.toContain('seq_');
   });
 
+  it('prevents legacy cloud payload (version < 392) from overwriting bundled v392 names, equipment, and 3D OpenGym clips', async () => {
+    const legacyFrontRaise = getBaseExercises().find((e) => e.id === 'kneeling_plate_front_raise')!;
+    const legacySwing = getBaseExercises().find((e) => e.id === 'db_swing')!;
+
+    const { deps } = createFakeMasterDeps({
+      getMasterCatalogDoc: vi.fn(async () => ({
+        version: 358,
+        updatedAt: 1_750_000_000_000,
+        exercisesJson: JSON.stringify([
+          {
+            ...legacyFrontRaise,
+            name: 'Diz Üstü Plaka Ön Omuz Kaldırış',
+            equipment: 'barbell',
+          },
+          {
+            ...legacySwing,
+            diagram: 'assets/guides/guide_db_swing_form.jpg',
+            clip: 'assets/opengym/clips/0549.mp4',
+            still: 'assets/opengym/stills/0549.webp',
+          },
+        ]),
+      })),
+    });
+
+    const repo = createMasterCatalogRepository(deps);
+    const hydrated = await repo.loadHydratedCatalog();
+
+    const frontRaise = hydrated.exercises.find((e) => e.id === 'kneeling_plate_front_raise');
+    const swing = hydrated.exercises.find((e) => e.id === 'db_swing');
+
+    expect(frontRaise?.name).toBe('Dambıl Ön Omuz Kaldırış');
+    expect(frontRaise?.equipment).toBe('dumbbell');
+    expect(swing?.clip).toBe('assets/opengym/clips/3368.mp4');
+    expect(swing?.still).toBe('assets/opengym/stills/3368.webp');
+  });
+
   it('rejects non-admin and non-allowlisted UIDs from publishing to app_system/master_catalog', async () => {
     const nonAdmin = createFakeMasterDeps({
       getCurrentAuthUser: vi.fn(() => ({ uid: 'fb_athlete', email: 'a@example.com' })),

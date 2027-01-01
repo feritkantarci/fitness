@@ -4430,6 +4430,17 @@ export const ACADEMIC_EXERCISE_SPEC: Readonly<Record<string, AcademicBiomechSpec
     "sfr": "HIGH",
     "lengthened": true
   },
+  "eğilerek dambıl row": {
+    "primary": "Sırt",
+    "pFactor": 1,
+    "sec": {
+      "Biceps": 0.4,
+      "Omuz": 0.25
+    },
+    "type": "HEAVY_COMPOUND",
+    "sfr": "HIGH",
+    "lengthened": true
+  },
   "gorilla row": {
     "primary": "Sırt",
     "pFactor": 1,
@@ -4653,6 +4664,14 @@ export const ACADEMIC_EXERCISE_SPEC: Readonly<Record<string, AcademicBiomechSpec
     "sfr": "HIGH",
     "lengthened": false
   },
+  "dambıl ön omuz kaldırış": {
+    "primary": "Omuz",
+    "pFactor": 0.8,
+    "sec": {},
+    "type": "ISOLATION",
+    "sfr": "HIGH",
+    "lengthened": false
+  },
   "kettlebell halo": {
     "primary": "Omuz",
     "pFactor": 0.4,
@@ -4696,6 +4715,17 @@ export const ACADEMIC_EXERCISE_SPEC: Readonly<Record<string, AcademicBiomechSpec
     "lengthened": false
   },
   "step-up + omuz presi": {
+    "primary": "Ön Bacak",
+    "pFactor": 0.7,
+    "sec": {
+      "Omuz": 0.6,
+      "Glute": 0.4
+    },
+    "type": "HEAVY_COMPOUND",
+    "sfr": "MODERATE",
+    "lengthened": false
+  },
+  "plaka step-up & omuz presi": {
     "primary": "Ön Bacak",
     "pFactor": 0.7,
     "sec": {
@@ -4836,6 +4866,17 @@ export const ACADEMIC_EXERCISE_SPEC: Readonly<Record<string, AcademicBiomechSpec
     "lengthened": false
   },
   "lunge + gövde rotasyonu": {
+    "primary": "Ön Bacak",
+    "pFactor": 0.8,
+    "sec": {
+      "Glute": 0.4,
+      "Karın/Core": 0.5
+    },
+    "type": "HEAVY_COMPOUND",
+    "sfr": "HIGH",
+    "lengthened": true
+  },
+  "kettlebell lunge & rotasyon": {
     "primary": "Ön Bacak",
     "pFactor": 0.8,
     "sec": {
@@ -5095,6 +5136,16 @@ export const ACADEMIC_EXERCISE_SPEC: Readonly<Record<string, AcademicBiomechSpec
     "lengthened": false
   },
   "yarım diz üstü plaka oduncu (woodchopper)": {
+    "primary": "Karın/Core",
+    "pFactor": 0.8,
+    "sec": {
+      "Omuz": 0.2
+    },
+    "type": "CORE",
+    "sfr": "HIGH",
+    "lengthened": false
+  },
+  "diz üstü dambıl oduncu": {
     "primary": "Karın/Core",
     "pFactor": 0.8,
     "sec": {

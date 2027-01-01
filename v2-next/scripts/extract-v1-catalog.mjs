@@ -242,15 +242,6 @@ function extractCatalogPayload() {
           form: 'assets/guides/guide_bw_glute_bridge_form.jpg',
           anatomi: 'assets/guides/guide_bw_glute_bridge_anatomi.jpg',
         },
-        rb_biceps_curl: {
-          still: 'assets/exercises/rb_bicep_curl.gif',
-          form: 'assets/exercises/rb_bicep_curl.gif',
-        },
-        db_biceps_curl: {
-          still: 'assets/guides/guide_db_biceps_curl_form.jpg',
-          form: 'assets/guides/guide_db_biceps_curl_form.jpg',
-          anatomi: 'assets/guides/guide_db_biceps_curl_anatomi.jpg',
-        },
       };
       const ogCatalog = (typeof window !== 'undefined' && window.OPENGYM_GLOBAL_CATALOG) ? window.OPENGYM_GLOBAL_CATALOG : {};
       const guideMap = (typeof window !== 'undefined' && window.exerciseGuideMap) ? window.exerciseGuideMap : {};

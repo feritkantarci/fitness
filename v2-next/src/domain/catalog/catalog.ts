@@ -11,6 +11,7 @@ export type EquipmentKey =
   | 'bench'
   | 'kettlebell'
   | 'barbell'
+  | 'plate'
   | 'pullup_bar'
   | 'dips_bar'
   | 'machine'
@@ -79,6 +80,7 @@ export interface ExerciseOverride {
   primaryMuscles?: readonly string[];
   secondaryMuscles?: readonly string[];
   requiredEquipments?: readonly string[];
+  equipSchemaV2?: boolean;
   libraryGroup?: LibraryGroup;
   adminEditedAt?: number;
 }
@@ -144,6 +146,33 @@ const PLATE_OVERRIDE_SET = new Set<string>(catalogData.plateOverrideIds);
 const SEARCH_SYNONYMS: Readonly<Record<string, string>> = catalogData.searchSynonyms;
 
 const SUPPORT_EQUIPMENTS = new Set(['bench', 'pullup_bar', 'dips_bar']);
+const EQUIP_DISPLAY_ORDER: readonly EquipmentKey[] = [
+  'dumbbell',
+  'kettlebell',
+  'barbell',
+  'plate',
+  'machine',
+  'mini_band',
+  'resistance_band',
+  'bodyweight',
+  'bench',
+  'pullup_bar',
+  'dips_bar',
+];
+
+function sortRequiredEquipmentKeys(list: readonly string[]): EquipmentKey[] {
+  const unique: EquipmentKey[] = [];
+  for (const k of list) {
+    if (ALL_EQUIPMENT_SET.has(k) && !unique.includes(k as EquipmentKey)) {
+      unique.push(k as EquipmentKey);
+    }
+  }
+  return unique.sort((a, b) => {
+    const ia = EQUIP_DISPLAY_ORDER.indexOf(a);
+    const ib = EQUIP_DISPLAY_ORDER.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+}
 
 function cloneExercise(ex: CatalogExercise): CatalogExercise {
   return {
@@ -301,18 +330,15 @@ export function getExerciseRequiredEquipments(
   if (!ex) return [];
   const id = String(ex.id || '');
   if (Array.isArray(ex.requiredEquipments) && ex.requiredEquipments.length > 0) {
-    const customReqs: EquipmentKey[] = [];
-    for (const k of ex.requiredEquipments) {
-      if (ALL_EQUIPMENT_SET.has(k) && !customReqs.includes(k as EquipmentKey)) {
-        customReqs.push(k as EquipmentKey);
-      }
-    }
+    const customReqs = sortRequiredEquipmentKeys(ex.requiredEquipments);
     if (customReqs.length > 0) return customReqs;
   }
 
   const reqs: EquipmentKey[] = [];
-  if (PLATE_OVERRIDE_SET.has(id)) {
-    reqs.push('barbell');
+  if (PLATE_OVERRIDE_SET.has(id) || ex.equipment === 'plate') {
+    reqs.push('plate');
+  } else if (ex.equipment === 'barbell') {
+    reqs.push('barbell', 'plate');
   } else if (ex.equipment && ALL_EQUIPMENT_SET.has(ex.equipment)) {
     reqs.push(ex.equipment as EquipmentKey);
   }
@@ -325,7 +351,20 @@ export function getExerciseRequiredEquipments(
   if (DIPS_BAR_REQUIRED_SET.has(id) && !reqs.includes('dips_bar')) {
     reqs.push('dips_bar');
   }
-  return reqs;
+  return sortRequiredEquipmentKeys(reqs);
+}
+
+export function matchesExerciseEquipmentFilter(
+  ex: Pick<CatalogExercise, 'id' | 'equipment' | 'requiredEquipments'> | null | undefined,
+  filterKey?: string | null
+): boolean {
+  if (!filterKey || filterKey === 'all') return true;
+  if (!ex) return false;
+  const reqs = getExerciseRequiredEquipments(ex);
+  if (filterKey === 'plate') {
+    return reqs.includes('plate') && !reqs.includes('barbell');
+  }
+  return reqs.includes(filterKey as EquipmentKey);
 }
 
 export function getExerciseEquipmentLabels(
@@ -444,10 +483,12 @@ export function applyExerciseOverrides(
       const rawReqs = Array.isArray(ov.requiredEquipments)
         ? ov.requiredEquipments
         : getExerciseRequiredEquipments(copy);
-      const reqs: EquipmentKey[] = [];
-      for (const k of rawReqs) {
-        if (ALL_EQUIPMENT_SET.has(k) && !reqs.includes(k as EquipmentKey)) {
-          reqs.push(k as EquipmentKey);
+      let reqs = sortRequiredEquipmentKeys(rawReqs);
+      if (!ov.equipSchemaV2 && Array.isArray(ov.requiredEquipments) && reqs.includes('barbell')) {
+        if (PLATE_OVERRIDE_SET.has(copy.id)) {
+          reqs = sortRequiredEquipmentKeys(reqs.map((k) => (k === 'barbell' ? 'plate' : k)));
+        } else if (!reqs.includes('plate')) {
+          reqs = sortRequiredEquipmentKeys([...reqs, 'plate']);
         }
       }
       if (reqs.length === 0) {
@@ -471,7 +512,11 @@ export function applyExerciseOverrides(
       if (formattedPri) copy.muscle = formattedPri;
       copy.requiredEquipments = reqs;
       copy.equipment =
-        reqs.find((k) => !SUPPORT_EQUIPMENTS.has(k)) || reqs[0] || 'bodyweight';
+        (reqs.includes('barbell') ? 'barbell' : undefined) ||
+        reqs.find((k) => !SUPPORT_EQUIPMENTS.has(k) && k !== 'bodyweight') ||
+        reqs.find((k) => !SUPPORT_EQUIPMENTS.has(k)) ||
+        reqs[0] ||
+        'bodyweight';
       copy.libraryGroup = libGroup;
 
       const nextTags = Array.isArray(copy.tags)
@@ -565,7 +610,7 @@ export function filterExercisesByLibraryCriteria(
     if (showHiddenOnly ? !isExcluded : isExcluded) return false;
 
     if (equipment && equipment !== 'all') {
-      if (!getExerciseRequiredEquipments(ex).includes(equipment as EquipmentKey)) {
+      if (!matchesExerciseEquipmentFilter(ex, equipment)) {
         return false;
       }
     }
