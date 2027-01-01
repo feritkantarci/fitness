@@ -1369,7 +1369,15 @@
             bodyEl.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid rgba(167, 139, 250, 0.25);">
                     <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                        ${ex.equipment ? `<span style="font-size:10.5px; font-weight:700; background:#2C2550; border:1px solid rgba(167, 139, 250, 0.35); color:#F3E8FF; padding:2px 6px; border-radius:4px; text-transform:capitalize;">${escapeHTML(ex.equipment)}</span>` : ''}
+                        ${(() => {
+                            const dbMatch = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                                ? EXERCISES_DB.find(e => e && (e.id === (ex.id || ex.exId) || e.name === ex.name))
+                                : null;
+                            const eqTxt = (typeof formatExerciseEquipmentText === 'function' && (dbMatch || ex))
+                                ? formatExerciseEquipmentText(dbMatch || ex)
+                                : ((typeof EQUIPMENT_DISPLAY_NAMES !== 'undefined' && ex.equipment && EQUIPMENT_DISPLAY_NAMES[ex.equipment]) || ex.equipment || '');
+                            return eqTxt ? `<span style="font-size:10.5px; font-weight:700; background:#2C2550; border:1px solid rgba(167, 139, 250, 0.35); color:#F3E8FF; padding:2px 6px; border-radius:4px;">${escapeHTML(eqTxt)}</span>` : '';
+                        })()}
                     </div>
                     ${volText ? `<span style="font-size:11.5px; font-weight:800; color:#FDE68A; background:#451A03; border:1px solid #D97706; border-radius:6px; padding:2px 7px;">${volText}</span>` : ''}
                 </div>
@@ -1585,7 +1593,15 @@
 
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid rgba(167, 139, 250, 0.2); font-size:11.5px; color:#E2E8F0; font-weight:700;">
                     <span>Toplam ${completedSetsCount} / ${safeSetsArr.length} Set</span>
-                    ${ex.equipment ? `<span style="text-transform:capitalize;">${escapeHTML(ex.equipment)}</span>` : ''}
+                    ${(() => {
+                        const dbMatch = (typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
+                            ? EXERCISES_DB.find(e => e && (e.id === (ex.id || ex.exId) || e.name === ex.name))
+                            : null;
+                        const eqTxt = (typeof formatExerciseEquipmentText === 'function' && (dbMatch || ex))
+                            ? formatExerciseEquipmentText(dbMatch || ex)
+                            : ((typeof EQUIPMENT_DISPLAY_NAMES !== 'undefined' && ex.equipment && EQUIPMENT_DISPLAY_NAMES[ex.equipment]) || ex.equipment || '');
+                        return eqTxt ? `<span>${escapeHTML(eqTxt)}</span>` : '';
+                    })()}
                 </div>
 
                 <!-- SETS LIST -->

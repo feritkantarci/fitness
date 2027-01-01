@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=391">
+    <link rel="stylesheet" href="css/style.css?v=392">
     <style>
         /* CRITICAL STYLES TO PREVENT FOUC / UNSTYLED FLASH */
         html, body { background-color: #0B0A14; color: #F8FAFC; color-scheme: dark; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -236,7 +236,7 @@
                         <span class="modern-brand-title" translate="no">Çelik Kodu</span>
                         <div class="modern-brand-subrow">
                             <span id="headerActiveTabLabel">ÜRETİCİ</span>
-                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v391</span>
+                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v392</span>
                         </div>
                     </div>
                 </div>
@@ -268,7 +268,7 @@
                         <div class="header-popup-status-row">
                             <span class="header-popup-status-label">Sistem Durumu</span>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v391</span>
+                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v392</span>
                                 <span class="cloud-sync-badge" id="headerCloudSyncBadge" onclick="if(this.classList.contains('auth-required') && typeof reauthToLoginScreenPreservingLocalData === 'function'){ closeHeaderPopupMenu(); reauthToLoginScreenPreservingLocalData(); }" title="Bulut Eşitleme Durumu">Bulut Aktif</span>
                             </div>
                         </div>
@@ -546,7 +546,10 @@
                                     <span class="equip-check-icon">✓</span><span>Kettlebell</span>
                                 </div>
                                 <div class="equip-chip" onclick="toggleEquip('barbell')">
-                                    <span class="equip-check-icon">✓</span><span>Bar &amp; Plaka</span>
+                                    <span class="equip-check-icon">✓</span><span>Bar</span>
+                                </div>
+                                <div class="equip-chip" onclick="toggleEquip('plate')">
+                                    <span class="equip-check-icon">✓</span><span>Plaka</span>
                                 </div>
                                 <div class="equip-chip" onclick="toggleEquip('pullup_bar')">
                                     <span class="equip-check-icon">✓</span><span>Barfiks Barı</span>
@@ -1000,7 +1003,8 @@
                                     <option value="dumbbell">Dambıl</option>
                                     <option value="bench">Sehpa</option>
                                     <option value="kettlebell">Kettlebell</option>
-                                    <option value="barbell">Bar &amp; Plaka</option>
+                                    <option value="barbell">Bar</option>
+                                    <option value="plate">Plaka</option>
                                     <option value="pullup_bar">Barfiks Barı</option>
                                     <option value="dips_bar">Dips Barı</option>
                                     <option value="machine">Makine / Kablo</option>
@@ -2113,8 +2117,12 @@
                 <div style="display:flex; gap:5px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none;" id="pickerSameEquipPills">
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_all" onclick="setSameEquipFilter('all')">Tümü</button>
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_dumbbell" onclick="setSameEquipFilter('dumbbell')">Dambıl</button>
+                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_bench" onclick="setSameEquipFilter('bench')">Sehpa</button>
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_kettlebell" onclick="setSameEquipFilter('kettlebell')">Kettlebell</button>
-                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_barbell" onclick="setSameEquipFilter('barbell')">Barbell</button>
+                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_barbell" onclick="setSameEquipFilter('barbell')">Bar</button>
+                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_plate" onclick="setSameEquipFilter('plate')">Plaka</button>
+                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_pullup_bar" onclick="setSameEquipFilter('pullup_bar')">Barfiks Barı</button>
+                    <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_dips_bar" onclick="setSameEquipFilter('dips_bar')">Dips Barı</button>
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_machine" onclick="setSameEquipFilter('machine')">Makine</button>
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_mini_band" onclick="setSameEquipFilter('mini_band')">Kısa Bant</button>
                     <button class="btn-quick-equip" style="white-space:nowrap; border-style:solid;" id="pill_seq_resistance_band" onclick="setSameEquipFilter('resistance_band')">Uzun Bant</button>
@@ -2569,17 +2577,17 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" async></script>
 
     <!-- ==================== JAVASCRIPT APPLICATION CORE ==================== -->
-    <script src="js/exercises-db.js?v=391"></script>
-    <script src="js/chiefs/shared-core.js?v=391"></script>
-    <script src="js/chiefs/bridge-customs.js?v=391"></script>
-    <script src="js/chiefs/liaison-subchiefs.js?v=391"></script>
-    <script src="js/chiefs/profile-chief.js?v=391"></script>
-    <script src="js/chiefs/library-chief.js?v=391"></script>
-    <script src="js/chiefs/history-chief.js?v=391"></script>
-    <script src="js/chiefs/analytics-chief.js?v=391"></script>
-    <script src="js/chiefs/generator-chief.js?v=391"></script>
-    <script src="js/chiefs/workout-chief.js?v=391"></script>
-    <script src="js/app.js?v=391"></script>
+    <script src="js/exercises-db.js?v=392"></script>
+    <script src="js/chiefs/shared-core.js?v=392"></script>
+    <script src="js/chiefs/bridge-customs.js?v=392"></script>
+    <script src="js/chiefs/liaison-subchiefs.js?v=392"></script>
+    <script src="js/chiefs/profile-chief.js?v=392"></script>
+    <script src="js/chiefs/library-chief.js?v=392"></script>
+    <script src="js/chiefs/history-chief.js?v=392"></script>
+    <script src="js/chiefs/analytics-chief.js?v=392"></script>
+    <script src="js/chiefs/generator-chief.js?v=392"></script>
+    <script src="js/chiefs/workout-chief.js?v=392"></script>
+    <script src="js/app.js?v=392"></script>
     <script>
         function getNotifStorageKey() {
             const uid = localStorage.getItem('celik_kodu_active_user_id') || 'default';
@@ -2776,6 +2784,6 @@
             </div>
         </div>
     </div>
-    <script src="js/garmin-tredict-bridge.js?v=391" defer></script>
+    <script src="js/garmin-tredict-bridge.js?v=392" defer></script>
 </body>
 </html>

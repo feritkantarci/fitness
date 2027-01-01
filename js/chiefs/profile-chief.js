@@ -380,22 +380,33 @@
                 const filteredOverrides = ovClean.filtered;
                 if (ovClean.stripped) hadRetiredInPayload = true;
 
+                const BUNDLED_CATALOG_MIN_VERSION = 392;
+                const payloadVersion = Number(payload.version || 0);
+                const isLegacyCatalogPayload = payloadVersion > 0 && payloadVersion < BUNDLED_CATALOG_MIN_VERSION;
                 const filteredParsedIds = new Set((filteredExercises || []).map(p => p && p.id).filter(Boolean));
                 const bundledHasNewerEntries = (typeof _BUNDLED_EXERCISES_SNAPSHOT !== 'undefined' && Array.isArray(_BUNDLED_EXERCISES_SNAPSHOT) && Array.isArray(filteredExercises) && filteredExercises.length > 0)
                     ? _BUNDLED_EXERCISES_SNAPSHOT.some(ex => ex && ex.id && !retiredSet.has(ex.id) && !filteredParsedIds.has(ex.id))
                     : false;
+                const preferBundledCore = bundledHasNewerEntries || isLegacyCatalogPayload;
 
                 if (Array.isArray(filteredExercises) && filteredExercises.length > 0 && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB)) {
                     const mergedMap = new Map();
 
-                    if (bundledHasNewerEntries) {
-                        // Güncel uygulama paketi eski bulut kopyasından silinemez: yerel paket esas alınır, yalnızca buluttaki ek hareketler eklenir
+                    const normalizeIncomingPlate = (ex) => {
+                        if (ex && ex.id && !ex.adminEditedAt && typeof window !== 'undefined' && window.PLATE_ONLY_EX_IDS && window.PLATE_ONLY_EX_IDS.has(ex.id) && ex.equipment !== 'plate') {
+                            return Object.assign({}, ex, { equipment: 'plate' });
+                        }
+                        return ex;
+                    };
+
+                    if (preferBundledCore) {
+                        // Güncel uygulama paketi eski bulut/önbellek kopyasından silinemez veya geri döndürülemez: yerel paket esas alınır, yalnızca ek hareketler eklenir
                         _BUNDLED_EXERCISES_SNAPSHOT.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id)) mergedMap.set(ex.id, ex); });
-                        filteredExercises.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id) && !mergedMap.has(ex.id)) mergedMap.set(ex.id, ex); });
+                        filteredExercises.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id) && !mergedMap.has(ex.id)) mergedMap.set(ex.id, normalizeIncomingPlate(ex)); });
                     } else {
                         // Bulut kataloğu tüm paket hareketlerini içeriyorsa bulut güncellemelerini uygula, paket dışı kalanları da koru
                         _BUNDLED_EXERCISES_SNAPSHOT.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id)) mergedMap.set(ex.id, ex); });
-                        filteredExercises.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id)) mergedMap.set(ex.id, ex); });
+                        filteredExercises.forEach(ex => { if (ex && ex.id && !retiredSet.has(ex.id)) mergedMap.set(ex.id, normalizeIncomingPlate(ex)); });
                     }
 
                     EXERCISES_DB.splice(0, EXERCISES_DB.length, ...Array.from(mergedMap.values()));
@@ -412,18 +423,18 @@
                 };
                 if (filteredOpengym && typeof window !== 'undefined') {
                     if (window.OPENGYM_GLOBAL_CATALOG && typeof window.OPENGYM_GLOBAL_CATALOG === 'object') {
-                        mergeCatalogMap(window.OPENGYM_GLOBAL_CATALOG, filteredOpengym, bundledHasNewerEntries);
+                        mergeCatalogMap(window.OPENGYM_GLOBAL_CATALOG, filteredOpengym, preferBundledCore);
                     } else {
                         window._pendingCloudOpengymCatalog = window._pendingCloudOpengymCatalog || {};
-                        mergeCatalogMap(window._pendingCloudOpengymCatalog, filteredOpengym, bundledHasNewerEntries);
+                        mergeCatalogMap(window._pendingCloudOpengymCatalog, filteredOpengym, preferBundledCore);
                     }
                 }
                 if (filteredGuideMap && typeof window !== 'undefined') {
                     if (window.exerciseGuideMap && typeof window.exerciseGuideMap === 'object') {
-                        mergeCatalogMap(window.exerciseGuideMap, filteredGuideMap, bundledHasNewerEntries);
+                        mergeCatalogMap(window.exerciseGuideMap, filteredGuideMap, preferBundledCore);
                     } else {
                         window._pendingCloudGuideMap = window._pendingCloudGuideMap || {};
-                        mergeCatalogMap(window._pendingCloudGuideMap, filteredGuideMap, bundledHasNewerEntries);
+                        mergeCatalogMap(window._pendingCloudGuideMap, filteredGuideMap, preferBundledCore);
                     }
                 }
 

@@ -168,7 +168,7 @@
   },
   {
     "category": "push",
-    "cue": "Avuçlar yüzüne bakarak başla, preslerken bilekleri 180° çevirip baş üstüne kilitle.",
+    "cue": "Sehpada dik otur; avuçlar yüzüne bakarak başla, preslerken bilekleri 180° çevirip baş üstüne kilitle.",
     "diagram": "assets/diagrams/seq_db_press.svg",
     "equipment": "dumbbell",
     "id": "db_arnold_press",
@@ -714,28 +714,28 @@
   },
   {
     "category": "pull",
-    "cue": "Göğsü 30-45° eğimli sehpaya yasla, belden hiç momentum almadan sadece kürek kemiklerini sıkarak çek.",
-    "diagram": "assets/diagrams/seq_incline_row.svg",
+    "cue": "Dizler hafif bükülü, gövde 45° öne eğik; belden hız almadan dirsekleri geriye ve yukarı çekerek kürek kemiklerini sık.",
+    "diagram": "assets/opengym/stills/0293.webp",
     "equipment": "dumbbell",
     "id": "db_chest_supported_row",
     "isComplex": false,
     "mechanic": "compound",
     "muscle": "Orta Sırt, Kanatlar",
-    "name": "Göğüs Destekli Row",
+    "name": "Eğilerek Dambıl Row",
     "positions": [
       {
         "badge": "setup",
-        "desc": "30-45 derece eğimli sehpaya göğsünü tamamen yapıştır. Ayaklar yerde sağlam, kollar dambıllarla dikey sarkar.",
-        "phase": "1. Sehpaya Yaslanma"
+        "desc": "Dizler hafif bükülü, kalçadan 45° öne eğil ve sırtı düz kilitle. İki eldeki dambıllar omuz altında dikey sarkar.",
+        "phase": "1. 45° Menteşe Kurulumu"
       },
       {
         "badge": "action",
-        "desc": "Beli hiç oynatmadan dirsekleri geriye ve yukarı doğru çekerek kürek kemiklerini birbirine yaklaştır.",
-        "phase": "2. Bel Yüksüz Sırt Çekişi"
+        "desc": "Beli hiç oynatmadan dirsekleri geriye ve kalça cebine doğru çekerek kürek kemiklerini birbirine yaklaştır.",
+        "phase": "2. Sırt Çekişi"
       },
       {
         "badge": "finish",
-        "desc": "Tepe noktada orta sırt ve kanat kaslarını tam sıkıştır. Dambılları yavaşça serbest bırak.",
+        "desc": "Tepe noktada orta sırt ve kanat kaslarını 1 sn sıkıştır. Dambılları kontrollü biçimde başlangıca indir.",
         "phase": "3. Üst Sırt Kilit"
       }
     ],
@@ -753,7 +753,7 @@
     "weightKey": "pull",
     "primarySubMuscles": "Orta Sırt, Kanatlar",
     "secondarySubMuscles": "Arka Omuz, Üst Sırt & Trapez, Pazı Dış Baş, Ön Kol & Dış Pazı",
-    "biomechanicalProof": "Göğsü sehpaya dayamak belden hız almayı tamamen keser; kürek kemiklerini arkada birbirine sıkıştırarak çekmek orta sırt kalınlığını doğrudan vurur.",
+    "biomechanicalProof": "Gövdeyi 45° menteşede sabit tutup iki dambılı aynı anda kalçaya çekmek orta sırt ve kanat kalınlığını doğrudan geliştirir.",
     "fitCategory": "row",
     "fitName": "chest_supported_dumbbell_row",
     "fitNote": "",
@@ -988,7 +988,7 @@
   },
   {
     "category": "core",
-    "cue": "Yere otur, gövdeyi 45° yatır, ayakları kaldır. Dambılı sağ ve sol kalça yanına kontrollü döndür.",
+    "cue": "Sehpada veya minderde ayakları sabitleyip gövdeyi 45° yatır; dambılı sağ ve sol kalça yanına kontrollü döndür.",
     "diagram": "assets/diagrams/seq_russian_twist.svg",
     "equipment": "dumbbell",
     "id": "db_russian_twist",
@@ -1107,7 +1107,7 @@
   {
     "category": "legs_hinge",
     "cue": "Dambılın ucundan iki elle tut, squat yapma! Kalçayı geriye menteşele ve kalça vuruşuyla göğüs hizasına fırlat.",
-    "diagram": "assets/diagrams/seq_db_swing.svg",
+    "diagram": "assets/opengym/stills/3368.webp",
     "equipment": "dumbbell",
     "id": "db_swing",
     "isComplex": false,
@@ -1582,8 +1582,8 @@
   {
     "category": "legs",
     "cue": "Plakayı iki yanından tutup geniş duruşla derin çömel, kalkışta gövdeyi sabit tutarak plakayı başının etrafında sağa ve sola döndür.",
-    "diagram": "assets/diagrams/plate_squat_halo.webp",
-    "equipment": "dumbbell",
+    "diagram": "assets/opengym/stills/db_plate_squat_halo.jpg",
+    "equipment": "plate",
     "id": "db_plate_squat_halo",
     "isComplex": true,
     "mechanic": "compound",
@@ -1820,7 +1820,7 @@
   },
   {
     "category": "push",
-    "cue": "Barı köprücük kemiğinde tut, başını hafif geriye çekip barı yukarı iterken başını barın altından öne sok.",
+    "cue": "Sehpada dik otur; barı köprücük kemiğinde tut, başını hafif geriye çekip barı baş üstüne dikey it.",
     "diagram": "assets/diagrams/seq_db_press.svg",
     "equipment": "barbell",
     "id": "bb_overhead_press",
@@ -2616,7 +2616,7 @@
   {
     "category": "push",
     "cue": "Ayakları sehpa veya kutu üzerine koy, vücut eğimini koruyarak üst göğüs odaklı şınav çek.",
-    "diagram": "assets/diagrams/seq_pushup.svg",
+    "diagram": "assets/opengym/stills/0279.webp",
     "equipment": "bodyweight",
     "id": "bw_decline_pushup",
     "isComplex": false,
@@ -3225,28 +3225,28 @@
   },
   {
     "category": "push",
-    "cue": "Dizler üzerinde dik dur, ağırlık plakasını iki elle kollarını bükmeden tut. Bacaklardan hiç savurmadan sadece omuz gücüyle omuz hizasına (paralel) kadar kaldır ve kontrollü indir.",
-    "diagram": "assets/diagrams/seq_kneeling_plate_front_raise.svg",
-    "equipment": "barbell",
+    "cue": "Ayakta dik dur, iki dambılı bacak önünde tut. Bacaklardan hiç savurmadan sadece ön omuz gücüyle omuz hizasına kaldır ve kontrollü indir.",
+    "diagram": "assets/opengym/stills/0310.webp",
+    "equipment": "dumbbell",
     "id": "kneeling_plate_front_raise",
     "isComplex": false,
     "mechanic": "isolation",
     "muscle": "Ön Omuz",
-    "name": "Diz Üstü Plaka Ön Omuz Kaldırış",
+    "name": "Dambıl Ön Omuz Kaldırış",
     "positions": [
       {
         "badge": "setup",
-        "desc": "Dizlerinin üzerine dik otur/dur. Gövdeyi dik tut, kalçayı ve karnı sık. Ağırlık plakasını iki elle uylukların önünde kollar düz sarkıtarak kavra.",
-        "phase": "1. Diz Üstü Dik Kurulum"
+        "desc": "Ayakta dik dur, karın ve kalça sıkı. İki eldeki dambılları uylukların önünde kollar düz sarkıtarak kavra.",
+        "phase": "1. Ayakta Dik Kurulum"
       },
       {
         "badge": "action",
-        "desc": "Kolları dirsekten bükmeden, gövdeyi geriye savurmadan plakayı kontrollü şekilde öne ve yukarı doğru kaldır.",
-        "phase": "2. Düz Kol Kaldırışı"
+        "desc": "Dirsekleri kilitlemeden hafif kırık tut, gövdeyi geriye savurmadan dambılları öne ve yukarı kaldır.",
+        "phase": "2. Kontrollü Ön Kaldırış"
       },
       {
         "badge": "finish",
-        "desc": "Plaka tam omuz hizasına (yere paralel) geldiğinde 1 saniye bekle, ön omuzlarını sık. Ardından 3 saniyede yavaşça başlangıca indir.",
+        "desc": "Dambıllar omuz hizasına (yere paralel) geldiğinde 1 saniye bekle, ön omuzu sık ve yavaşça başlangıca indir.",
         "phase": "3. Omuz Hizası Zirve & Kontrol"
       }
     ],
@@ -3264,10 +3264,10 @@
     "weightKey": "press",
     "primarySubMuscles": "Ön Omuz",
     "secondarySubMuscles": "Üst Göğüs, Derin İç Karın",
-    "biomechanicalProof": "İki diz üstünde durmak belden hız almayı keser; plakayı önden yüz hizasına kaldırmak doğrudan ön omuz ve üst göğsü çalıştırır.",
+    "biomechanicalProof": "Gövdeyi sallamadan dambılları önden omuz hizasına kaldırmak ön omuz ve üst göğsü izole biçimde çalıştırır.",
     "fitCategory": "shoulder_press",
-    "fitName": "weight_plate_front_raise",
-    "fitNote": "Diz Üstü",
+    "fitName": "dumbbell_front_raise",
+    "fitNote": "Ayakta Dambıl",
     "garminPrimaryMuscles": [
       "SHOULDERS",
       "CHEST"
@@ -3279,28 +3279,28 @@
   },
   {
     "category": "core",
-    "cue": "Yarım diz üstü duruş al (bir diz yerde, diğer bacak 90° önde). Plakayı yerde olan dizinin kalça yanından başlatıp iki elle çapraz şekilde zıt omzun üstüne doğru fırlatır gibi savur, gövdeyi ve yan karnı sıkarak kilitle.",
-    "diagram": "assets/diagrams/seq_half_kneeling_plate_chop.svg",
-    "equipment": "barbell",
+    "cue": "Yarım diz üstü duruş al (bir diz yerde, diğer bacak 90° önde). Tek dambılı iki ucundan tutup yerde olan dizinin kalça yanından zıt omzunun üstüne doğru çapraz kaldır ve yan karnı sıkarak kilitle.",
+    "diagram": "assets/opengym/stills/4572.webp",
+    "equipment": "dumbbell",
     "id": "half_kneeling_plate_chop",
     "isComplex": true,
     "mechanic": "compound",
     "muscle": "Yan Karın, Derin İç Karın",
-    "name": "Diz Üstü Plaka Oduncu",
+    "name": "Diz Üstü Dambıl Oduncu",
     "positions": [
       {
         "badge": "setup",
-        "desc": "Bir dizin üzerinde dik dur, diğer ayak 90 derece bükülü olarak önde sağlam bassın (yarım diz üstü). Plakayı iki elle direksiyon gibi tutarak yerde olan dizinin kalça yanına doğru indir.",
+        "desc": "Bir dizin üzerinde dik dur, diğer ayak 90° önde sağlam bassın. Tek dambılı iki ucundan tutarak yerde olan dizinin kalça yanına indir.",
         "phase": "1. Yarım Diz Üstü Kurulum (Alt Çapraz)"
       },
       {
         "badge": "action",
-        "desc": "Kalçayı sabit tutarak yalnızca üst gövdeyi döndür; kolları dirsekten hafif gergin tutarak plakayı göğüs önünden zıt omza doğru çapraz bir hat boyunca yukarı çek.",
+        "desc": "Kalçayı sabit tutarak yalnızca üst gövdeyi döndür; dambılı göğüs önünden zıt omza doğru çapraz bir hat boyunca yukarı çek.",
         "phase": "2. Çapraz Torasik Rotasyon"
       },
       {
         "badge": "finish",
-        "desc": "Plaka zıt omuz hizasının yukarısına ulaştığında yan karın kaslarını taş gibi sık, 1 saniye bekle ve yavaşça başladığın kalça yanına indir.",
+        "desc": "Dambıl zıt omuz hizasına ulaştığında yan karın kaslarını 1 sn sık ve yavaşça başladığın kalça yanına indir.",
         "phase": "3. Zirve Çapraz Kilit"
       }
     ],
@@ -3320,7 +3320,7 @@
     "weightKey": "",
     "primarySubMuscles": "Yan Karın, Derin İç Karın",
     "secondarySubMuscles": "Ön Karın, Ön Omuz, Yan Kalça",
-    "biomechanicalProof": "Tek diz yerde durmak bacaklardan hız almayı engeller; plakayı çapraz savurup durdurmak sadece yan karın ve derin kor kaslarının gücüyle yapılır.",
+    "biomechanicalProof": "Tek diz yerde durmak bacaklardan hız almayı engeller; dambılı çapraz savurup durdurmak yan karın ve derin kor kaslarını doğrudan çalıştırır.",
     "fitCategory": "chop",
     "fitName": "half_kneeling_rotational_chop",
     "fitNote": "",
@@ -3588,18 +3588,18 @@
   },
   {
     "category": "legs_quad",
-    "cue": "Öne derin lunge adımı at. İnişte elindeki plakayı öndeki bacağının yönüne doğru gövdeden çevir, toparlanırken merkeze dön.",
-    "diagram": "assets/diagrams/seq_db_lunge.svg",
-    "equipment": "barbell",
+    "cue": "Kettlebell'i göğüs önünde iki elle tut; öne lunge adımı atarken gövdeyi öndeki bacağın yönüne kontrollü döndür, toparlanırken merkeze dön.",
+    "diagram": "assets/opengym/stills/5069.webp",
+    "equipment": "kettlebell",
     "id": "lunge_with_twist",
     "isComplex": false,
     "mechanic": "compound",
     "muscle": "İç Ön Bacak, Dış Ön Bacak, Ana Kalça",
-    "name": "Lunge + Gövde Rotasyonu",
+    "name": "Kettlebell Lunge & Rotasyon",
     "positions": [
       {
         "badge": "setup",
-        "desc": "Ayakta dik dur, ağırlık plakasını göğüs önünde iki elle tut.",
+        "desc": "Ayakta dik dur, kettlebell'i boynuzlarından iki elle göğüs önünde tut.",
         "phase": "1. Dik Başlangıç"
       },
       {
@@ -3645,28 +3645,28 @@
   },
   {
     "category": "legs_quad",
-    "cue": "Kutuya tek ayakla çıkarken ön topuktan güç al, tepe noktada doğrulurken zıt elindeki dambılı baş üstüne presle.",
-    "diagram": "assets/diagrams/seq_db_lunge.svg",
-    "equipment": "dumbbell",
+    "cue": "Plakayı iki yanından göğüs hizasında tut; sehpaya tek ayakla çıkarken ön topuktan güç al, tepe noktada plakayı baş üstüne presle.",
+    "diagram": "assets/opengym/stills/4185.webp",
+    "equipment": "plate",
     "id": "step_up_press",
     "isComplex": false,
     "mechanic": "compound",
     "muscle": "İç Ön Bacak, Dış Ön Bacak, Ana Kalça",
-    "name": "Step-Up + Omuz Presi",
+    "name": "Plaka Step-Up & Omuz Presi",
     "positions": [
       {
         "badge": "setup",
-        "desc": "Bir ayak kutunun üzerinde sağlam, zıt eldeki dambıl omuz hizasında hazır.",
-        "phase": "1. Kutuda Kurulum"
+        "desc": "Bir ayak sehpa/kutu üzerinde sağlam, ağırlık plakası iki elle göğüs hizasında hazır.",
+        "phase": "1. Sehpada Kurulum"
       },
       {
         "badge": "action",
-        "desc": "Kutudaki topuktan güç alarak yukarı yüksel, aynı anda dambılı baş üstüne güçlüce presle.",
-        "phase": "2. Yükseliş & Pres"
+        "desc": "Sehpadaki topuktan güç alarak yukarı yüksel, aynı anda plakayı baş üstüne güçlüce presle.",
+        "phase": "2. Yükseliş & Plaka Presi"
       },
       {
         "badge": "finish",
-        "desc": "Kutunun üzerinde dik kilitlen, ardından yavaşça başlangıç pozisyonuna in.",
+        "desc": "Sehpanın üzerinde dik kilitlen, plakayı göğse indirip kontrollü başlangıca in.",
         "phase": "3. Kilit ve Kontrollü İniş"
       }
     ],
@@ -3904,7 +3904,7 @@
   {
     "category": "push",
     "cue": "Barın ucunu göğüs hizasında iki elle tut. Derin squat yap, kalkış momentumuyla barı 45 derecelik açıyla ileri ve yukarı presle.",
-    "diagram": "assets/diagrams/seq_thruster.svg",
+    "diagram": "assets/opengym/stills/2976.webp",
     "equipment": "barbell",
     "id": "bb_landmine_squat_press",
     "isComplex": true,
@@ -4449,7 +4449,7 @@
   {
     "category": "conditioning",
     "cue": "İtişi önce bacaklarla başlat, ardından gövdeyi hafif geriye yaslayıp kolları alt kaburgaya çek; dönüşte önce kolları uzat sonra dizleri bük.",
-    "diagram": "",
+    "diagram": "assets/opengym/stills/1161.webp",
     "equipment": "machine",
     "id": "cond_indoor_row",
     "isComplex": false,
@@ -4516,7 +4516,7 @@
   {
     "category": "conditioning",
     "cue": "Göğsü dik tut, bakışlar ileride olsun; topuktan parmak ucuna yuvarlanan adımlarla ve doğal kol salınımıyla ritmik tempoyu koru.",
-    "diagram": "",
+    "diagram": "assets/opengym/stills/2258.webp",
     "equipment": "bodyweight",
     "id": "cond_walking",
     "isComplex": false,
@@ -4581,7 +4581,7 @@
   {
     "category": "conditioning",
     "cue": "Gövdeyi ayak bileğinden hafif öne eğ, adımlarını ağırlık merkezinin tam altına indir; yüksek kadans ve elastik ayak bileği yaylanmasıyla koş.",
-    "diagram": "",
+    "diagram": "assets/opengym/stills/0685.webp",
     "equipment": "bodyweight",
     "id": "cond_running",
     "isComplex": false,
@@ -4661,7 +4661,7 @@
     "primarySubMuscles": "Yan Kalça, Dış Ön Bacak",
     "secondarySubMuscles": "Derin İç Karın",
     "cue": "Mini bandı dizlerin veya bileklerin etrafına geçir, yarım squat pozisyonunda gerginliği bozmadan yana adımla.",
-    "diagram": "assets/exercises/mb_monster_walk.gif",
+    "diagram": "assets/opengym/stills/mb_monster_walk.jpg",
     "positions": [
       {
         "badge": "setup",
@@ -4713,7 +4713,7 @@
     "primarySubMuscles": "Dış Ön Bacak, Orta Ön Bacak, Yan Kalça, Ana Kalça",
     "secondarySubMuscles": "Derin İç Karın",
     "cue": "Mini bandı dizlerin üzerine tak, çömelirken dizlerini banda karşı dışa doğru iterek hizayı koru.",
-    "diagram": "assets/exercises/mb_banded_squat.gif",
+    "diagram": "assets/opengym/stills/1004.webp",
     "positions": [
       {
         "badge": "setup",
@@ -4760,7 +4760,7 @@
     "primarySubMuscles": "Arka Omuz, Yan Omuz",
     "secondarySubMuscles": "Orta Sırt",
     "cue": "Dirsekleri 90° büküp kaburgaya sabitle; mini bandı ön kollarla dışa doğru açıp omuz dış rotatorlarını sık.",
-    "diagram": "assets/exercises/mb_external_rotation.gif",
+    "diagram": "assets/opengym/stills/2151.webp",
     "positions": [
       {
         "badge": "setup",
@@ -4809,7 +4809,7 @@
     "primarySubMuscles": "Yan Kalça",
     "secondarySubMuscles": "Derin İç Karın",
     "cue": "Yan yatıp dizleri 45° bük; ayak tabanlarını birleşik tutarak üstteki dizi banda karşı tavana aç.",
-    "diagram": "assets/exercises/mb_clamshell.gif",
+    "diagram": "assets/opengym/stills/2150.webp",
     "positions": [
       {
         "badge": "setup",
@@ -4859,7 +4859,7 @@
     "primarySubMuscles": "Orta Sırt, Kanat (Lat)",
     "secondarySubMuscles": "Pazu (Biceps), Arka Omuz",
     "cue": "Yerde oturup bandı ayak tabanlarından geçir; sırtı dik tutup dirsekleri geriye çekerek kürek kemiklerini sık.",
-    "diagram": "assets/exercises/rb_seated_row.gif",
+    "diagram": "assets/opengym/stills/3896.webp",
     "positions": [
       {
         "badge": "setup",
@@ -4894,7 +4894,7 @@
   {
     "category": "push",
     "cue": "Kalçayı yukarıda sabitleyip gövdeyi aşağı eğimli açıya getir; dambılları alt göğüs hizasından it.",
-    "diagram": "assets/exercises/db_glute_bridge_chest_press.gif",
+    "diagram": "assets/opengym/stills/7994.webp",
     "equipment": "dumbbell",
     "id": "db_glute_bridge_chest_press",
     "isComplex": false,
@@ -4950,7 +4950,7 @@
   {
     "category": "push",
     "cue": "Koltuğu tutacaklar alt göğüs hizasına gelecek şekilde ayarla ve omuzları geride tutarak ileri it.",
-    "diagram": "assets/exercises/mach_decline_chest_press.gif",
+    "diagram": "assets/opengym/stills/1300.webp",
     "equipment": "machine",
     "id": "mach_decline_chest_press",
     "isComplex": false,
@@ -6006,7 +6006,7 @@
     "category": "push",
     "cue": "İki dizin üzerinde başla; bir ayağını 90 derece öne adım atarak yarım diz üstüne geçerken plakayı başının üzerine it, tekrar iki diz üstüne dönüp diğer bacakla tekrarla.",
     "diagram": "assets/exercises/half_kneeling_plate_press.gif?v=8",
-    "equipment": "barbell",
+    "equipment": "plate",
     "id": "half_kneeling_plate_press",
     "isComplex": true,
     "mechanic": "compound",
@@ -6068,7 +6068,7 @@
     "category": "core",
     "cue": "İki dizin üzerinde plakayı göğüs önünde tutup bir yana dön; merkeze gelince sırayla ayaklarını basıp alçak çömelmeye kalk, tekrar iki dize inip diğer yöne tekrarla.",
     "diagram": "assets/exercises/kneeling_plate_twist.gif?v=8",
-    "equipment": "barbell",
+    "equipment": "plate",
     "id": "kneeling_plate_twist",
     "isComplex": true,
     "mechanic": "compound",
@@ -6127,7 +6127,7 @@
   {
     "category": "push",
     "cue": "Vücudu baş-topuk düz çizgide tut, dirsekleri 45° geriye bükerek göğsü yere yaklaştır ve güçlüce it.",
-    "diagram": "assets/diagrams/seq_pushup.svg",
+    "diagram": "assets/opengym/stills/0662.webp",
     "equipment": "bodyweight",
     "id": "bw_classic_pushup",
     "isComplex": false,
@@ -6184,8 +6184,8 @@
   },
   {
     "category": "push",
-    "cue": "Elleri sağlam bir yükseltiye koy, beli çukurlaştırmadan göğsü kenara indirip it.",
-    "diagram": "assets/diagrams/seq_pushup.svg",
+    "cue": "Elleri sağlam bir sehpaya koy, beli çukurlaştırmadan göğsü sehpaya indirip it.",
+    "diagram": "assets/opengym/stills/5637.webp",
     "equipment": "bodyweight",
     "id": "bw_incline_pushup",
     "isComplex": false,
@@ -6241,7 +6241,7 @@
   {
     "category": "legs_hinge",
     "cue": "Topuklardan yere bas, beli aşırı bükmeden kalçayı yukarı kaldır ve tepede 1 saniye sık.",
-    "diagram": "assets/diagrams/seq_db_rdl.svg",
+    "diagram": "assets/opengym/stills/3013.webp",
     "equipment": "bodyweight",
     "id": "bw_hip_bridge",
     "isComplex": false,
@@ -6297,7 +6297,7 @@
   {
     "category": "pull",
     "cue": "Yüzüstü uzan, göğsü yerden hafifçe kaldırıp dirsekleri kaburgaya doğru çekerek kürek kemiklerini sık.",
-    "diagram": "assets/diagrams/seq_db_row.svg",
+    "diagram": "assets/opengym/stills/4939.webp",
     "equipment": "bodyweight",
     "id": "bw_superman_pull",
     "isComplex": false,
@@ -6354,7 +6354,7 @@
   {
     "category": "pull",
     "cue": "Başparmaklar tavana dönük şekilde kolları Y ve T açılarında yukarı kaldırıp kürek kemiklerini birleştir.",
-    "diagram": "assets/diagrams/seq_db_row.svg",
+    "diagram": "assets/opengym/stills/8546.webp",
     "equipment": "bodyweight",
     "id": "bw_prone_y_raise",
     "isComplex": false,
@@ -6410,7 +6410,7 @@
   {
     "category": "push",
     "cue": "Bandı sırt arkasına sabitle, dirsekleri 45° açıda tutarak elleri göğüs hizasından ileri it.",
-    "diagram": "assets/diagrams/seq_floor_press.svg",
+    "diagram": "assets/opengym/stills/3780.webp",
     "equipment": "resistance_band",
     "id": "rb_chest_press",
     "isComplex": false,
@@ -6466,7 +6466,7 @@
   {
     "category": "pull",
     "cue": "Bandı göz hizasına sabitle, dirsekleri yukarıda tutarak bandı alnına doğru çek ve dışa döndür.",
-    "diagram": "assets/diagrams/seq_db_row.svg",
+    "diagram": "assets/opengym/stills/5607.webp",
     "equipment": "resistance_band",
     "id": "rb_face_pull",
     "isComplex": false,
@@ -6522,7 +6522,7 @@
   {
     "category": "pull",
     "cue": "Bandın ortasına bas, dirsekleri gövde yanında kilitleyip avuçlar yukarı bakacak şekilde bük.",
-    "diagram": "assets/diagrams/seq_biceps_curl.svg",
+    "diagram": "assets/opengym/stills/4063.webp",
     "equipment": "resistance_band",
     "id": "rb_biceps_curl",
     "isComplex": false,
@@ -6575,7 +6575,7 @@
   {
     "category": "pull",
     "cue": "Dirsekleri bel yanında sabitle, belden savurma yapmadan dambılları kontrollü yukarı bük.",
-    "diagram": "assets/diagrams/seq_biceps_curl.svg",
+    "diagram": "assets/opengym/stills/0294.webp",
     "equipment": "dumbbell",
     "id": "db_biceps_curl",
     "isComplex": false,
@@ -6627,8 +6627,8 @@
   },
   {
     "category": "push",
-    "cue": "Gövdeyi öne eğ, üst kolu yere paralel sabitle ve yalnızca ön kolu geriye doğru düzleştir.",
-    "diagram": "assets/diagrams/seq_overhead_triceps.svg",
+    "cue": "Bir el ve dizle sehpadan destek al, üst kolu yere paralel sabitle ve yalnızca ön kolu geriye doğru düzleştir.",
+    "diagram": "assets/opengym/stills/0333.webp",
     "equipment": "dumbbell",
     "id": "db_triceps_kickback",
     "isComplex": false,

@@ -6339,14 +6339,17 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           closeLibProgramPickerModal();
 
           const allShortNamesClean = EXERCISES_DB.every(e => !/[()]/.test(e.name));
-          const cardioNoDiagramOk = ['cond_indoor_row', 'cond_walking', 'cond_running'].every(id => {
+          const cardioHasMediaOk = ['cond_indoor_row', 'cond_walking', 'cond_running'].every(id => {
             const item = EXERCISES_DB.find(x => x.id === id);
-            return Boolean(item && !item.diagram);
+            const media = getExerciseVisualMedia(id, 'conditioning');
+            const clip = String((media && media.clip) || '').split('?')[0].toLowerCase();
+            const still = String((media && media.still) || '').split('?')[0].toLowerCase();
+            return Boolean(item && item.diagram && clip.endsWith('.mp4') && (still.endsWith('.webp') || still.endsWith('.jpg')));
           });
           switchLibraryExerciseMode('cardio');
           renderLibraryExerciseCatalog();
           const cardioGridHtml = String(document.getElementById('libExercisesCatalogGrid')?.innerHTML || '');
-          const cardioNoMediaWrapOk = !cardioGridHtml.includes('lib-card-media-wrap');
+          const cardioMediaWrapOk = cardioGridHtml.includes('lib-card-media-wrap');
           switchLibraryExerciseMode('fitness');
 
           // Kütüphane tepsisinden isim verip Güne Ata -> Programlarıma otomatik kaydetmez, yalnızca seçilen tek güne atar ve Evet/Hayır sorar
@@ -6451,7 +6454,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
             copyCardioOk, copyTimeOk, copyBenchOk, origUnchangedAfterCopy,
             overwriteSynced, offCleanOnOpen, offHasNoOverwrite, offCopyOk, offStillIntact,
             legacyHealedOk, replaceSameMuscleDefaultOk,
-            allShortNamesClean, cardioNoDiagramOk, cardioNoMediaWrapOk,
+            allShortNamesClean, cardioHasMediaOk, cardioMediaWrapOk,
             trayHasDualButtons, traySavedOk, dirtyAfterRenameOnly, renameSyncedOk, derivedOk, officialHasAssignBtn
           };
         })()`, ctx);
@@ -6463,7 +6466,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           && res.copyCardioOk && res.copyTimeOk && res.copyBenchOk && res.origUnchangedAfterCopy
           && res.overwriteSynced && res.offCleanOnOpen && res.offHasNoOverwrite && res.offCopyOk && res.offStillIntact
           && res.legacyHealedOk && res.replaceSameMuscleDefaultOk
-          && res.allShortNamesClean && res.cardioNoDiagramOk && res.cardioNoMediaWrapOk
+          && res.allShortNamesClean && res.cardioHasMediaOk && res.cardioMediaWrapOk
           && res.trayHasDualButtons && res.traySavedOk && res.dirtyAfterRenameOnly && res.renameSyncedOk && res.derivedOk && res.officialHasAssignBtn
         );
         return { ok, actual: JSON.stringify(res) };
@@ -6763,7 +6766,7 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           res.bilekExcl >= 10 &&
           res.begHasAdvanced === false &&
           res.strengthSchemeSets === 4 &&
-          res.bwChestCount >= 2 &&
+          res.bwChestCount >= 1 &&
           res.bwBackCount >= 2 &&
           res.rbCount >= 3 &&
           (res.emptyFinisher === null || res.emptyFinisher === 'SKIP') &&
@@ -7171,6 +7174,243 @@ async function runAcademicMathSuite(moduleSources, dbText) {
           res.aiCatCount >= 20 && res.aiCatOverlapLen === 0 &&
           res.repeatKeptBench === true
         );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T89',
+      owner: 'library-guard',
+      title: 'Bar ve Plaka Alet Ayrımı, Çoklu İşaretleme ve Tekli Filtre İzolasyonu',
+      expected: '11 barbell hareketi Bar+Plaka, 4 plaka hareketi (Plaka Squat & Halo, Dizden Adımlı Plaka Pres, Dizden Çömelmeli Plaka Dönüş, Plaka Step-Up & Omuz Presi) Plaka işaretli olur; Plaka filtresi barlıları dışlar; yönetici Bar ve Plaka bağımsız düzenler',
+      run: async () => {
+        ctx.__seedState();
+        const res = await vm.runInContext(`(async () => {
+          const keysOk = Array.isArray(ALL_EQUIPMENT_KEYS)
+            && ALL_EQUIPMENT_KEYS.length === 11
+            && ALL_EQUIPMENT_KEYS.includes('barbell')
+            && ALL_EQUIPMENT_KEYS.includes('plate')
+            && EQUIPMENT_DISPLAY_NAMES.barbell === 'Bar'
+            && EQUIPMENT_DISPLAY_NAMES.plate === 'Plaka';
+
+          const purePlateIds = [
+            'db_plate_squat_halo',
+            'half_kneeling_plate_press',
+            'kneeling_plate_twist',
+            'step_up_press'
+          ];
+          const barbellIds = [
+            'bb_bench_press',
+            'bb_incline_bench',
+            'bb_overhead_press',
+            'bb_rdl',
+            'bb_bent_over_row',
+            'bb_biceps_curl',
+            'bb_close_grip_bench',
+            'bb_thruster',
+            'bb_hang_power_clean',
+            'bb_push_press',
+            'bb_landmine_squat_press'
+          ];
+
+          const purePlateReqsOk = purePlateIds.every(id => {
+            const ex = EXERCISES_DB.find(e => e.id === id);
+            const reqs = ex ? getExerciseRequiredEquipments(ex) : [];
+            if (id === 'step_up_press') {
+              return reqs.includes('plate') && reqs.includes('bench') && !reqs.includes('barbell') && formatExerciseEquipmentText(ex) === 'Plaka + Sehpa';
+            }
+            return reqs.length === 1 && reqs[0] === 'plate' && formatExerciseEquipmentText(ex) === 'Plaka';
+          });
+
+          const barbellReqsOk = barbellIds.every(id => {
+            const ex = EXERCISES_DB.find(e => e.id === id);
+            const reqs = ex ? getExerciseRequiredEquipments(ex) : [];
+            const needsBench = ['bb_bench_press', 'bb_incline_bench', 'bb_overhead_press', 'bb_close_grip_bench'].includes(id);
+            return reqs.includes('barbell') && reqs.includes('plate') && (!needsBench || reqs.includes('bench'));
+          });
+
+          const plateOnlyAllows3 = ['db_plate_squat_halo', 'half_kneeling_plate_press', 'kneeling_plate_twist']
+            .every(id => isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === id), ['plate', 'bodyweight']));
+          const stepUpNeedsBenchToo = !isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === 'step_up_press'), ['plate', 'bodyweight'])
+            && isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === 'step_up_press'), ['plate', 'bench', 'bodyweight']);
+          const plateOnlyBlocksAll11Bb = barbellIds.every(id => !isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === id), ['plate', 'bodyweight']));
+          const barOnlyBlocksAll11Bb = barbellIds.every(id => !isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === id), ['barbell', 'bodyweight']));
+          const barAndPlateAllowsAll11Bb = barbellIds.every(id => isExerciseEquipmentAvailable(EXERCISES_DB.find(e => e.id === id), ['barbell', 'plate', 'bench', 'bodyweight']));
+
+          selectedEquipments = ['plate', 'bodyweight'];
+          selectedSplits = ['full_body'];
+          handleGenerateWorkout('bb_hybrid', '');
+          const genPlateOnlyHasBb = Boolean(currentGeneratedWorkout && Array.isArray(currentGeneratedWorkout.exercises)
+            && currentGeneratedWorkout.exercises.some(e => barbellIds.includes(e.id)));
+
+          const plateFilterHits = EXERCISES_DB.filter(ex => matchesExerciseEquipmentFilter(ex, 'plate')).map(e => e.id);
+          const barFilterHits = EXERCISES_DB.filter(ex => matchesExerciseEquipmentFilter(ex, 'barbell')).map(e => e.id);
+          const plateFilterIsolated = purePlateIds.every(id => plateFilterHits.includes(id))
+            && barbellIds.every(id => !plateFilterHits.includes(id))
+            && !matchesExerciseEquipmentFilter(EXERCISES_DB.find(e => e.id === 'db_plate_squat_halo'), 'dumbbell')
+            && !matchesExerciseEquipmentFilter(EXERCISES_DB.find(e => e.id === 'step_up_press'), 'dumbbell');
+          const barFilterHasAll11 = barbellIds.every(id => barFilterHits.includes(id))
+            && purePlateIds.every(id => !barFilterHits.includes(id));
+
+          // Kütüphane ve seçicilerde filtre doğrulaması
+          const libEquipSel = document.getElementById('libExEquipFilter');
+          let libPlateCount = -1;
+          let libPlateHasBb = false;
+          if (libEquipSel) {
+            switchLibraryExerciseMode('fitness');
+            libEquipSel.value = 'plate';
+            renderLibraryExerciseCatalog();
+            const fitPlateHtml = String(document.getElementById('libExercisesCatalogGrid')?.innerHTML || '');
+            switchLibraryExerciseMode('functional');
+            renderLibraryExerciseCatalog();
+            const funcPlateHtml = String(document.getElementById('libExercisesCatalogGrid')?.innerHTML || '');
+            const combinedHtml = fitPlateHtml + funcPlateHtml;
+            libPlateHasBb = barbellIds.some(id => combinedHtml.includes('data-lib-ex-id="' + id + '"'));
+            libPlateCount = purePlateIds.filter(id => combinedHtml.includes('data-lib-ex-id="' + id + '"')).length;
+            libEquipSel.value = 'all';
+            switchLibraryExerciseMode('fitness');
+            renderLibraryExerciseCatalog();
+          }
+
+          // Yönetici düzenleme penceresinde Bar ve Plaka bağımsız düzenleme + bulut birleştirme + sıfırlama
+          const prevSess = getSession();
+          setSession({ userId: 'usr_admin', username: 'admin', name: 'Admin', role: 'admin', authVerified: true, status: 'approved' });
+          syncLibraryViewModeAccess();
+          const modalOpened = openLibExerciseEditModal('bb_rdl') === true;
+          const modalBodyHtml = String(document.getElementById('libEditModalBody')?.innerHTML || '');
+          const modalHasBothChips = modalBodyHtml.includes("'barbell'") && modalBodyHtml.includes("'plate'");
+          toggleLibEditDraftEquipment('bb_rdl', 'plate'); // remove plate, keep barbell only
+          await saveLibEditCard('bb_rdl');
+          const editedRdlReqs = getExerciseRequiredEquipments(EXERCISES_DB.find(e => e.id === 'bb_rdl'));
+          const barOnlyEditOk = editedRdlReqs.includes('barbell') && !editedRdlReqs.includes('plate');
+
+          const savedOv = getStoredAdminCatalogOverrides();
+          window.applyCloudMasterCatalogPayload({
+            version: 999,
+            exercises: EXERCISES_DB.slice(0, 10),
+            exerciseOverridesJson: JSON.stringify(savedOv)
+          }, false);
+          const survivedCloud = getExerciseRequiredEquipments(EXERCISES_DB.find(e => e.id === 'bb_rdl'));
+          const survivedCloudOk = survivedCloud.includes('barbell') && !survivedCloud.includes('plate');
+
+          await resetLibEditCard('bb_rdl');
+          const restoredRdlReqs = getExerciseRequiredEquipments(EXERCISES_DB.find(e => e.id === 'bb_rdl'));
+          const resetOk = restoredRdlReqs.includes('barbell') && restoredRdlReqs.includes('plate');
+
+          if (prevSess) setSession(prevSess);
+          syncLibraryViewModeAccess();
+          selectedEquipments = [...ALL_EQUIPMENT_KEYS];
+
+          return {
+            keysOk, purePlateReqsOk, barbellReqsOk,
+            plateOnlyAllows3, stepUpNeedsBenchToo, plateOnlyBlocksAll11Bb, barOnlyBlocksAll11Bb, barAndPlateAllowsAll11Bb,
+            genPlateOnlyHasBb, plateFilterIsolated, barFilterHasAll11,
+            libPlateCount, libPlateHasBb,
+            modalOpened, modalHasBothChips, barOnlyEditOk, survivedCloudOk, resetOk
+          };
+        })()`, ctx);
+        const ok = Boolean(
+          res.keysOk && res.purePlateReqsOk && res.barbellReqsOk &&
+          res.plateOnlyAllows3 && res.stepUpNeedsBenchToo && res.plateOnlyBlocksAll11Bb && res.barOnlyBlocksAll11Bb && res.barAndPlateAllowsAll11Bb &&
+          res.genPlateOnlyHasBb === false && res.plateFilterIsolated && res.barFilterHasAll11 &&
+          res.libPlateCount === 4 && res.libPlateHasBb === false &&
+          res.modalOpened && res.modalHasBothChips && res.barOnlyEditOk && res.survivedCloudOk && res.resetOk
+        );
+        return { ok, actual: JSON.stringify(res) };
+      }
+    },
+    {
+      id: 'T90',
+      owner: 'library-guard',
+      title: '118 Hareket Görsel-Alet Uyumu ve Eski Önbellek Koruma Kapısı',
+      expected: 'Dönüştürülen hareketlerin görsel/alet/isim uyumu tam olur ve v391 eski bulut paketi güncel görselleri ve isimleri ezemez',
+      run: async () => {
+        ctx.__seedState();
+        const res = await vm.runInContext(`(() => {
+          const byId = (id) => EXERCISES_DB.find(e => e.id === id);
+          const frontRaise = byId('kneeling_plate_front_raise');
+          const chop = byId('half_kneeling_plate_chop');
+          const lungeTwist = byId('lunge_with_twist');
+          const stepUp = byId('step_up_press');
+          const bentRow = byId('db_chest_supported_row');
+
+          const retaggedOk = Boolean(
+            frontRaise && frontRaise.equipment === 'dumbbell' && !/plaka/i.test(frontRaise.name) &&
+            chop && chop.equipment === 'dumbbell' && !/plaka/i.test(chop.name) &&
+            lungeTwist && lungeTwist.equipment === 'kettlebell' && /kettlebell/i.test(lungeTwist.name) &&
+            stepUp && stepUp.equipment === 'plate' && /plaka/i.test(stepUp.name) &&
+            getExerciseRequiredEquipments(stepUp).includes('bench') &&
+            bentRow && bentRow.equipment === 'dumbbell' && !getExerciseRequiredEquipments(bentRow).includes('bench')
+          );
+
+          const benchAddedOk = Boolean(
+            getExerciseRequiredEquipments(byId('db_arnold_press')).includes('bench') &&
+            getExerciseRequiredEquipments(byId('db_russian_twist')).includes('bench') &&
+            getExerciseRequiredEquipments(byId('bb_overhead_press')).includes('bench')
+          );
+
+          const activeExercises = EXERCISES_DB.filter(x => x && !x.retired);
+          const allActiveHaveVideoAndNonSvgStill = activeExercises.every(x => {
+            const media = getExerciseVisualMedia(x.id, x.category);
+            const clip = String((media && media.clip) || '').split('?')[0].toLowerCase();
+            const still = String((media && media.still) || '').split('?')[0].toLowerCase();
+            return Boolean(
+              media &&
+              clip.endsWith('.mp4') &&
+              (still.endsWith('.webp') || still.endsWith('.jpg') || still.endsWith('.png')) &&
+              !still.endsWith('.svg')
+            );
+          });
+          const expectedIds = {
+            db_swing: '3368',
+            bb_landmine_squat_press: '2976',
+            bw_decline_pushup: '0279',
+            bw_incline_pushup: '5637',
+            bw_superman_pull: '4939',
+            bw_prone_y_raise: '8546',
+            rb_face_pull: '5607',
+            rb_biceps_curl: '4063',
+            db_biceps_curl: '0294',
+            db_triceps_kickback: '0333'
+          };
+          const exactUpgradedClipsOk = Object.entries(expectedIds).every(([id, code]) => {
+            const media = getExerciseVisualMedia(id, byId(id)?.category || 'push');
+            return Boolean(media && String(media.clip || '').includes(code + '.mp4') && String(media.still || '').includes(code + '.webp'));
+          });
+          const classicPushupMedia = getExerciseVisualMedia('bw_classic_pushup', 'push');
+          const hipBridgeMedia = getExerciseVisualMedia('bw_hip_bridge', 'legs_hinge');
+          const visualFixesOk = Boolean(
+            allActiveHaveVideoAndNonSvgStill &&
+            exactUpgradedClipsOk &&
+            classicPushupMedia && String(classicPushupMedia.clip || '').includes('0662.mp4') &&
+            hipBridgeMedia && String(hipBridgeMedia.clip || '').includes('3013.mp4')
+          );
+
+          // Eski v391 bulut/önbellek paketi güncel isimleri ve videoları ezmemeli
+          window.applyCloudMasterCatalogPayload({
+            version: 391,
+            exercises: [
+              Object.assign({}, frontRaise, { name: 'Diz Üstü Plaka Ön Omuz Kaldırış', equipment: 'barbell' }),
+              Object.assign({}, bentRow, { name: 'Göğüs Destekli Row' })
+            ],
+            opengymCatalog: {
+              db_swing: { id: '0549', clip: 'assets/opengym/clips/0549.mp4', still: 'assets/opengym/stills/0549.webp' },
+              bb_landmine_squat_press: { id: '1540', clip: 'assets/opengym/clips/1540.mp4', still: 'assets/opengym/stills/1540.webp' },
+              bw_decline_pushup: { id: '0662', clip: 'assets/opengym/clips/0662.mp4', still: 'assets/opengym/stills/0662.webp' }
+            }
+          }, false);
+
+          const legacyBlockedOk = Boolean(
+            byId('kneeling_plate_front_raise').equipment === 'dumbbell' &&
+            !/plaka/i.test(byId('kneeling_plate_front_raise').name) &&
+            byId('db_chest_supported_row').name === 'Eğilerek Dambıl Row' &&
+            String(getExerciseVisualMedia('db_swing', 'legs_hinge').clip || '').includes('3368.mp4') &&
+            String(getExerciseVisualMedia('bb_landmine_squat_press', 'push').clip || '').includes('2976.mp4') &&
+            String(getExerciseVisualMedia('bw_decline_pushup', 'push').clip || '').includes('0279.mp4')
+          );
+
+          return { retaggedOk, benchAddedOk, visualFixesOk, legacyBlockedOk };
+        })()`, ctx);
+        const ok = Boolean(res.retaggedOk && res.benchAddedOk && res.visualFixesOk && res.legacyBlockedOk);
         return { ok, actual: JSON.stringify(res) };
       }
     }

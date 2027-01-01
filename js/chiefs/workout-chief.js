@@ -2222,8 +2222,12 @@
 
             const equipLabels = {
                 dumbbell: 'Dambıl',
+                bench: 'Sehpa',
                 kettlebell: 'Kettlebell',
-                barbell: 'Barbell',
+                barbell: 'Bar',
+                plate: 'Plaka',
+                pullup_bar: 'Barfiks Barı',
+                dips_bar: 'Dips Barı',
                 machine: 'Makine/Kablo',
                 mini_band: 'Kısa Bant',
                 resistance_band: 'Uzun Bant',
@@ -2372,7 +2376,7 @@
                                             <span style="color:var(--gold); font-weight:900;">${escapeHTML(String(ex.blockLabel || (idx + 1)))}.</span>
                                             <span>${escapeHTML(ex.name)}</span>
                                         </div>
-                                        <span class="hevy-equip-badge">${equipLabels[ex.equipment] || ex.equipment}</span>
+                                        <span class="hevy-equip-badge">${escapeHTML((typeof formatExerciseEquipmentText === 'function' ? formatExerciseEquipmentText(ex) : '') || equipLabels[ex.equipment] || ex.equipment || '')}</span>
                                     </div>
                                     <div class="hevy-meta-row">
                                         <span class="hevy-meta-item"><strong>${sets.length} Set × ${targetMetricStr}</strong></span>
@@ -9927,7 +9931,9 @@ KURALLAR:
             const wrap = document.getElementById('studioOwnedEquipChips');
             if (!wrap) return;
 
-            const eqOrder = ['dumbbell', 'bench', 'kettlebell', 'barbell', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+            const eqOrder = (typeof ALL_EQUIPMENT_KEYS !== 'undefined' && Array.isArray(ALL_EQUIPMENT_KEYS))
+                ? ALL_EQUIPMENT_KEYS
+                : ['dumbbell', 'bench', 'kettlebell', 'barbell', 'plate', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
             wrap.innerHTML = eqOrder.map(eqKey => {
                 const isSelected = selectedEquipments.includes(eqKey);
                 const label = (typeof EQUIPMENT_DISPLAY_NAMES !== 'undefined' && EQUIPMENT_DISPLAY_NAMES[eqKey]) || eqKey;

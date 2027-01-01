@@ -88,7 +88,8 @@
                 dumbbell: 'Dambıl',
                 bench: 'Sehpa',
                 kettlebell: 'Kettlebell',
-                barbell: 'Bar & Plaka',
+                barbell: 'Bar',
+                plate: 'Plaka',
                 pullup_bar: 'Barfiks Barı',
                 dips_bar: 'Dips Barı',
                 machine: 'Makine',
@@ -644,7 +645,7 @@
             'db_farmers_walk': { id: '2917', name: "Dambıl Çiftçi Yürüyüşü (Farmer's Walk)", clip: 'assets/opengym/clips/2917.mp4', still: 'assets/opengym/stills/2917.webp' },
             'db_russian_twist': { id: '3449', name: "Dambıl Russian Twist", clip: 'assets/opengym/clips/3449.mp4', still: 'assets/opengym/stills/3449.webp' },
             'db_snatch': { id: '3888', name: "Dambıl Snatch", clip: 'assets/opengym/clips/3888.mp4', still: 'assets/opengym/stills/3888.webp' },
-            'db_swing': { id: '0549', name: "Dambıl Swing", clip: 'assets/opengym/clips/0549.mp4', still: 'assets/opengym/stills/0549.webp' },
+            'db_swing': { id: '3368', name: "Dambıl Swing", clip: 'assets/opengym/clips/3368.mp4', still: 'assets/opengym/stills/3368.webp' },
             'db_alt_dumbbell_swing': { id: 'db_alt_dumbbell_swing', name: "El Değiştirmeli Tek Kol Dambıl Swing", clip: 'assets/opengym/clips/db_alt_dumbbell_swing.mp4', still: 'assets/opengym/stills/db_alt_dumbbell_swing.webp' },
             'db_front_squat_knee_drive': { id: 'db_front_squat_knee_drive', name: "Dambıl Ön Squat & Diz Çekiş", clip: 'assets/opengym/clips/db_front_squat_knee_drive.mp4', still: 'assets/opengym/stills/db_front_squat_knee_drive.webp' },
             'db_reverse_lunge_overhead_arc': { id: 'db_reverse_lunge_overhead_arc', name: "Dambıl Reverse Lunge & Başüstü Açış", clip: 'assets/opengym/clips/db_reverse_lunge_overhead_arc.mp4', still: 'assets/opengym/stills/db_reverse_lunge_overhead_arc.webp' },
@@ -684,9 +685,10 @@
             'mach_leg_curl': { id: '3195', name: "Lying Leg Curl", clip: 'assets/opengym/clips/3195.mp4', still: 'assets/opengym/stills/3195.webp' },
             'mach_calf_raise': { id: '3018', name: "Standing Calf Raise", clip: 'assets/opengym/clips/3018.mp4', still: 'assets/opengym/stills/3018.webp' },
             'mach_cable_woodchopper': { id: '11251', name: "Cable Woodchopper", clip: 'assets/opengym/clips/11251.mp4', still: 'assets/opengym/stills/11251.webp' },
+            'bw_classic_pushup': { id: '0662', name: "Klasik Şınav (Push-Up)", clip: 'assets/opengym/clips/0662.mp4', still: 'assets/opengym/stills/0662.webp' },
             'bw_pushup': { id: '0662', name: "Klasik Şınav (Push-Up)", clip: 'assets/opengym/clips/0662.mp4', still: 'assets/opengym/stills/0662.webp' },
-            'bw_decline_pushup': { id: '0662', name: "Decline Push-Up", clip: 'assets/opengym/clips/0662.mp4', still: 'assets/opengym/stills/0662.webp' },
             'bw_diamond_pushup': { id: '0283', name: "Elmas Şınav (Diamond Push-Up)", clip: 'assets/opengym/clips/0283.mp4', still: 'assets/opengym/stills/0283.webp' },
+            'bw_hip_bridge': { id: '3013', name: "Kalça Köprüsü", clip: 'assets/opengym/clips/3013.mp4', still: 'assets/opengym/stills/3013.webp' },
             'bw_dips': { id: '0251', name: "Dips", clip: 'assets/opengym/clips/0251.mp4', still: 'assets/opengym/stills/0251.webp' },
             'bw_bench_dips': { id: '1399', name: "Sehpada Dips (Bench Dips)", clip: 'assets/opengym/clips/1399.mp4', still: 'assets/opengym/stills/1399.webp' },
             'bw_pullup': { id: '0652', name: "Barfiks (Pull-Up)", clip: 'assets/opengym/clips/0652.mp4', still: 'assets/opengym/stills/0652.webp' },
@@ -699,8 +701,8 @@
             'bw_hollow_body': { id: '1246', name: "Hollow Body Hold", clip: 'assets/opengym/clips/1246.mp4', still: 'assets/opengym/stills/1246.webp' },
             'bw_burpee': { id: '1160', name: "Burpee", clip: 'assets/opengym/clips/1160.mp4', still: 'assets/opengym/stills/1160.webp' },
             'bw_mountain_climber': { id: '0630', name: "Dağ Tırmanışı (Mountain Climber)", clip: 'assets/opengym/clips/0630.mp4', still: 'assets/opengym/stills/0630.webp' },
-            'kneeling_plate_front_raise': { id: '0310', name: "Dizüstü Ön Omuz Kaldırma", clip: 'assets/opengym/clips/0310.mp4', still: 'assets/opengym/stills/0310.webp' },
-            'half_kneeling_plate_chop': { id: '4572', name: "Half-Kneeling Rotational Chop", clip: 'assets/opengym/clips/4572.mp4', still: 'assets/opengym/stills/4572.webp' },
+            'kneeling_plate_front_raise': { id: '0310', name: "Dambıl Ön Omuz Kaldırış", clip: 'assets/opengym/clips/0310.mp4', still: 'assets/opengym/stills/0310.webp' },
+            'half_kneeling_plate_chop': { id: '4572', name: "Diz Üstü Dambıl Oduncu", clip: 'assets/opengym/clips/4572.mp4', still: 'assets/opengym/stills/4572.webp' },
             'db_thruster': { id: '2968', name: "Dambıl Thruster", clip: 'assets/opengym/clips/2968.mp4', still: 'assets/opengym/stills/2968.webp' },
             'db_push_press': { id: '0426', name: "Dambıl Push Press", clip: 'assets/opengym/clips/0426.mp4', still: 'assets/opengym/stills/0426.webp' },
             'db_renegade_pushup': { id: '4736', name: "Renegade Row + Push-Up", clip: 'assets/opengym/clips/4736.mp4', still: 'assets/opengym/stills/4736.webp' },
@@ -709,13 +711,12 @@
             'db_manmaker': { id: '3886', name: "Dambıl Manmaker", clip: 'assets/opengym/clips/3886.mp4', still: 'assets/opengym/stills/3886.webp' },
             'waiters_carry': { id: '9697', name: "Tek Kol Waiter's Walk", clip: 'assets/opengym/clips/9697.mp4', still: 'assets/opengym/stills/9697.webp' },
             'cross_body_carry': { id: '2911', name: "Cross-Body Carry", clip: 'assets/opengym/clips/2911.mp4', still: 'assets/opengym/stills/2911.webp' },
-            'lunge_with_twist': { id: '5069', name: "Dambıl Lunge Rotasyonu", clip: 'assets/opengym/clips/5069.mp4', still: 'assets/opengym/stills/5069.webp' },
-            'step_up_press': { id: '4185', name: "Box Step-Up + Press", clip: 'assets/opengym/clips/4185.mp4', still: 'assets/opengym/stills/4185.webp' },
+            'lunge_with_twist': { id: '5069', name: "Kettlebell Lunge & Rotasyon", clip: 'assets/opengym/clips/5069.mp4', still: 'assets/opengym/stills/5069.webp' },
+            'step_up_press': { id: '4185', name: "Plaka Step-Up & Omuz Presi", clip: 'assets/opengym/clips/4185.mp4', still: 'assets/opengym/stills/4185.webp' },
             'bb_thruster': { id: '1540', name: "Barbell Thruster", clip: 'assets/opengym/clips/1540.mp4', still: 'assets/opengym/stills/1540.webp' },
             'bb_hang_power_clean': { id: '5704', name: "Barbell Hang Power Clean", clip: 'assets/opengym/clips/5704.mp4', still: 'assets/opengym/stills/5704.webp' },
             'bb_push_press': { id: '1540', name: "Barbell Push Press", clip: 'assets/opengym/clips/1540.mp4', still: 'assets/opengym/stills/1540.webp' },
             'bb_zercher_squat': { id: '5670', name: "Zercher Squat", clip: 'assets/opengym/clips/5670.mp4', still: 'assets/opengym/stills/5670.webp' },
-            'bb_landmine_squat_press': { id: '1540', name: "Landmine Squat to Press", clip: 'assets/opengym/clips/1540.mp4', still: 'assets/opengym/stills/1540.webp' },
             'db_standing_calf_raise': { id: '0417', name: "Ayakta Dambıl Calf Raise", clip: 'assets/opengym/clips/0417.mp4', still: 'assets/opengym/stills/0417.webp' },
             'db_lying_leg_curl': { id: '6161', name: "Dambıl ile Yatarak Bacak Bükme", clip: 'assets/opengym/clips/6161.mp4', still: 'assets/opengym/stills/6161.webp' },
             'bw_plank': { id: '0463', name: "Klasik Plank", clip: 'assets/opengym/clips/0463.mp4', still: 'assets/opengym/stills/0463.webp' },
@@ -765,7 +766,28 @@
             'db_plank_pass_through': { id: '5497', name: "Dumbbell Plank Pass-Through (Plank Altından Dambıl Geçişi)", clip: 'assets/opengym/clips/5497.mp4', still: 'assets/opengym/stills/5497.webp' },
             'db_jackknife_toe_reach': { id: 'db_jackknife_toe_reach', name: "Dumbbell Jackknife Toe Reach (Dambıl Jackknife / Dinamik Ayak Ucu Crunch)", clip: 'assets/opengym/clips/db_jackknife_toe_reach.mp4', still: 'assets/opengym/stills/db_jackknife_toe_reach.webp' },
             'half_kneeling_plate_press': { id: 'half_kneeling_plate_press', name: "Dizden Adımlı Plaka Pres", clip: 'assets/opengym/clips/half_kneeling_plate_press.mp4?v=8', still: 'assets/opengym/stills/half_kneeling_plate_press.webp?v=8' },
-            'kneeling_plate_twist': { id: 'kneeling_plate_twist', name: "Dizden Çömelmeli Plaka Dönüş", clip: 'assets/opengym/clips/kneeling_plate_twist.mp4?v=8', still: 'assets/opengym/stills/kneeling_plate_twist.webp?v=8' }
+            'kneeling_plate_twist': { id: 'kneeling_plate_twist', name: "Dizden Çömelmeli Plaka Dönüş", clip: 'assets/opengym/clips/kneeling_plate_twist.mp4?v=8', still: 'assets/opengym/stills/kneeling_plate_twist.webp?v=8' },
+            'db_plate_squat_halo': { id: 'db_plate_squat_halo', name: "Plaka Squat & Halo", clip: 'assets/opengym/clips/db_plate_squat_halo.mp4', still: 'assets/opengym/stills/db_plate_squat_halo.jpg' },
+            'bw_decline_pushup': { id: '0279', name: "Ayaklar Yüksekte Şınav", clip: 'assets/opengym/clips/0279.mp4', still: 'assets/opengym/stills/0279.webp' },
+            'bb_landmine_squat_press': { id: '2976', name: "Landmine Squat & Pres", clip: 'assets/opengym/clips/2976.mp4', still: 'assets/opengym/stills/2976.webp' },
+            'cond_indoor_row': { id: '1161', name: "Kürek Çekme", clip: 'assets/opengym/clips/1161.mp4', still: 'assets/opengym/stills/1161.webp' },
+            'cond_walking': { id: '2258', name: "Tempolu Yürüyüş", clip: 'assets/opengym/clips/2258.mp4', still: 'assets/opengym/stills/2258.webp' },
+            'cond_running': { id: '0685', name: "Koşu", clip: 'assets/opengym/clips/0685.mp4', still: 'assets/opengym/stills/0685.webp' },
+            'mb_monster_walk': { id: 'mb_monster_walk', name: "Kısa Bant Yan Yürüyüş", clip: 'assets/opengym/clips/mb_monster_walk.mp4', still: 'assets/opengym/stills/mb_monster_walk.jpg' },
+            'mb_banded_squat': { id: '1004', name: "Kısa Bantlı Squat", clip: 'assets/opengym/clips/1004.mp4', still: 'assets/opengym/stills/1004.webp' },
+            'mb_external_rotation': { id: '2151', name: "Kısa Bant Dış Rotasyon", clip: 'assets/opengym/clips/2151.mp4', still: 'assets/opengym/stills/2151.webp' },
+            'mb_clamshell': { id: '2150', name: "Kısa Bant Clamshell", clip: 'assets/opengym/clips/2150.mp4', still: 'assets/opengym/stills/2150.webp' },
+            'rb_seated_row': { id: '3896', name: "Uzun Bant Oturarak Çekiş", clip: 'assets/opengym/clips/3896.mp4', still: 'assets/opengym/stills/3896.webp' },
+            'db_glute_bridge_chest_press': { id: '7994', name: "Kalça Köprüsü Dambıl Presi", clip: 'assets/opengym/clips/7994.mp4', still: 'assets/opengym/stills/7994.webp' },
+            'mach_decline_chest_press': { id: '1300', name: "Makine Alt Göğüs Presi", clip: 'assets/opengym/clips/1300.mp4', still: 'assets/opengym/stills/1300.webp' },
+            'bw_incline_pushup': { id: '5637', name: "Eğimli Şınav", clip: 'assets/opengym/clips/5637.mp4', still: 'assets/opengym/stills/5637.webp' },
+            'bw_superman_pull': { id: '4939', name: "Yüzüstü Sırt Çekiş", clip: 'assets/opengym/clips/4939.mp4', still: 'assets/opengym/stills/4939.webp' },
+            'bw_prone_y_raise': { id: '8546', name: "Yüzüstü Y-T Omuz Açış", clip: 'assets/opengym/clips/8546.mp4', still: 'assets/opengym/stills/8546.webp' },
+            'rb_chest_press': { id: '3780', name: "Uzun Bant Göğüs Presi", clip: 'assets/opengym/clips/3780.mp4', still: 'assets/opengym/stills/3780.webp' },
+            'rb_face_pull': { id: '5607', name: "Uzun Bant Face Pull", clip: 'assets/opengym/clips/5607.mp4', still: 'assets/opengym/stills/5607.webp' },
+            'rb_biceps_curl': { id: '4063', name: "Uzun Bant Pazu Büküş", clip: 'assets/opengym/clips/4063.mp4', still: 'assets/opengym/stills/4063.webp' },
+            'db_biceps_curl': { id: '0294', name: "Dambıl Pazu Büküş", clip: 'assets/opengym/clips/0294.mp4', still: 'assets/opengym/stills/0294.webp' },
+            'db_triceps_kickback': { id: '0333', name: "Dambıl Arka Kol İtişi", clip: 'assets/opengym/clips/0333.mp4', still: 'assets/opengym/stills/0333.webp' }
         };
 
 
@@ -2329,7 +2351,10 @@
                     const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
                         ? 'fonksiyonel'
                         : (ex.mechanic === 'isolation' ? 'izole' : 'bileşik');
-                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${ex.equipment || 'bodyweight'}`;
+                    const reqStr = (typeof getExerciseRequiredEquipments === 'function')
+                        ? getExerciseRequiredEquipments(ex).join('+')
+                        : (ex.equipment || 'bodyweight');
+                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${reqStr}`;
                 }).join('\n');
 
                 const fatiguedInfo = Array.isArray(activeWeeklyCtx.fatiguedMuscles48h) && activeWeeklyCtx.fatiguedMuscles48h.length > 0
@@ -2563,7 +2588,8 @@ KURALLAR:
                     dumbbell: 'Dambıl',
                     bench: 'Sehpa',
                     kettlebell: 'Kettlebell',
-                    barbell: 'Bar & Plaka',
+                    barbell: 'Bar',
+                    plate: 'Plaka',
                     pullup_bar: 'Barfiks Barı',
                     dips_bar: 'Dips Barı',
                     machine: 'Makine',
@@ -3088,7 +3114,7 @@ PROGRAM ÜRETİMİ İÇİN:
                     : [selectedSplit || 'full_body'];
 
                 const eqNames = {
-                    dumbbell: 'Dambıl', bench: 'Sehpa', kettlebell: 'Kettlebell', barbell: 'Bar & Plaka',
+                    dumbbell: 'Dambıl', bench: 'Sehpa', kettlebell: 'Kettlebell', barbell: 'Bar', plate: 'Plaka',
                     pullup_bar: 'Barfiks Barı', dips_bar: 'Dips Barı', machine: 'Makine',
                     mini_band: 'Kısa Bant', resistance_band: 'Uzun Bant', bodyweight: 'Vücut Ağırlığı'
                 };
@@ -3104,7 +3130,10 @@ PROGRAM ÜRETİMİ İÇİN:
                     const kind = (typeof isExerciseFunctionalCategory === 'function' && isExerciseFunctionalCategory(ex))
                         ? 'fonksiyonel'
                         : (ex.mechanic === 'isolation' ? 'izole' : 'bileşik');
-                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${ex.equipment || 'bodyweight'}`;
+                    const reqStr = (typeof getExerciseRequiredEquipments === 'function')
+                        ? getExerciseRequiredEquipments(ex).join('+')
+                        : (ex.equipment || 'bodyweight');
+                    return `${ex.id}|${ex.name}|${ex.muscle || ex.category}|${kind}|${reqStr}`;
                 }).join('\n');
 
                 const prompt = buildAiCoachDialoguePrompt({
@@ -6005,9 +6034,10 @@ Aşağıdaki JSON şemasında çıktı ver:
                 posture = 'seated_or_supported';
             }
 
+            const reqList = typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex) : [eq];
             let stationGroup = 'free_db_kb';
             if (eq === 'machine') stationGroup = 'machine';
-            else if (eq === 'barbell') stationGroup = 'barbell';
+            else if (eq === 'barbell' || reqList.includes('barbell')) stationGroup = 'barbell';
             else if (/pullup|chinup|hanging_knee|hanging_leg|bw_dips/.test(idLow)) stationGroup = 'rack_bar';
             else if (eq === 'resistance_band' || eq === 'mini_band') stationGroup = 'band';
             else if (eq === 'bodyweight') stationGroup = 'floor_bw';
@@ -8314,6 +8344,20 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                         excludedIds.add('bb_bent_over_row');
                         excludedIds.add('bb_pendlay_row');
                         appliedFilters.push("Barbell Bent-Over Row elendi");
+                    }
+                    if (isNegated && /\b(bar|barbell|halter)\b/.test(clause) && !/barfiks|pullup|chinup|dips/.test(clause)) {
+                        db.forEach(ex => {
+                            const reqs = typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex) : [ex.equipment];
+                            if (reqs.includes('barbell')) excludedIds.add(ex.id);
+                        });
+                        appliedFilters.push("Bar gerektiren hareketler elendi");
+                    }
+                    if (isNegated && /\b(plaka|plate)\b/.test(clause)) {
+                        db.forEach(ex => {
+                            const reqs = typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex) : [ex.equipment];
+                            if (reqs.includes('plate')) excludedIds.add(ex.id);
+                        });
+                        appliedFilters.push("Plaka gerektiren hareketler elendi");
                     }
 
                     // Bölgesel ağrı ve sakatlık kuralları (10 bölge/durum)
@@ -11154,10 +11198,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
             'db_manmaker': guideLibrary.db_manmaker,
             'waiters_carry': guideLibrary.waiters_carry,
             'cross_body_carry': guideLibrary.cross_body_carry,
-            'lunge_with_twist': guideLibrary.lunge_with_twist,
-            'step_up_press': guideLibrary.step_up_press,
-                'half_kneeling_plate_chop': guideLibrary.half_kneeling_plate_chop,
-                'kneeling_plate_front_raise': guideLibrary.kneeling_plate_front_raise,
+            'lunge_with_twist': { form: 'assets/opengym/stills/5069.webp', anatomi: null },
+            'step_up_press': { form: 'assets/opengym/stills/4185.webp', anatomi: null },
+                'half_kneeling_plate_chop': { form: 'assets/opengym/stills/4572.webp', anatomi: null },
+                'kneeling_plate_front_raise': { form: 'assets/opengym/stills/0310.webp', anatomi: null },
                 // Squats & Quads
                 'db_goblet_squat': guideLibrary.goblet_squat,
                 'db_front_squat': guideLibrary.goblet_squat,
@@ -11180,19 +11224,20 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
                 // Deadlift, RDL & Glutes
                 'bb_deadlift': guideLibrary.deadlift,
-                'bb_rdl': guideLibrary.rdl,
+                'bb_rdl': { form: 'assets/opengym/stills/0085.webp', anatomi: null },
                 'db_rdl': guideLibrary.rdl,
                 'db_single_leg_rdl': guideLibrary.single_leg_rdl,
                 'mach_leg_curl': guideLibrary.leg_curl,
                 'bb_hip_thrust': guideLibrary.hip_thrust,
                 'bw_glute_bridge': guideLibrary.glute_bridge,
+                'bw_hip_bridge': guideLibrary.glute_bridge,
                 'bw_hyperextension': guideLibrary.hyperextension,
 
                 // Swings & Snatches
                 'db_swing': guideLibrary.swing,
                 'kb_swing': guideLibrary.kb_swing,
                 'db_snatch': guideLibrary.snatch,
-                'kb_half_snatch': guideLibrary.snatch,
+                'kb_half_snatch': { form: 'assets/opengym/stills/0529.webp', anatomi: null },
                 'kb_clean': guideLibrary.clean,
 
                 // Horizontal Chest Push
@@ -11200,14 +11245,16 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'db_floor_press': guideLibrary.floor_press,
                 'db_incline_press': guideLibrary.incline_press,
                 'bb_bench_press': guideLibrary.bb_bench,
-                'bb_incline_bench': guideLibrary.incline_press,
+                'bb_incline_bench': { form: 'assets/opengym/stills/0047.webp', anatomi: null },
                 'mach_cable_crossover': guideLibrary.pec_deck,
                 'mach_pec_deck': guideLibrary.pec_deck,
 
                 // Push-ups & Dips
+                'bw_classic_pushup': guideLibrary.pushup,
+                'bw_incline_pushup': { form: 'assets/opengym/stills/5637.webp', anatomi: null },
                 'bw_pushup': guideLibrary.pushup,
                 'bw_diamond_pushup': guideLibrary.diamond_pushup,
-                'bw_decline_pushup': guideLibrary.pushup,
+                'bw_decline_pushup': { form: 'assets/opengym/stills/0279.webp', anatomi: null },
                 'bw_dips': guideLibrary.dips,
                 'bw_burpee': guideLibrary.burpee,
 
@@ -11216,13 +11263,13 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'db_standing_overhead_press': guideLibrary.overhead,
                 'db_arnold_press': guideLibrary.arnold_press,
                 'kb_press': guideLibrary.kb_press,
-                'bb_overhead_press': guideLibrary.overhead,
+                'bb_overhead_press': { form: 'assets/opengym/stills/0091.webp', anatomi: null },
                 'bb_push_press': guideLibrary.bb_push_press,
                 'bb_thruster': guideLibrary.bb_thruster,
                 'bb_hang_power_clean': guideLibrary.bb_hang_power_clean,
                 'bb_zercher_squat': guideLibrary.bb_zercher_squat,
-                'bb_landmine_squat_press': guideLibrary.bb_landmine_squat_press,
-                'kb_thruster': guideLibrary.db_thruster,
+                'bb_landmine_squat_press': { form: 'assets/opengym/stills/2976.webp', anatomi: null },
+                'kb_thruster': { form: 'assets/opengym/stills/0538.webp', anatomi: null },
                 'kb_halo': guideLibrary.halo,
 
                 // Lateral Shoulder
@@ -11232,18 +11279,24 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 // Triceps
                 'mach_triceps_pushdown': guideLibrary.triceps,
                 'db_triceps_overhead': guideLibrary.triceps_overhead,
+                'db_triceps_kickback': { form: 'assets/opengym/stills/0333.webp', anatomi: null },
                 'db_skullcrusher': guideLibrary.skullcrusher,
                 'bb_close_grip_bench': guideLibrary.bb_bench,
 
                 // Horizontal Pull (Rows) & Pullover
                 'db_saw_row': guideLibrary.saw_row,
-                'db_chest_supported_row': guideLibrary.chest_supported_row,
+                'db_chest_supported_row': { form: 'assets/opengym/stills/0293.webp', anatomi: null },
                 'kb_gorilla_row': guideLibrary.gorilla_row,
                 'db_renegade_row': guideLibrary.renegade_row,
                 'bb_bent_over_row': guideLibrary.pendlay_row,
                 'bb_pendlay_row': guideLibrary.pendlay_row,
                 'mach_cable_row': guideLibrary.cable_row,
                 'bw_inverted_row': guideLibrary.inverted_row,
+                'bw_superman_pull': { form: 'assets/opengym/stills/4939.webp', anatomi: null },
+                'bw_prone_y_raise': { form: 'assets/opengym/stills/8546.webp', anatomi: null },
+                'rb_chest_press': { form: 'assets/opengym/stills/3780.webp', anatomi: null },
+                'rb_face_pull': { form: 'assets/opengym/stills/5607.webp', anatomi: null },
+                'rb_biceps_curl': { form: 'assets/opengym/stills/4063.webp', anatomi: null },
                 'db_pullover': guideLibrary.pullover,
 
                 // Vertical Pull
@@ -11256,10 +11309,11 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'mach_face_pull': guideLibrary.face_pull,
 
                 // Biceps
+                'db_biceps_curl': { form: 'assets/opengym/stills/0294.webp', anatomi: null },
                 'db_hammer_curl': guideLibrary.curl,
                 'db_incline_curl': guideLibrary.incline_curl,
-                'bb_biceps_curl': guideLibrary.curl,
-                'mach_cable_biceps': guideLibrary.curl,
+                'bb_biceps_curl': { form: 'assets/opengym/stills/0031.webp', anatomi: null },
+                'mach_cable_biceps': { form: 'assets/opengym/stills/1607.webp', anatomi: null },
 
                 // Core, Carries & Rotations
                 'db_farmers_walk': guideLibrary.farmers_walk,
@@ -11298,10 +11352,10 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
                 'bw_plank_jacks': { form: 'assets/exercises/bw_plank_jacks.webp', anatomi: null },
                 'bw_squat_thrust': { form: 'assets/exercises/bw_squat_thrust.webp', anatomi: null },
                 'bw_lateral_shuffle': { form: 'assets/exercises/bw_lateral_shuffle.webp', anatomi: null },
-                'db_glute_bridge_chest_press': { form: 'assets/exercises/db_glute_bridge_chest_press.gif', anatomi: null },
+                'db_glute_bridge_chest_press': { form: 'assets/opengym/stills/7994.webp', anatomi: null },
                 'mach_decline_cable_press': { form: 'assets/exercises/mach_decline_cable_press.gif', anatomi: null },
                 'mach_single_arm_decline_cable_fly': { form: 'assets/exercises/mach_single_arm_decline_cable_fly.gif', anatomi: null },
-                'mach_decline_chest_press': { form: 'assets/exercises/mach_decline_chest_press.gif', anatomi: null },
+                'mach_decline_chest_press': { form: 'assets/opengym/stills/1300.webp', anatomi: null },
                 'bw_dead_bug': { form: 'assets/opengym/stills/0276.webp', anatomi: null },
                 'bw_bicycle_crunch': { form: 'assets/opengym/stills/0443.webp', anatomi: null },
                 'bw_reverse_crunch': { form: 'assets/opengym/stills/0872.webp', anatomi: null },
@@ -11553,8 +11607,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
             const equipLabels = {
                 dumbbell: 'Dambıl',
+                bench: 'Sehpa',
                 kettlebell: 'Kettlebell',
-                barbell: 'Barbell',
+                barbell: 'Bar',
+                plate: 'Plaka',
+                pullup_bar: 'Barfiks Barı',
+                dips_bar: 'Dips Barı',
                 machine: 'Makine/Kablo',
                 mini_band: 'Kısa Bant',
                 resistance_band: 'Uzun Bant',
@@ -11657,8 +11715,12 @@ Aşağıdaki JSON şemasında çıktı ver (kod bloğu içinde):
 
         const EQUIP_LABELS = {
             dumbbell: { label: 'Dambıl', icon: '' },
+            bench: { label: 'Sehpa', icon: '' },
             kettlebell: { label: 'Kettlebell', icon: '' },
-            barbell: { label: 'Barbell', icon: '' },
+            barbell: { label: 'Bar', icon: '' },
+            plate: { label: 'Plaka', icon: '' },
+            pullup_bar: { label: 'Barfiks Barı', icon: '' },
+            dips_bar: { label: 'Dips Barı', icon: '' },
             machine: { label: 'Makine/Kablo', icon: '' },
             mini_band: { label: 'Kısa Bant', icon: '' },
             resistance_band: { label: 'Uzun Bant', icon: '' },
@@ -13349,7 +13411,7 @@ KESİN KURALLAR:
         }
 
         function updateSameEquipPills() {
-            const equips = ['all', 'dumbbell', 'kettlebell', 'barbell', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+            const equips = ['all', 'dumbbell', 'bench', 'kettlebell', 'barbell', 'plate', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
             equips.forEach(eq => {
                 const el = document.getElementById('pill_seq_' + eq);
                 if (el) {
@@ -13522,7 +13584,7 @@ KESİN KURALLAR:
                     }
 
                     // Equipment filter
-                    if (pickerContext.sameEquipFilter !== 'all' && ex.equipment !== pickerContext.sameEquipFilter) {
+                    if (pickerContext.sameEquipFilter !== 'all' && !(typeof matchesExerciseEquipmentFilter === 'function' ? matchesExerciseEquipmentFilter(ex, pickerContext.sameEquipFilter) : ex.equipment === pickerContext.sameEquipFilter)) {
                         return false;
                     }
 

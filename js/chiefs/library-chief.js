@@ -433,7 +433,8 @@
             if (typeof EXERCISES_DB === 'undefined' || !Array.isArray(EXERCISES_DB)) return;
             EXERCISES_DB.forEach(ex => {
                 if (ex && EXERCISE_BILINGUAL_NAME_PATCHES[ex.id]) {
-                    ex.name = EXERCISE_BILINGUAL_NAME_PATCHES[ex.id];
+                    if (!ex.searchAliases) ex.searchAliases = EXERCISE_BILINGUAL_NAME_PATCHES[ex.id];
+                    delete ex._cachedSearchHaystack;
                 }
             });
             _bilingualNamesPatched = true;
@@ -464,7 +465,8 @@
         function getExerciseSearchHaystack(ex) {
             if (!ex) return '';
             if (typeof ex._cachedSearchHaystack === 'string') return ex._cachedSearchHaystack;
-            const eqLabel = (typeof EQUIP_LABELS !== 'undefined' && EQUIP_LABELS[ex.equipment]?.label) || '';
+            const eqLabel = (typeof formatExerciseEquipmentText === 'function' ? formatExerciseEquipmentText(ex) : '')
+                || ((typeof EQUIP_LABELS !== 'undefined' && EQUIP_LABELS[ex.equipment]?.label) || '');
             const syn = EXERCISE_SEARCH_SYNONYMS[ex.id] || '';
             const patchedName = EXERCISE_BILINGUAL_NAME_PATCHES[ex.id] || '';
             ex._cachedSearchHaystack = normalizeSearchTextTR(
@@ -782,7 +784,7 @@
                 ];
             const eqKeys = (typeof ALL_EQUIPMENT_KEYS !== 'undefined' && Array.isArray(ALL_EQUIPMENT_KEYS))
                 ? ALL_EQUIPMENT_KEYS
-                : ['dumbbell', 'bench', 'kettlebell', 'barbell', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+                : ['dumbbell', 'bench', 'kettlebell', 'barbell', 'plate', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
             const eqNames = (typeof EQUIPMENT_DISPLAY_NAMES !== 'undefined') ? EQUIPMENT_DISPLAY_NAMES : {};
 
             const groupBtns = [
@@ -1393,7 +1395,7 @@
                 }
                 if (!q && (showExcluded ? !isExcluded : isExcluded)) return false;
 
-                if (equip !== 'all' && !(typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex).includes(equip) : ex.equipment === equip)) return false;
+                if (equip !== 'all' && !(typeof matchesExerciseEquipmentFilter === 'function' ? matchesExerciseEquipmentFilter(ex, equip) : (typeof getExerciseRequiredEquipments === 'function' ? getExerciseRequiredEquipments(ex).includes(equip) : ex.equipment === equip))) return false;
 
                 if (muscle !== 'all') {
                     const rawP = ex.primaryMuscles || [];
@@ -2222,8 +2224,12 @@
         const LIB_PROG_PICKER_EQUIPS = [
             { key: 'all', label: 'Tümü' },
             { key: 'dumbbell', label: 'Dambıl' },
+            { key: 'bench', label: 'Sehpa' },
             { key: 'kettlebell', label: 'Kettlebell' },
-            { key: 'barbell', label: 'Barbell' },
+            { key: 'barbell', label: 'Bar' },
+            { key: 'plate', label: 'Plaka' },
+            { key: 'pullup_bar', label: 'Barfiks Barı' },
+            { key: 'dips_bar', label: 'Dips Barı' },
             { key: 'machine', label: 'Makine' },
             { key: 'mini_band', label: 'Kısa Bant' },
             { key: 'resistance_band', label: 'Uzun Bant' },
@@ -3255,11 +3261,11 @@
                 if (typeof isExerciseExcludedByUser === 'function' && isExerciseExcludedByUser(ex.id)) return false;
                 if (tab === 'same_muscle') {
                     if (!matchLibProgramPickerMuscle(ex, libProgramPickerState.targetMuscle)) return false;
-                    if (libProgramPickerState.equip !== 'all' && ex.equipment !== libProgramPickerState.equip) return false;
+                    if (libProgramPickerState.equip !== 'all' && !(typeof matchesExerciseEquipmentFilter === 'function' ? matchesExerciseEquipmentFilter(ex, libProgramPickerState.equip) : ex.equipment === libProgramPickerState.equip)) return false;
                 } else if (tab === 'other_muscle') {
                     if (!matchLibProgramPickerMuscle(ex, libProgramPickerState.muscle)) return false;
                 } else {
-                    if (libProgramPickerState.equip !== 'all' && ex.equipment !== libProgramPickerState.equip) return false;
+                    if (libProgramPickerState.equip !== 'all' && !(typeof matchesExerciseEquipmentFilter === 'function' ? matchesExerciseEquipmentFilter(ex, libProgramPickerState.equip) : ex.equipment === libProgramPickerState.equip)) return false;
                     if (q) {
                         const shortN = typeof formatCleanPickerExerciseName === 'function' ? formatCleanPickerExerciseName(ex) : ex.name;
                         const hay = norm(`${shortN || ''} ${ex.name || ''} ${ex.searchAliases || ''} ${typeof getLibExercisePrimaryMuscleText === 'function' ? getLibExercisePrimaryMuscleText(ex) : ''}`);
@@ -3627,7 +3633,8 @@
             const anatomy = getExerciseAnatomy(ex);
             const subTitleEl = document.getElementById('exDetailModalSubtitle');
             if (subTitleEl) {
-                subTitleEl.innerHTML = `<span style="color:var(--gold); font-weight:800;">${CANVA_ICONS.crosshair} Ana: ${escapeHTML(anatomy.primary)}</span>${anatomy.secondary ? ` • <span style="color:var(--cyan); font-weight:700;">Destek: ${escapeHTML(anatomy.secondary)}</span>` : ''} • <span style="color:var(--text-secondary);">${ex.equipment ? ex.equipment.toUpperCase() : ''}</span>`;
+                const eqDisplay = (typeof formatExerciseEquipmentText === 'function' ? formatExerciseEquipmentText(ex) : '') || (ex.equipment ? ex.equipment.toUpperCase() : '');
+                subTitleEl.innerHTML = `<span style="color:var(--gold); font-weight:800;">${CANVA_ICONS.crosshair} Ana: ${escapeHTML(anatomy.primary)}</span>${anatomy.secondary ? ` • <span style="color:var(--cyan); font-weight:700;">Destek: ${escapeHTML(anatomy.secondary)}</span>` : ''} • <span style="color:var(--text-secondary);">${escapeHTML(eqDisplay)}</span>`;
             }
 
             const photoGuide = (typeof exerciseGuideMap !== 'undefined' && exerciseGuideMap[ex.id]) ? exerciseGuideMap[ex.id] : null;

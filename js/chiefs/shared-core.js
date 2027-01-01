@@ -3282,12 +3282,14 @@
         let selectedEquipments = ['dumbbell', 'bench', 'kettlebell', 'bodyweight'];
         let currentGeneratedWorkout = null;
 
-        const ALL_EQUIPMENT_KEYS = ['dumbbell', 'bench', 'kettlebell', 'barbell', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+        const ALL_EQUIPMENT_KEYS = ['dumbbell', 'bench', 'kettlebell', 'barbell', 'plate', 'pullup_bar', 'dips_bar', 'machine', 'mini_band', 'resistance_band', 'bodyweight'];
+        const EQUIP_DISPLAY_ORDER = ['dumbbell', 'kettlebell', 'barbell', 'plate', 'machine', 'mini_band', 'resistance_band', 'bodyweight', 'bench', 'pullup_bar', 'dips_bar'];
         const EQUIPMENT_DISPLAY_NAMES = {
             dumbbell: 'Dambıl',
             bench: 'Sehpa',
             kettlebell: 'Kettlebell',
-            barbell: 'Bar & Plaka',
+            barbell: 'Bar',
+            plate: 'Plaka',
             pullup_bar: 'Barfiks Barı',
             dips_bar: 'Dips Barı',
             machine: 'Makine / Kablo',
@@ -3300,20 +3302,24 @@
             'db_bench_press',
             'db_incline_press',
             'db_overhead_press',
+            'db_arnold_press',
+            'db_russian_twist',
             'db_skullcrusher',
             'db_bulgarian_squat',
             'db_saw_row',
-            'db_chest_supported_row',
             'db_pullover',
             'db_incline_curl',
             'step_up_press',
             'db_lying_leg_curl',
             'bb_bench_press',
             'bb_incline_bench',
+            'bb_overhead_press',
             'bb_hip_thrust',
             'bb_close_grip_bench',
             'bw_decline_pushup',
-            'bw_bench_dips'
+            'bw_incline_pushup',
+            'bw_bench_dips',
+            'db_triceps_kickback'
         ]);
 
         const PULLUP_BAR_REQUIRED_EX_IDS = new Set([
@@ -3329,26 +3335,41 @@
         ]);
 
         const PLATE_OVERRIDE_EX_IDS = new Set([
-            'kneeling_plate_front_raise',
-            'half_kneeling_plate_chop',
-            'bear_crawl_pull_through',
-            'lunge_with_twist'
+            'db_plate_squat_halo',
+            'step_up_press',
+            'half_kneeling_plate_press',
+            'kneeling_plate_twist',
+            'bear_crawl_pull_through'
         ]);
+        if (typeof window !== 'undefined') {
+            window.PLATE_ONLY_EX_IDS = PLATE_OVERRIDE_EX_IDS;
+        }
+
+        function sortRequiredEquipmentKeys(list) {
+            const unique = [];
+            (Array.isArray(list) ? list : []).forEach(k => {
+                if (ALL_EQUIPMENT_KEYS.includes(k) && !unique.includes(k)) unique.push(k);
+            });
+            return unique.sort((a, b) => {
+                const ia = EQUIP_DISPLAY_ORDER.indexOf(a);
+                const ib = EQUIP_DISPLAY_ORDER.indexOf(b);
+                return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+            });
+        }
 
         function getExerciseRequiredEquipments(ex) {
             if (!ex) return [];
             const id = String(ex.id || '');
             if (Array.isArray(ex.requiredEquipments) && ex.requiredEquipments.length > 0) {
-                const customReqs = [];
-                ex.requiredEquipments.forEach(k => {
-                    if (ALL_EQUIPMENT_KEYS.includes(k) && !customReqs.includes(k)) customReqs.push(k);
-                });
+                const customReqs = sortRequiredEquipmentKeys(ex.requiredEquipments);
                 if (customReqs.length > 0) return customReqs;
             }
             const reqs = [];
-            if (PLATE_OVERRIDE_EX_IDS.has(id)) {
-                reqs.push('barbell');
-            } else if (ex.equipment) {
+            if (PLATE_OVERRIDE_EX_IDS.has(id) || ex.equipment === 'plate') {
+                reqs.push('plate');
+            } else if (ex.equipment === 'barbell') {
+                reqs.push('barbell', 'plate');
+            } else if (ex.equipment && ALL_EQUIPMENT_KEYS.includes(ex.equipment)) {
                 reqs.push(ex.equipment);
             }
             if (BENCH_REQUIRED_EX_IDS.has(id) && !reqs.includes('bench')) {
@@ -3360,7 +3381,7 @@
             if (DIPS_BAR_REQUIRED_EX_IDS.has(id) && !reqs.includes('dips_bar')) {
                 reqs.push('dips_bar');
             }
-            return reqs;
+            return sortRequiredEquipmentKeys(reqs);
         }
         window.getExerciseRequiredEquipments = getExerciseRequiredEquipments;
 
@@ -3382,6 +3403,17 @@
             return reqs.every(r => list.includes(r));
         }
         window.isExerciseEquipmentAvailable = isExerciseEquipmentAvailable;
+
+        function matchesExerciseEquipmentFilter(ex, filterKey) {
+            if (!filterKey || filterKey === 'all') return true;
+            if (!ex) return false;
+            const reqs = getExerciseRequiredEquipments(ex);
+            if (filterKey === 'plate') {
+                return reqs.includes('plate') && !reqs.includes('barbell');
+            }
+            return reqs.includes(filterKey);
+        }
+        window.matchesExerciseEquipmentFilter = matchesExerciseEquipmentFilter;
 
         function getExerciseDifficultyLevel(exOrId) {
             const ex = (typeof exOrId === 'string' && typeof EXERCISES_DB !== 'undefined' && Array.isArray(EXERCISES_DB))
@@ -3829,7 +3861,7 @@
                 if (/^cond_/.test(id)) return true;
                 const cardioKeywords = ['indoor_row', 'indoor row', 'ergometre', 'kürek çekme', 'tempolu yürüyüş', 'doğa yürüyüşü', 'koşu bandı', 'treadmill', 'cardio_bike', 'bisiklet'];
                 if (cardioKeywords.some(kw => id.includes(_normMetricKey(kw)) || name.includes(_normMetricKey(kw)))) return true;
-                const isResistanceOrDyn = /(barbell|dambil|dumbbell|kettlebell|kablo|cable|mach_|db_|bb_|kb_|mb_|rb_|mini.?band|resistance.?band|bant|monster|gorilla|pendlay|saw|renegade|inverted|bent|supported|farmers|lunge)/.test(`${id} ${name}`);
+                const isResistanceOrDyn = /(barbell|plate|plaka|dambil|dumbbell|kettlebell|kablo|cable|mach_|db_|bb_|kb_|mb_|rb_|mini.?band|resistance.?band|bant|monster|gorilla|pendlay|saw|renegade|inverted|bent|supported|farmers|lunge)/.test(`${id} ${name}`);
                 if (!isResistanceOrDyn && /(^|\s)(kürek|koşu|yürüyüş|rowing|running|walking|cycling)(\s|\(|$)/.test(`${id} ${name}`)) {
                     return true;
                 }
@@ -4956,6 +4988,19 @@
             }
         }
 
+        function normalizeOverrideEquipments(exId, rawReqs, isSchemaV2) {
+            const reqs = sortRequiredEquipmentKeys(rawReqs);
+            if (!isSchemaV2 && reqs.includes('barbell')) {
+                if (PLATE_OVERRIDE_EX_IDS.has(exId)) {
+                    return sortRequiredEquipmentKeys(reqs.map(k => (k === 'barbell' ? 'plate' : k)));
+                }
+                if (!reqs.includes('plate')) {
+                    return sortRequiredEquipmentKeys([...reqs, 'plate']);
+                }
+            }
+            return reqs;
+        }
+
         function applySingleExerciseOverrideInMemory(ex, ov) {
             if (!ex || !ov || typeof ov !== 'object') return false;
             captureBundledExerciseDefaults();
@@ -4965,10 +5010,7 @@
                 .filter(k => !pSet.has(k));
 
             const rawReqs = Array.isArray(ov.requiredEquipments) ? ov.requiredEquipments : getExerciseRequiredEquipments(ex);
-            const reqs = [];
-            rawReqs.forEach(k => {
-                if (ALL_EQUIPMENT_KEYS.includes(k) && !reqs.includes(k)) reqs.push(k);
-            });
+            const reqs = normalizeOverrideEquipments(ex.id, rawReqs, Boolean(ov.equipSchemaV2));
             if (reqs.length === 0) reqs.push(ex.equipment && ALL_EQUIPMENT_KEYS.includes(ex.equipment) ? ex.equipment : 'bodyweight');
 
             const libGroup = (ov.libraryGroup === 'fitness' || ov.libraryGroup === 'functional' || ov.libraryGroup === 'cardio')
@@ -4980,7 +5022,11 @@
             const formattedPri = formatMainMusclesText(pMain);
             if (formattedPri) ex.muscle = formattedPri;
             ex.requiredEquipments = reqs;
-            ex.equipment = reqs.find(k => !['bench', 'pullup_bar', 'dips_bar'].includes(k)) || reqs[0] || 'bodyweight';
+            ex.equipment = (reqs.includes('barbell') ? 'barbell' : null)
+                || reqs.find(k => !['bench', 'pullup_bar', 'dips_bar', 'bodyweight'].includes(k))
+                || reqs.find(k => !['bench', 'pullup_bar', 'dips_bar'].includes(k))
+                || reqs[0]
+                || 'bodyweight';
             ex.libraryGroup = libGroup;
 
             const nextTags = Array.isArray(ex.tags) ? ex.tags.filter(t => t !== 'functional_fitness') : [];
@@ -5002,10 +5048,16 @@
 
             Object.entries(overridesMap).forEach(([exId, ov]) => {
                 if (!exId || retiredSet.has(exId) || !ov || typeof ov !== 'object') return;
+                const isSchemaV2 = Boolean(ov.equipSchemaV2);
                 const cleanOv = {
                     primaryMuscles: normalizeMainMuscleList(ov.primaryMuscles),
                     secondaryMuscles: normalizeMainMuscleList(ov.secondaryMuscles),
-                    requiredEquipments: Array.isArray(ov.requiredEquipments) ? ov.requiredEquipments.filter(k => ALL_EQUIPMENT_KEYS.includes(k)) : [],
+                    requiredEquipments: normalizeOverrideEquipments(
+                        exId,
+                        Array.isArray(ov.requiredEquipments) ? ov.requiredEquipments : [],
+                        isSchemaV2
+                    ),
+                    equipSchemaV2: true,
                     libraryGroup: (ov.libraryGroup === 'fitness' || ov.libraryGroup === 'functional' || ov.libraryGroup === 'cardio') ? ov.libraryGroup : 'fitness',
                     adminEditedAt: Number(ov.adminEditedAt) || Date.now()
                 };
@@ -5034,10 +5086,7 @@
             const pMain = normalizeMainMuscleList(overrideData.primaryMuscles);
             const pSet = new Set(pMain);
             const sMain = normalizeMainMuscleList(overrideData.secondaryMuscles).filter(k => !pSet.has(k));
-            const reqs = [];
-            (Array.isArray(overrideData.requiredEquipments) ? overrideData.requiredEquipments : []).forEach(k => {
-                if (ALL_EQUIPMENT_KEYS.includes(k) && !reqs.includes(k)) reqs.push(k);
-            });
+            const reqs = sortRequiredEquipmentKeys(Array.isArray(overrideData.requiredEquipments) ? overrideData.requiredEquipments : []);
             if (reqs.length === 0) reqs.push('bodyweight');
             const libGroup = (overrideData.libraryGroup === 'fitness' || overrideData.libraryGroup === 'functional' || overrideData.libraryGroup === 'cardio')
                 ? overrideData.libraryGroup
@@ -5046,6 +5095,7 @@
                 primaryMuscles: pMain,
                 secondaryMuscles: sMain,
                 requiredEquipments: reqs,
+                equipSchemaV2: true,
                 libraryGroup: libGroup,
                 adminEditedAt: Date.now()
             };

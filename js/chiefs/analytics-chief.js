@@ -1709,6 +1709,7 @@
             'pendlay row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.35, 'Omuz': 0.30 }, type: 'HEAVY_COMPOUND', sfr: 'MODERATE', lengthened: false },
             'dambıl saw row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.40 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
             'göğüs destekli row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.40, 'Omuz': 0.25 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
+            'eğilerek dambıl row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.40, 'Omuz': 0.25 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
             'gorilla row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.40 }, type: 'HEAVY_COMPOUND', sfr: 'MODERATE', lengthened: true },
             'lat pulldown': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.35, 'Omuz': 0.20 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
             'kablo row': { primary: 'Sırt', pFactor: 1.0, sec: { 'Biceps': 0.35 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
@@ -1733,11 +1734,13 @@
             'kablo lateral raise': { primary: 'Omuz', pFactor: 1.0, sec: {}, type: 'ISOLATION', sfr: 'HIGH', lengthened: true },
             'face pull': { primary: 'Omuz', pFactor: 0.80, sec: { 'Sırt': 0.50 }, type: 'ISOLATION', sfr: 'HIGH', lengthened: true },
             'diz üstü plaka ön omuz kaldırış': { primary: 'Omuz', pFactor: 0.80, sec: {}, type: 'ISOLATION', sfr: 'HIGH', lengthened: false },
+            'dambıl ön omuz kaldırış': { primary: 'Omuz', pFactor: 0.80, sec: {}, type: 'ISOLATION', sfr: 'HIGH', lengthened: false },
             'kettlebell halo': { primary: 'Omuz', pFactor: 0.40, sec: {}, type: 'MOBILITY_STABILITY', sfr: 'HIGH', lengthened: false },
             'dambıl snatch': { primary: 'Omuz', pFactor: 0.50, sec: { 'Arka Bacak': 0.30, 'Glute': 0.30 }, type: 'BALLISTIC_POWER', sfr: 'MODERATE', lengthened: false },
             'kettlebell snatch': { primary: 'Omuz', pFactor: 0.50, sec: { 'Arka Bacak': 0.30, 'Glute': 0.30 }, type: 'BALLISTIC_POWER', sfr: 'MODERATE', lengthened: false },
             'dambıl clean & press': { primary: 'Omuz', pFactor: 0.70, sec: { 'Glute': 0.35, 'Arka Bacak': 0.30, 'Triceps': 0.25 }, type: 'BALLISTIC_POWER', sfr: 'MODERATE', lengthened: false },
             'step-up + omuz presi': { primary: 'Ön Bacak', pFactor: 0.70, sec: { 'Omuz': 0.60, 'Glute': 0.40 }, type: 'HEAVY_COMPOUND', sfr: 'MODERATE', lengthened: false },
+            'plaka step-up & omuz presi': { primary: 'Ön Bacak', pFactor: 0.70, sec: { 'Omuz': 0.60, 'Glute': 0.40 }, type: 'HEAVY_COMPOUND', sfr: 'MODERATE', lengthened: false },
 
             // 4. ÖN BACAK (QUAD DOMINANT)
             'barbell back squat': { primary: 'Ön Bacak', pFactor: 1.0, sec: { 'Glute': 0.50 }, type: 'HEAVY_COMPOUND', sfr: 'MODERATE', lengthened: true },
@@ -1754,6 +1757,7 @@
             'air squat': { primary: 'Ön Bacak', pFactor: 0.30, sec: { 'Glute': 0.20 }, type: 'BODYWEIGHT_STRENGTH', sfr: 'HIGH', lengthened: true },
             'jump squat': { primary: 'Ön Bacak', pFactor: 0.50, sec: { 'Glute': 0.35 }, type: 'BALLISTIC_POWER', sfr: 'MODERATE', lengthened: false },
             'lunge + gövde rotasyonu': { primary: 'Ön Bacak', pFactor: 0.80, sec: { 'Glute': 0.40, 'Karın/Core': 0.50 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
+            'kettlebell lunge & rotasyon': { primary: 'Ön Bacak', pFactor: 0.80, sec: { 'Glute': 0.40, 'Karın/Core': 0.50 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
 
             // 5. ARKA BACAK (HAMSTRINGS)
             'barbell rdl': { primary: 'Arka Bacak', pFactor: 1.0, sec: { 'Glute': 0.50, 'Sırt': 0.30 }, type: 'HEAVY_COMPOUND', sfr: 'HIGH', lengthened: true },
@@ -1794,6 +1798,7 @@
             'russian twist': { primary: 'Karın/Core', pFactor: 0.70, sec: {}, type: 'CORE', sfr: 'HIGH', lengthened: false },
             'kablo woodchopper': { primary: 'Karın/Core', pFactor: 0.80, sec: { 'Omuz': 0.20 }, type: 'CORE', sfr: 'HIGH', lengthened: false },
             'yarım diz üstü plaka oduncu (woodchopper)': { primary: 'Karın/Core', pFactor: 0.80, sec: { 'Omuz': 0.20 }, type: 'CORE', sfr: 'HIGH', lengthened: false },
+            'diz üstü dambıl oduncu': { primary: 'Karın/Core', pFactor: 0.80, sec: { 'Omuz': 0.20 }, type: 'CORE', sfr: 'HIGH', lengthened: false },
             'plank': { primary: 'Karın/Core', pFactor: 0.50, sec: {}, type: 'CORE', sfr: 'HIGH', lengthened: false },
             'hollow body': { primary: 'Karın/Core', pFactor: 0.80, sec: {}, type: 'CORE', sfr: 'HIGH', lengthened: false },
             'barda dize çekme': { primary: 'Karın/Core', pFactor: 0.85, sec: { 'Sırt': 0.20 }, type: 'BODYWEIGHT_STRENGTH', sfr: 'HIGH', lengthened: true },
@@ -4362,7 +4367,7 @@
             bodyEl.innerHTML = `
                 <div data-quickadd-infobox="1" style="background:#121024; border:1px solid rgba(167, 139, 250, 0.28); border-radius:10px; padding:12px; margin-bottom:14px;">
                     <div style="font-size:12px; color:#FDE68A;">
-                        <strong>Hedef Kas Grubu:</strong> ${escapeHTML(pNames)} • <strong>Ekipman:</strong> ${ex.equipment ? ex.equipment.toUpperCase() : 'SERBEST'}
+                        <strong>Hedef Kas Grubu:</strong> ${escapeHTML(pNames)} • <strong>Ekipman:</strong> ${escapeHTML((typeof formatExerciseEquipmentText === 'function' ? formatExerciseEquipmentText(ex) : '') || ex.equipment || 'Serbest')}
                     </div>
                     <div style="font-size:11px; color:#E2E8F0; margin-top:8px; line-height:1.45; background:#181530; border:1px solid rgba(167, 139, 250, 0.22); padding:8px 10px; border-radius:6px;">
                         <strong>Nasıl Çalışır?</strong>
