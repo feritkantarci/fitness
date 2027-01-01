@@ -68,7 +68,7 @@ async function initFirebaseAdminApp(): Promise<App> {
   const privateKeyRaw = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.trim();
 
   if (clientEmail && privateKeyRaw) {
-    const privateKey = privateKeyRaw.replace(/\\n/g, '\n');
+    const privateKey = privateKeyRaw.replace(/^"|"$/g, '').replace(/\\n/g, '\n');
     return initializeApp({
       credential: cert({ projectId, clientEmail, privateKey }),
       projectId,
@@ -353,7 +353,11 @@ function getDefaultAuthenticator(): (request: Request) => Promise<BridgeAuthResu
 export async function verifyBridgeAuthContext(request: Request): Promise<BridgeAuthResult> {
   try {
     await getFirebaseAdminServices();
-  } catch {
+  } catch (err) {
+    console.error(
+      '[server-auth] bridge auth init error:',
+      extractErrorCode(err) || (err instanceof Error ? err.name : 'unknown')
+    );
     return {
       ok: false,
       status: 503,
@@ -363,7 +367,11 @@ export async function verifyBridgeAuthContext(request: Request): Promise<BridgeA
 
   try {
     return await getDefaultAuthenticator()(request);
-  } catch {
+  } catch (err) {
+    console.error(
+      '[server-auth] bridge auth init error:',
+      extractErrorCode(err) || (err instanceof Error ? err.name : 'unknown')
+    );
     return {
       ok: false,
       status: 503,
