@@ -22,12 +22,12 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
-    <link rel="icon" type="image/svg+xml" href="assets/diagrams/seq_db_press.svg">
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=390">
+    <link rel="stylesheet" href="css/style.css?v=391">
     <style>
         /* CRITICAL STYLES TO PREVENT FOUC / UNSTYLED FLASH */
         html, body { background-color: #0B0A14; color: #F8FAFC; color-scheme: dark; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -40,19 +40,7 @@
     <div id="loginScreen" class="active">
         <div class="login-card">
             <div style="display:flex;justify-content:center;margin-bottom:10px;">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="52" height="52" fill="none" style="border-radius:14px;box-shadow:0 6px 18px rgba(15,23,42,0.18);">
-                    <rect width="64" height="64" rx="16" fill="#0F172A"/>
-                    <rect x="1" y="1" width="62" height="62" rx="15" stroke="#334155" stroke-width="1.5" stroke-opacity="0.6"/>
-                    <defs>
-                        <linearGradient id="loginBrandFlame" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stop-color="#FF6B4A"/>
-                            <stop offset="100%" stop-color="#FF3D12"/>
-                        </linearGradient>
-                    </defs>
-                    <path d="M25 18C25 14.134 28.134 11 32 11C35.866 11 39 14.134 39 18V21H25V18Z" stroke="#94A3B8" stroke-width="3.5" stroke-linecap="round"/>
-                    <path d="M20 23H44L47 38C47 44.6274 41.6274 50 35 50H29C22.3726 50 17 44.6274 17 38L20 23Z" fill="url(#loginBrandFlame)"/>
-                    <path d="M34 25L26 36H33L30 46L39 34H32L34 25Z" fill="#FFFFFF"/>
-                </svg>
+                <img src="assets/icon.svg" alt="Çelik Kodu" width="52" height="52" style="display:block;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,0.45);">
             </div>
             <div class="badge-brand" translate="no">ÇELİK KODU</div>
             <h1 class="login-title">AKILLI ANTRENMAN PORTALI</h1>
@@ -242,25 +230,13 @@
             <div class="modern-app-bar">
                 <div class="modern-brand" onclick="switchTab('generatorTab')" title="Ana Ekrana Dön">
                     <span class="canva-brand-monogram" aria-hidden="true" translate="no">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="34" height="34" fill="none" style="display:block;border-radius:10px;">
-                            <rect width="64" height="64" rx="16" fill="#0F172A"/>
-                            <rect x="1" y="1" width="62" height="62" rx="15" stroke="#334155" stroke-width="1.5" stroke-opacity="0.6"/>
-                            <defs>
-                                <linearGradient id="appBarBrandFlame" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
-                                    <stop offset="0%" stop-color="#FF6B4A"/>
-                                    <stop offset="100%" stop-color="#FF3D12"/>
-                                </linearGradient>
-                            </defs>
-                            <path d="M25 18C25 14.134 28.134 11 32 11C35.866 11 39 14.134 39 18V21H25V18Z" stroke="#94A3B8" stroke-width="3.5" stroke-linecap="round"/>
-                            <path d="M20 23H44L47 38C47 44.6274 41.6274 50 35 50H29C22.3726 50 17 44.6274 17 38L20 23Z" fill="url(#appBarBrandFlame)"/>
-                            <path d="M34 25L26 36H33L30 46L39 34H32L34 25Z" fill="#FFFFFF"/>
-                        </svg>
+                        <img src="assets/icon.svg" alt="Çelik Kodu" width="34" height="34" style="display:block;border-radius:9px;">
                     </span>
                     <div class="canva-brand-stack">
                         <span class="modern-brand-title" translate="no">Çelik Kodu</span>
                         <div class="modern-brand-subrow">
                             <span id="headerActiveTabLabel">ÜRETİCİ</span>
-                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v390</span>
+                            <span class="app-version-badge" id="appVersionBadge" translate="no" style="display:none;">v391</span>
                         </div>
                     </div>
                 </div>
@@ -292,7 +268,7 @@
                         <div class="header-popup-status-row">
                             <span class="header-popup-status-label">Sistem Durumu</span>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
-                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v390</span>
+                                <span id="headerPopupVersionLabel" translate="no" style="font-size:10px; font-weight:700; color:#94A3B8; line-height:1.1; letter-spacing:0.3px;">v391</span>
                                 <span class="cloud-sync-badge" id="headerCloudSyncBadge" onclick="if(this.classList.contains('auth-required') && typeof reauthToLoginScreenPreservingLocalData === 'function'){ closeHeaderPopupMenu(); reauthToLoginScreenPreservingLocalData(); }" title="Bulut Eşitleme Durumu">Bulut Aktif</span>
                             </div>
                         </div>
@@ -2593,17 +2569,17 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" async></script>
 
     <!-- ==================== JAVASCRIPT APPLICATION CORE ==================== -->
-    <script src="js/exercises-db.js?v=390"></script>
-    <script src="js/chiefs/shared-core.js?v=390"></script>
-    <script src="js/chiefs/bridge-customs.js?v=390"></script>
-    <script src="js/chiefs/liaison-subchiefs.js?v=390"></script>
-    <script src="js/chiefs/profile-chief.js?v=390"></script>
-    <script src="js/chiefs/library-chief.js?v=390"></script>
-    <script src="js/chiefs/history-chief.js?v=390"></script>
-    <script src="js/chiefs/analytics-chief.js?v=390"></script>
-    <script src="js/chiefs/generator-chief.js?v=390"></script>
-    <script src="js/chiefs/workout-chief.js?v=390"></script>
-    <script src="js/app.js?v=390"></script>
+    <script src="js/exercises-db.js?v=391"></script>
+    <script src="js/chiefs/shared-core.js?v=391"></script>
+    <script src="js/chiefs/bridge-customs.js?v=391"></script>
+    <script src="js/chiefs/liaison-subchiefs.js?v=391"></script>
+    <script src="js/chiefs/profile-chief.js?v=391"></script>
+    <script src="js/chiefs/library-chief.js?v=391"></script>
+    <script src="js/chiefs/history-chief.js?v=391"></script>
+    <script src="js/chiefs/analytics-chief.js?v=391"></script>
+    <script src="js/chiefs/generator-chief.js?v=391"></script>
+    <script src="js/chiefs/workout-chief.js?v=391"></script>
+    <script src="js/app.js?v=391"></script>
     <script>
         function getNotifStorageKey() {
             const uid = localStorage.getItem('celik_kodu_active_user_id') || 'default';
@@ -2800,6 +2776,6 @@
             </div>
         </div>
     </div>
-    <script src="js/garmin-tredict-bridge.js?v=390" defer></script>
+    <script src="js/garmin-tredict-bridge.js?v=391" defer></script>
 </body>
 </html>
